@@ -164,6 +164,18 @@ export class SqlApiService implements DataService {
 		});
 	}
 
+	async deleteProject(id: string): Promise<void> {
+		await this.saveProjects((await this.getProjects()).filter((p) => p.id !== id));
+	}
+
+	async deleteCategory(id: string): Promise<void> {
+		await this.saveCategories((await this.getCategories()).filter((c) => c.id !== id));
+	}
+
+	async deleteTodo(id: string): Promise<void> {
+		await this.saveTodos((await this.getTodos()).filter((t) => t.id !== id));
+	}
+
 	async deletePlannedTask(id: string): Promise<void> {
 		await request(`/planned-tasks/${encodeURIComponent(id)}`, { method: "DELETE" });
 	}

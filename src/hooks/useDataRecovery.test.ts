@@ -69,7 +69,8 @@ describe("useDataRecovery — with electronAPI present", () => {
 				ok: true,
 				backups: [{ name: "backup_2024-01-02.json", timestamp: "2024-01-02T00:00:00.000Z", sizeBytes: 10 }]
 			}),
-			readBackup: async () => ({ ok: true, content: JSON.stringify({ projects: [{}, {}] }) })
+			readBackup: async () => ({ ok: true, content: JSON.stringify({ projects: [{}, {}] }) }),
+			clearBackups: async () => ({ ok: true })
 		};
 
 		const { result } = renderHook(() => useDataRecovery());
@@ -88,7 +89,8 @@ describe("useDataRecovery — with electronAPI present", () => {
 				ok: true,
 				backups: [{ name: "backup_2024-01-02.json", timestamp: "2024-01-02T00:00:00.000Z", sizeBytes: 10 }]
 			}),
-			readBackup: async () => ({ ok: true, content: JSON.stringify({ projects: [{}, {}], archivedDays: [{}] }) })
+			readBackup: async () => ({ ok: true, content: JSON.stringify({ projects: [{}, {}], archivedDays: [{}] }) }),
+			clearBackups: async () => ({ ok: true })
 		};
 
 		const { result } = renderHook(() => useDataRecovery());
@@ -108,7 +110,8 @@ describe("useDataRecovery — with electronAPI present", () => {
 				ok: true,
 				backups: [{ name: "backup_2024-01-02.json", timestamp: "2024-01-02T00:00:00.000Z", sizeBytes: 10 }]
 			}),
-			readBackup: async () => ({ ok: true, content: JSON.stringify({ projects: [{ id: "desktop-p1" }] }) })
+			readBackup: async () => ({ ok: true, content: JSON.stringify({ projects: [{ id: "desktop-p1" }] }) }),
+			clearBackups: async () => ({ ok: true })
 		};
 
 		const { result } = renderHook(() => useDataRecovery());
@@ -131,7 +134,8 @@ describe("useDataRecovery — with electronAPI present", () => {
 				ok: true,
 				backups: [{ name: "backup_2024-01-02.json", timestamp: "2024-01-02T00:00:00.000Z", sizeBytes: 10 }]
 			}),
-			readBackup: async () => ({ ok: false, error: "disk error" })
+			readBackup: async () => ({ ok: false, error: "disk error" }),
+			clearBackups: async () => ({ ok: true })
 		};
 
 		const { result } = renderHook(() => useDataRecovery());

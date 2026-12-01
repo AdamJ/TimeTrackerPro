@@ -258,7 +258,7 @@ interface TimeTrackingContextType {
   // Planned tasks (kanban board)
   plannedTasks: PlannedTask[];
   /** `status` defaults to "todo"; the Task board passes the column the task was added from. */
-  addPlannedTask: (data: Omit<PlannedTask, "id" | "createdAt" | "updatedAt" | "status" | "timeEntries" | "timeSpent"> & { status?: PlannedTaskStatus }) => void;
+  addPlannedTask: (data: Omit<PlannedTask, "id" | "createdAt" | "updatedAt" | "status" | "timeEntries" | "timeSpent" | "priority"> & { status?: PlannedTaskStatus; priority?: number }) => void;
   updatePlannedTask: (id: string, updates: Partial<PlannedTask>) => void;
   deletePlannedTask: (id: string) => void;
   restoreDeletedPlannedTask: (task: PlannedTask) => void;
@@ -1732,10 +1732,11 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
 
   // === PLANNED TASKS ===
 
-  const addPlannedTask = useCallback((data: Omit<PlannedTask, "id" | "createdAt" | "updatedAt" | "status" | "timeEntries" | "timeSpent"> & { status?: PlannedTaskStatus }) => {
+  const addPlannedTask = useCallback((data: Omit<PlannedTask, "id" | "createdAt" | "updatedAt" | "status" | "timeEntries" | "timeSpent" | "priority"> & { status?: PlannedTaskStatus; priority?: number }) => {
     const now = new Date().toISOString();
     const newTask: PlannedTask = {
       ...data,
+      priority: data.priority ?? 0,
       id: `planned-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       status: data.status ?? "todo",
       timeEntries: [],

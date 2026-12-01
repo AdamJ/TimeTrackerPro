@@ -15,7 +15,7 @@ export interface ChecklistEntry {
 export function parseTaskChecklist(description: string): ChecklistEntry[] {
 	if (!description) return [];
 
-	return description.split("\n").flatMap((line, lineIndex) => {
+	return description.split("\n").flatMap((line, lineIndex): ChecklistEntry[] => {
 		if (!line.includes("- [")) return []; // fast path: skip non-checklist lines
 		const unchecked = line.match(/^(\s*)-\s\[ \]\s(.+)/);
 		if (unchecked) return [{ text: unchecked[2].trim(), completed: false, lineIndex }];

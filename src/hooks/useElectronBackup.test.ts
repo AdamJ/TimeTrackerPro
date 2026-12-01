@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { useElectronBackup } from "./useElectronBackup";
 import { toast } from "@/hooks/use-toast";
@@ -33,7 +33,7 @@ describe("useElectronBackup", () => {
 
 	it("calls window.electronAPI.writeBackup with the JSON-stringified snapshot", async () => {
 		const writeBackup = vi.fn().mockResolvedValue({ ok: true });
-		window.electronAPI = { writeBackup, requestFlushBeforeQuit: vi.fn() };
+		window.electronAPI = { writeBackup, requestFlushBeforeQuit: vi.fn() } as unknown as Window["electronAPI"];
 
 		const { result } = renderHook(() => useElectronBackup());
 
@@ -46,7 +46,7 @@ describe("useElectronBackup", () => {
 
 	it("resolves with the write result and does not throw when the disk write fails", async () => {
 		const writeBackup = vi.fn().mockResolvedValue({ ok: false, error: "ENOSPC: disk full" });
-		window.electronAPI = { writeBackup, requestFlushBeforeQuit: vi.fn() };
+		window.electronAPI = { writeBackup, requestFlushBeforeQuit: vi.fn() } as unknown as Window["electronAPI"];
 
 		const { result } = renderHook(() => useElectronBackup());
 
@@ -68,7 +68,7 @@ describe("useElectronBackup", () => {
 			requestFlushBeforeQuit: vi.fn((cb: () => void) => {
 				registeredCallback = cb;
 			})
-		};
+		} as unknown as Window["electronAPI"];
 
 		const { result, rerender } = renderHook(() => useElectronBackup());
 
@@ -100,7 +100,7 @@ describe("useElectronBackup", () => {
 			requestFlushBeforeQuit: vi.fn((cb: () => void | Promise<void>) => {
 				registeredCallback = cb;
 			})
-		};
+		} as unknown as Window["electronAPI"];
 
 		const { result } = renderHook(() => useElectronBackup());
 
@@ -148,7 +148,7 @@ describe("useElectronBackup", () => {
 
 		it("coalesces rapid repeated calls into a single write of the latest snapshot", () => {
 			const writeBackup = vi.fn().mockResolvedValue({ ok: true });
-			window.electronAPI = { writeBackup, requestFlushBeforeQuit: vi.fn() };
+			window.electronAPI = { writeBackup, requestFlushBeforeQuit: vi.fn() } as unknown as Window["electronAPI"];
 
 			const { result } = renderHook(() => useElectronBackup());
 
@@ -171,7 +171,7 @@ describe("useElectronBackup", () => {
 		it("clearDiskBackups drops a pending debounced write and clears the disk backups", async () => {
 			const writeBackup = vi.fn().mockResolvedValue({ ok: true });
 			const clearBackups = vi.fn().mockResolvedValue({ ok: true });
-			window.electronAPI = { writeBackup, clearBackups, requestFlushBeforeQuit: vi.fn() };
+			window.electronAPI = { writeBackup, clearBackups, requestFlushBeforeQuit: vi.fn() } as unknown as Window["electronAPI"];
 			const clearTimeoutSpy = vi.spyOn(globalThis, "clearTimeout");
 
 			const { result } = renderHook(() => useElectronBackup());
@@ -198,7 +198,7 @@ describe("useElectronBackup", () => {
 		it("suppresses backup writes after clearDiskBackups until resumeBackups", async () => {
 			const writeBackup = vi.fn().mockResolvedValue({ ok: true });
 			const clearBackups = vi.fn().mockResolvedValue({ ok: true });
-			window.electronAPI = { writeBackup, clearBackups, requestFlushBeforeQuit: vi.fn() };
+			window.electronAPI = { writeBackup, clearBackups, requestFlushBeforeQuit: vi.fn() } as unknown as Window["electronAPI"];
 
 			const { result } = renderHook(() => useElectronBackup());
 
@@ -228,7 +228,7 @@ describe("useElectronBackup", () => {
 
 		it("schedules a new timer for a call made after the previous debounce window fires", () => {
 			const writeBackup = vi.fn().mockResolvedValue({ ok: true });
-			window.electronAPI = { writeBackup, requestFlushBeforeQuit: vi.fn() };
+			window.electronAPI = { writeBackup, requestFlushBeforeQuit: vi.fn() } as unknown as Window["electronAPI"];
 
 			const { result } = renderHook(() => useElectronBackup());
 

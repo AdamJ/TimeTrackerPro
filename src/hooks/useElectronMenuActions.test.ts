@@ -33,7 +33,7 @@ describe("useElectronMenuActions", () => {
 				listener = callback;
 				return unsubscribe;
 			},
-		};
+		} as unknown as Window["electronAPI"];
 
 		renderHook(() => useElectronMenuActions());
 		listener?.("export");
@@ -51,7 +51,7 @@ describe("useElectronMenuActions", () => {
 				listener = callback;
 				return vi.fn();
 			},
-		};
+		} as unknown as Window["electronAPI"];
 
 		renderHook(() => useElectronMenuActions());
 		listener?.("unknown-action");
@@ -65,7 +65,7 @@ describe("useElectronMenuActions", () => {
 			writeBackup: vi.fn(),
 			requestFlushBeforeQuit: vi.fn(),
 			onMenuAction: () => unsubscribe,
-		};
+		} as unknown as Window["electronAPI"];
 
 		const { unmount } = renderHook(() => useElectronMenuActions());
 		unmount();
@@ -82,7 +82,7 @@ describe("useElectronMenuActions", () => {
 				listener = callback;
 				return vi.fn();
 			},
-		};
+		} as unknown as Window["electronAPI"];
 		const onSave = vi.fn();
 
 		renderHook(() => useElectronMenuActions({ onSave }));
@@ -101,7 +101,7 @@ describe("useElectronMenuActions", () => {
 				listener = callback;
 				return vi.fn();
 			},
-		};
+		} as unknown as Window["electronAPI"];
 		const onOpenCommandPalette = vi.fn();
 
 		renderHook(() => useElectronMenuActions({ onOpenCommandPalette }));
@@ -120,7 +120,7 @@ describe("useElectronMenuActions", () => {
 				listener = callback;
 				return vi.fn();
 			},
-		};
+		} as unknown as Window["electronAPI"];
 		const onOpenShortcutsHelp = vi.fn();
 
 		renderHook(() => useElectronMenuActions({ onOpenShortcutsHelp }));

@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { InitiativeDialog } from "@/components/InitiativeDialog";
 import { toLocalDateString } from "@/utils/initiativeUtils";
 
-const addInitiativeMock = vi.fn(() => ({ id: "new-id" }));
+const addInitiativeMock = vi.fn((_data?: unknown) => ({ id: "new-id" }));
 const updateInitiativeMock = vi.fn();
 const deleteInitiativeMock = vi.fn();
 const restoreDeletedInitiativeMock = vi.fn();
