@@ -142,7 +142,7 @@ describe("installTauriElectronApiShim", () => {
   it("onMenuAction unsubscribe race: cancels pending listen before it resolves", async () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (window as any).__TAURI_INTERNALS__ = {};
-    let resolveListenPromise: ((fn: () => void) => void) | undefined;
+    let resolveListenPromise: (() => void) | undefined;
     const unlistenMock = vi.fn();
     listenMock.mockImplementation(
       (_event: string, _handler: (event: { payload: string }) => void) =>

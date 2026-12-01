@@ -32,7 +32,7 @@ describe("TimeTrackingContext", () => {
 
 			await act(async () => {
 				const startTime = new Date("2024-12-03T09:00:00.000Z");
-				result.current.startDay(startTime, "2024-12-03");
+				result.current.startDay(startTime);
 			});
 
 			await waitFor(() => {
@@ -500,17 +500,11 @@ describe("TimeTrackingContext", () => {
 			const endTime = new Date("2024-12-03T10:30:00.000Z");
 
 			await act(async () => {
-				result.current.startDay(startTime, "2024-12-03");
+				result.current.startDay(startTime);
 			});
 
 			await act(async () => {
-				result.current.startNewTask({
-					title: "Duration Test",
-					description: "Testing duration",
-					project: undefined,
-					client: undefined,
-					category: undefined
-				});
+				result.current.startNewTask("Duration Test", "Testing duration");
 			});
 
 			// Manually set end time for testing

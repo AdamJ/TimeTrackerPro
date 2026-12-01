@@ -102,7 +102,7 @@ export const ProjectDialog: React.FC<ProjectDialogProps> = ({
   const handleAddClientInline = async () => {
     const trimmed = newClientName.trim();
     if (!trimmed) return;
-    const created = addClient(trimmed);
+    const created = addClient({ name: trimmed });
     if (created) await persistClient(created);
     form.setValue("client", trimmed, { shouldValidate: true, shouldDirty: true });
     setNewClientName("");

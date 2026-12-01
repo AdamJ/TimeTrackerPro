@@ -22,7 +22,7 @@ const project = { id: "p1", name: "Website", client: "Acme", hourlyRate: 120, co
 describe("ProjectDialog", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    addClient.mockImplementation((name: string) => ({ id: "new", name, archived: false, createdAt: "now" }));
+    addClient.mockImplementation((data: { name: string }) => ({ id: "new", ...data, archived: false, createdAt: "now" }));
   });
 
   it("is a named, described modal dialog with a real form", () => {
@@ -80,7 +80,7 @@ describe("ProjectDialog", () => {
     await user.selectOptions(screen.getByLabelText(/client name/i), "__add_new__");
     await user.type(screen.getByPlaceholderText("New client name"), "Globex{Enter}");
 
-    await waitFor(() => expect(addClient).toHaveBeenCalledWith("Globex"));
+    await waitFor(() => expect(addClient).toHaveBeenCalledWith({ name: "Globex" }));
     expect(addProject).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog", { name: "Add Project" })).toBeInTheDocument();
   });
