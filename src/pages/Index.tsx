@@ -11,8 +11,8 @@ import {
   CirclePlay,
   CircleStop,
   ClipboardList,
-  PanelRight,
   Info,
+  FileCheck,
 } from "lucide-react";
 import { getDayStats, getTotalDayDuration, getCurrentTaskDuration } from "@/utils/calculationUtils";
 import { useCurrentTime } from "@/hooks/useCurrentTime";
@@ -160,9 +160,9 @@ const TimeTrackerContent = () => {
     () => (
       <Sheet>
         <SheetTrigger asChild>
-          <Button variant="outline" size="sm">
-            <PanelRight className="w-4 h-4" />
-            To-Do List
+          <Button variant="ghost" size="sm">
+            <FileCheck className="w-4 h-4" />
+            {/* <span className="hidden md:block">To-Do List</span> */}
           </Button>
         </SheetTrigger>
         <SheetContent>
@@ -209,7 +209,7 @@ const TimeTrackerContent = () => {
         
         {/* Stats */}
         {!isDayStarted && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 xl:grid-cols-3 print:hidden">
+          <div className="hidden md:grid grid-cols-1 md:grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-4 print:hidden">
             <Card>
               <CardHeader>
                 <CardDescription>Days Tracked</CardDescription>
@@ -337,14 +337,15 @@ const TimeTrackerContent = () => {
             {!isDayStarted ? (
               <Card>
                 <CardContent className="flex flex-col gap-2 items-center">
-                  <span className="text-2xl font-semibold tabular-nums">Start Your Work Day</span>
-                  <p className="py-4 text-foreground">
+                  <p className="md:text-2xl font-semibold tabular-nums">Start Your Work Day</p>
+                  <p className="hidden md:block py-4 text-foreground">
                     Click the button below to start tracking your work time for today.
                   </p>
                   <Button
                     onClick={handleStartDay}
                     variant="default"
-                    className="w-1/2"
+                    className="md:w-1/2"
+                    size="default"
                   >
                     <CirclePlay className="w-4 h-4" />
                     <span>Start Day</span>
@@ -354,14 +355,14 @@ const TimeTrackerContent = () => {
             ) : (
               <>
                 <Card>
-                  <CardHeader className="flex items-center justify-between">
+                  <CardHeader className="hidden sm:flex items-center justify-between">
                     <CardTitle>
                       <div className="flex items-center space-x-2">
                         <ClipboardList className="w-5 h-5" />
                         <span>Day In Progress</span>
-                        </div>
-                      </CardTitle>
-                      <CardDescription>
+                      </div>
+                    </CardTitle>
+                    <CardDescription>
                       {dayStartTime && (
                         <div className="text-foreground">
                           Started at {dayStartTime.toLocaleTimeString()}
@@ -415,14 +416,18 @@ const TimeTrackerContent = () => {
                   </div>
                 )}
 
-                <Button
-                  variant="outline"
-                  onClick={handleEndDay}
-                  className="w-full font-bold bg-destructive/10 border-destructive text-destructive hover:bg-destructive/20 hover:text-destructive"
-                >
-                  <CircleStop className="w-4 h-4" />
-                  End Day
-                </Button>
+              <Card>
+                <CardContent className="flex flex-col gap-2 items-center">
+                  <Button
+                    variant="outline"
+                    onClick={handleEndDay}
+                    className="w-full font-bold bg-destructive/10 border-destructive text-destructive hover:bg-destructive/20 hover:text-destructive"
+                  >
+                    <CircleStop className="w-4 h-4" />
+                    End Day
+                  </Button>
+                </CardContent>
+              </Card>
               </>
             )}
           </div>

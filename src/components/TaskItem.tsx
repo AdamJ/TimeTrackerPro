@@ -68,12 +68,12 @@ const TaskItemComponent: React.FC<TaskItemProps> = ({
           <div
             ref={contextMenuTriggerRef}
             // Focusable so keyboard users can open the context menu (Shift+F10 / Menu key).
-            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-            tabIndex={0}
+            // tabIndex={0}
             className="focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-lg"
             {...longPressHandlers}
           >
       <MotionCard
+        size="sm"
         variants={{ active: { scale: 1.005 }, inactive: { scale: 1 } }}
         animate={isActive ? "active" : "inactive"}
         transition={{ duration: 0.15, ease: "easeOut" }}
@@ -81,10 +81,24 @@ const TaskItemComponent: React.FC<TaskItemProps> = ({
           isActive ? "ring-2 ring-blue-8 shadow-md shadow-blue-4 bg-white" : "hover:shadow-md"
         }`}
       >
-        <CardContent className="p-4">
-          <div className="flex items-start justify-between">
+        <CardContent className="px-4 py-0! md:py-4!">
+          <div className="flex justify-between items-center sm:items-start">
             <div className="flex-1">
-              <div className="flex items-center space-x-2 mb-2">
+              <div className="flex items-center flex-wrap gap-2 mb-2 text-sm text-muted-foreground">
+                <span className="flex items-center space-x-1">
+                  <ClockPlus className="w-3 h-3" />
+                  <span className="hidden sm:block pr-0.5">Start:</span> {formatTime(task.startTime)}
+                </span>
+                <span className="flex items-center space-x-1">
+                  <ClockFading className="w-3 h-3" />
+                  <span className="hidden sm:block pr-0.5">Duration:</span> {formatDuration(duration)}
+                </span>
+                <span className="sr-only" aria-live="polite" aria-atomic="true">
+                  {isActive ? "Timer running" : "Timer stopped"}
+                </span>
+              </div>
+
+              <div className="flex items-center space-x-2 mb-1">
                 <h3 className="font-bold text-foreground">
                   {task.title}
                 </h3>
@@ -96,25 +110,12 @@ const TaskItemComponent: React.FC<TaskItemProps> = ({
               </div>
 
               {task.description && (
-                <div className="mb-2">
+                <div className="hidden md:block">
                   <MarkdownDisplay content={task.description} />
                 </div>
               )}
 
-              <div className="flex items-center flex-wrap gap-2 text-sm text-muted-foreground">
-                <span className="flex items-center space-x-1">
-                  <ClockPlus className="w-3 h-3" />
-                  <span>Started: {formatTime(task.startTime)}</span>
-                </span>
-                <span className="flex items-center space-x-1">
-                  <ClockFading className="w-3 h-3" />
-                  <span>Duration: {formatDuration(duration)}</span>
-                </span>
-                <span className="sr-only" aria-live="polite" aria-atomic="true">
-                  {isActive ? "Timer running" : "Timer stopped"}
-                </span>
-              </div>
-              <div className="flex items-center flex-wrap gap-2 mt-3">
+              <div className="hidden sm:flex items-center flex-wrap gap-2 mt-3">
                 {category && (
                   <Badge
                     variant="outline"
@@ -144,11 +145,11 @@ const TaskItemComponent: React.FC<TaskItemProps> = ({
                   <Button
                     onClick={() => setShowDeleteDialog(true)}
                     size="sm"
-                    variant="outline"
+                    variant="destructive"
                     aria-label={`Delete task: ${task.title}`}
-                    className="flex items-center space-x-1 min-h-[44px] min-w-[44px] text-destructive hover:text-destructive hover:bg-destructive/10"
+                    className="flex items-center space-x-1 min-h-11 min-w-11"
                   >
-                    <Trash2 className="w-3 h-3" />
+                    <Trash2 className="w-3 h-3 mr-0" />
                     <span className="sr-only sm:not-sr-only">Delete</span>
                   </Button>
                 </TooltipTrigger>
@@ -159,11 +160,11 @@ const TaskItemComponent: React.FC<TaskItemProps> = ({
                   <Button
                     onClick={() => setShowEditDialog(true)}
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     aria-label={`Edit task: ${task.title}`}
-                    className="flex items-center space-x-1 min-h-[44px] min-w-[44px]"
+                    className="flex items-center space-x-1 min-h-11 min-w-11"
                   >
-                    <Edit className="w-3 h-3" />
+                    <Edit className="w-3 h-3 mr-0" />
                     <span className="sr-only sm:not-sr-only">Edit</span>
                   </Button>
                 </TooltipTrigger>

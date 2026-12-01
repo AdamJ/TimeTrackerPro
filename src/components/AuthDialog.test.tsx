@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AuthError } from "@supabase/supabase-js";
-import { AuthDialog, friendlyAuthError } from "@/components/AuthDialog";
+import { AuthDialog } from "@/components/AuthDialog";
+import { friendlyAuthError } from "@/lib/authErrors";
 
 const signIn = vi.fn();
 
