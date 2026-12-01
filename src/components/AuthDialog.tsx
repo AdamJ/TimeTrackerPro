@@ -1,8 +1,8 @@
 import React, { useState } from "react";
-import { AuthError } from "@supabase/supabase-js";
 import { EyeClosedIcon, EyeOpenIcon } from "@radix-ui/react-icons";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
+import { friendlyAuthError } from "@/lib/authErrors";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -16,25 +16,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 
 const ERROR_ID = "auth-error";
-
-// Supabase returns developer-facing messages; translate the common ones into
-// something a person can act on.
-export function friendlyAuthError(error: AuthError): string {
-  const message = error.message.toLowerCase();
-  if (message.includes("invalid login credentials")) {
-    return "Email or password is incorrect.";
-  }
-  if (message.includes("email not confirmed")) {
-    return "Confirm your email address first. Check your inbox for the confirmation link.";
-  }
-  if (error.status === 429 || message.includes("rate limit")) {
-    return "Too many attempts. Wait a minute and try again.";
-  }
-  if (message.includes("failed to fetch") || message.includes("network")) {
-    return "Can't reach the server. Check your connection and try again.";
-  }
-  return error.message;
-}
 
 export const AuthDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
   isOpen,

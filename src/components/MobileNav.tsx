@@ -74,7 +74,7 @@ export const MobileNav = memo(function MobileNav() {
             {isActive(path) && (
               <motion.div
                 layoutId="mobile-nav-active"
-                className="absolute inset-0 rounded-full bg-accent"
+                className="absolute inset-0 rounded-full bg-accent mb-0!"
                 transition={{ duration: 0.2, ease: "easeOut" }}
               />
             )}

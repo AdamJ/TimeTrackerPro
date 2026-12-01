@@ -86,7 +86,7 @@ export const TaskFormFields: React.FC<TaskFormFieldsProps> = ({
           </span>
         </div>
         <Tabs defaultValue="edit" className="w-full">
-          <TabsList className="grid w-full grid-cols-2" aria-label="Description view">
+          <TabsList className="grid w-full grid-cols-2 min-h-13!" aria-label="Description view">
             <TabsTrigger value="edit">Edit</TabsTrigger>
             <TabsTrigger value="preview">Preview</TabsTrigger>
           </TabsList>

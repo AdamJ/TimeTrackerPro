@@ -10,7 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
-import { SidebarMenuButton, SidebarMenuItem, useSidebar } from './ui/sidebar';
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from './ui/sidebar';
 import { SignOutDialog } from '@/components/SignOutDialog';
 import { toast } from '@/hooks/use-toast';
 
@@ -55,14 +55,14 @@ export const UserMenu: React.FC<UserMenuProps> = ({ onSignInClick }) => {
         <DropdownMenuTrigger asChild>
           <SidebarMenuButton
             size="lg"
-            className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground hover:cursor-pointer"
+            className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
           >
             <UserCircle className="size-4" />
             <div className="grid flex-1 text-left text-sm leading-tight">
               <span className="truncate font-medium">{user?.email}</span>
-              <span className="truncate text-xs text-muted-foreground">
+              {/* <span className="truncate text-xs text-muted-foreground">
                 {user.email}
-              </span>
+              </span> */}
             </div>
             <ChevronsUpDown className="ml-auto size-4" />
           </SidebarMenuButton>
@@ -85,20 +85,13 @@ export const UserMenu: React.FC<UserMenuProps> = ({ onSignInClick }) => {
             </div>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
-          <DropdownMenuGroup>
-            {/*<DropdownMenuLabel>
-              <LockOpenIcon className="size-4" />
-              <span className="truncate text-xs text-muted-foreground">{user?.id}</span>
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />*/}
-            <DropdownMenuItem
-              onSelect={() => setConfirmOpen(true)}
-              className="flex items-center gap-2 hover:cursor-pointer"
-            >
-              <LogOut className="h-4 w-4" />
-              Sign Out…
-            </DropdownMenuItem>
-          </DropdownMenuGroup>
+          <DropdownMenuItem
+            onSelect={() => setConfirmOpen(true)}
+            className="flex items-center gap-2 hover:cursor-pointer"
+          >
+            <LogOut className="h-4 w-4" />
+            Sign Out…
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <SignOutDialog open={confirmOpen} onOpenChange={setConfirmOpen} onSignOut={handleSignOut} />

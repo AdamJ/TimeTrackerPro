@@ -12,10 +12,12 @@ import {
   Users,
   Archive,
   Cog,
+  FileCog,
   LayoutDashboardIcon,
   Scale,
   Send,
   Bug,
+  User,
 } from "lucide-react"
 import { AuthDialog } from "@/components/AuthDialog"
 import { ExportDialog } from "@/components/ExportDialog"
@@ -37,11 +39,17 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarRail,
   SidebarSeparator,
   useSidebar,
 } from "@/components/ui/sidebar"
 
 const navItems = {
+  user: {
+    name: "User", 
+    email: "User",
+    avatar: User
+  },
   navMain: [
     {
       title: "Planning",
@@ -55,34 +63,39 @@ const navItems = {
       ]
     },
     {
-      title: "Configuration",
+      title: "Extras",
       to: "#",
       icon: Cog,
       items: [
-        {
-          title: "Projects",
-          to: "/projectlist",
-          icon: FolderOpen
-        },
-        {
-          title: "Categories",
-          to: "/categories",
-          icon: Tag
-        },
-        {
-          title: "Clients",
-          to: "/clients",
-          icon: Users
-        },
-        {
-          title: "Archive",
-          to: "/archive",
-          icon: Archive
-        },
+        // {
+        //   title: "Projects",
+        //   to: "/projectlist",
+        //   icon: FolderOpen
+        // },
+        // {
+        //   title: "Categories",
+        //   to: "/categories",
+        //   icon: Tag
+        // },
+        // {
+        //   title: "Clients",
+        //   to: "/clients",
+        //   icon: Users
+        // },
+        // {
+        //   title: "Archive",
+        //   to: "/archive",
+        //   icon: Archive
+        // },
         {
           title: "Settings",
           to: "/settings",
           icon: CogIcon
+        },
+        {
+          title: "Support",
+          to: "https://github.com/AdamJ/TimeTrackerPro/issues/new/choose",
+          icon: FileCog
         }
       ]
     }
@@ -123,13 +136,13 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             <SidebarMenuItem>
               <SidebarMenuButton size="lg" asChild>
                 <Link to="/">
-                  <div className="flex aspect-square size-4 items-center rounded-lg text-sidebar-primary-foreground">
+                  <div className="flex aspect-square size-8 items-center justify-center border-none text-sidebar-primary-foreground">
                     <img src="icon.png" alt="" aria-hidden="true" className="size-4" />
                   </div>
-                  <div className="flex flex-col gap-0.5 leading-none">
-                    <span className="font-semibold">Timetraked</span>
+                  <div className="grid flex-1 text-left text-sm leading-right">
+                    <span className="truncate font-medium">Timetraked</span>
                     {isDayStarted && tasks.length > 0 && (
-                      <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <span className="flex gap-1 truncate text-xs">
                         <CalendarClock className="size-3" />
                         {formatDuration(runningTime)}
                       </span>
@@ -194,7 +207,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               </SidebarGroupContent>
             </SidebarGroup>
           )}
-          {!isAuthenticated && (
+          {/* {!isAuthenticated && (
             <SidebarGroup>
               <SidebarGroupLabel>Support</SidebarGroupLabel>
               <SidebarGroupContent>
@@ -226,18 +239,18 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
-          )}
+          )} */}
           </SidebarContent>
 
         <SidebarFooter>
           <SidebarSeparator />
           <SidebarMenu>
-            <SidebarMenuItem>
+            {/* <SidebarMenuItem>
               <SidebarMenuButton onClick={() => window.print()} className="hover:cursor-pointer">
                 <Printer />
                 <span>Print</span>
               </SidebarMenuButton>
-            </SidebarMenuItem>
+            </SidebarMenuItem> */}
             <SyncStatus
               isAuthenticated={isAuthenticated}
               lastSyncTime={lastSyncTime}
@@ -248,6 +261,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             <UserMenu onSignInClick={() => setShowAuthDialog(true)} />
           </SidebarMenu>
         </SidebarFooter>
+        <SidebarRail />
       </Sidebar>
 
       <AuthDialog

@@ -114,15 +114,14 @@ const AppShell = () => {
           <h1 className="min-w-0 text-base font-medium">{title}</h1>
           {badge}
           <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
-            {actions}
             <Button
               variant="ghost"
               size="icon"
-              className="size-7"
+              className="hidden size-7 md:inline-flex"
               onClick={openCommandPalette}
               aria-label="Command palette"
               title="Command palette (Cmd/Ctrl+K)"
-            >
+              >
               <Search className="size-4" />
             </Button>
             <Button
@@ -132,9 +131,14 @@ const AppShell = () => {
               onClick={openShortcutsHelp}
               aria-label="Keyboard shortcuts"
               title="Keyboard shortcuts (?)"
-            >
+              >
               <Keyboard className="size-4" />
             </Button>
+            <Separator
+              orientation="vertical"
+              className="mx-2 hidden data-[orientation=vertical]:h-4 md:block"
+            />
+            {actions}
           </div>
         </header>
         <main id="main-content" tabIndex={-1}>

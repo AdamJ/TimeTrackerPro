@@ -114,8 +114,7 @@ const PlannedTaskCardComponent: React.FC<PlannedTaskCardProps> = ({
           <div
             ref={contextMenuTriggerRef}
             // Focusable so keyboard users can open the context menu (Shift+F10 / Menu key).
-            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-            tabIndex={0}
+            // tabIndex={0}
             className="focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-lg"
             {...longPressHandlers}
           >
