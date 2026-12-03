@@ -166,3 +166,5 @@ MIT License — open source and free to use.
 - UI components from [shadcn/ui](https://ui.shadcn.com) on [Radix UI](https://www.radix-ui.com)
 - Icons from [Radix Icons](https://www.radix-ui.com/icons) and [Lucide](https://lucide.dev)
 - Built with [React](https://react.dev), [Vite](https://vitejs.dev), and [Supabase](https://supabase.com)
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/L4L01NVNCN)
