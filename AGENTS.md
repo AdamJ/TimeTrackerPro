@@ -258,7 +258,8 @@ export const MyComponent = () => {
 
 - Task ids survive archiving: `saveArchivedDays` upserts the same `tasks` rows with `is_current = false`. So `SupabaseService.saveCurrentDay` first reads its rows with `.or(is_current.eq.true,id.in.(...))` (replacing the old current-ids read, so no extra call) and throws `CurrentDayArchivedError` before writing anything if any incoming task is archived. Never bypass this: re-saving an archived task as current is how a later Discard used to delete archived work.
 - `reconcileCurrentDay` (signed-in only) compares the local open day with the server's by `dayStartTime`. On a mismatch it adopts the server's day only if the local day has no tasks or its tasks are archived; otherwise it keeps the local day. It runs before the Unfinished Work Day prompt opens (`isDayStale` waits for it), on returning to the app with a day open (throttled to 30s), before `discardDay`, and when a save hits `CurrentDayArchivedError`.
-- `postDay`, `discardDay`, and adopted server days overwrite the signed-in localStorage crash copy, since `migrateFromLocalStorage` uploads that copy on load when it has more tasks than the server.
+- `postDay`, `discardDay`, and adopted server days overwrite the signed-in localStorage crash copy, since signed-in loads upload that copy when it has more tasks than the server.
+- The full guest migration (`migrateFromLocalStorage`) runs once per sign-in: `localStorageService/guestMigration.ts` stores the migrated user id under `timetracker_guest_migrated_user`, cleared on any guest-mode load and on restoring a local backup. Other signed-in loads call `recoverLocalCurrentDay(serverDay)` with the day `loadData` already read (no extra reads); it goes through `migrateLocalCurrentDay`, so the archived-day guard still applies.
 - `restoreArchivedDay` calls `deleteArchivedDay` before `saveCurrentDay`, and puts the day back in the archive if the save fails.
 
 ## Client Management
