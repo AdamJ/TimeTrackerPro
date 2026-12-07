@@ -32,6 +32,8 @@ import { roundToNearest15Minutes, formatDate, elapsedMs } from '@/utils/timeUtil
 import { SCHEMA_VERSION } from '@/services/localStorageService';
 import { clearLocalAppData } from '@/services/localStorageService/clearLocalData';
 import { useElectronBackup } from '@/hooks/useElectronBackup';
+import { isCurrentDayArchivedError } from '@/services/currentDayErrors';
+import type { CurrentDayData } from '@/services/dataService';
 
 export interface Task {
   id: string;
@@ -196,7 +198,7 @@ interface TimeTrackingContextType {
   // Actions
   startDay: (startDateTime?: Date) => void;
   endDay: (endDateTime?: Date) => void;
-  discardDay: () => void;
+  discardDay: () => Promise<void>;
   startNewTask: (
     title: string,
     description?: string,
@@ -296,6 +298,34 @@ const STORAGE_KEYS = {
   CATEGORIES: 'timetracker_categories',
   CLIENTS: 'timetracker_clients'
 };
+
+const EMPTY_CURRENT_DAY: CurrentDayData = {
+  isDayStarted: false,
+  dayStartTime: null,
+  currentTask: null,
+  tasks: []
+};
+
+// Signed-in mode keeps a crash copy of the current day in localStorage, and the
+// next load uploads it if it holds more tasks than the server. Once a day is
+// archived or discarded, that copy must be cleared too, or it can bring the day
+// back as a stale "unfinished day".
+const writeLocalCurrentDayCopy = (state: CurrentDayData) => {
+  try {
+    localStorage.setItem(
+      STORAGE_KEYS.CURRENT_DAY,
+      JSON.stringify({ ...state, _v: SCHEMA_VERSION })
+    );
+  } catch {
+    // localStorage unavailable (quota exceeded, private mode); best effort only.
+  }
+};
+
+// How often returning to the app may re-check the current day against the
+// server while a day is open. Keeps Supabase reads to one pair per resume at most.
+const RESUME_RECONCILE_INTERVAL_MS = 30_000;
+
+type ReconcileResult = 'unchanged' | 'adopted-remote' | 'kept-local' | 'failed';
 
 // Convert ProjectCategory to Project by adding an id
 const convertDefaultProjects = (
@@ -633,6 +663,10 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     loadData();
   }, [dataService]);
 
+  // reconcileCurrentDay is defined further down; save paths above it reach it
+  // through this ref.
+  const reconcileCurrentDayRef = useRef<(() => Promise<ReconcileResult>) | null>(null);
+
   // Refs to hold the latest state without causing effect reruns
   const latestStateRef = useRef({
     isDayStarted,
@@ -661,6 +695,9 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
       await dataService.saveCurrentDay(state);
       setLastSyncTime(new Date());
     } catch (error) {
+      if (isCurrentDayArchivedError(error)) {
+        void reconcileCurrentDayRef.current?.();
+      }
       console.error('❌ Error saving current day:', error);
     } finally {
       setIsSyncing(false);
@@ -821,6 +858,99 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, [dataService, loading]);
 
+  const applyCurrentDay = useCallback((day: CurrentDayData) => {
+    setIsDayStarted(day.isDayStarted);
+    setDayStartTime(day.dayStartTime);
+    setDayEndTime(null);
+    setTasks(day.tasks);
+    setCurrentTask(day.currentTask);
+    latestStateRef.current = {
+      isDayStarted: day.isDayStarted,
+      dayStartTime: day.dayStartTime,
+      currentTask: day.currentTask,
+      tasks: day.tasks
+    };
+    writeLocalCurrentDayCopy(day);
+  }, []);
+
+  // Checks this device's open day against the server (signed-in mode only).
+  // Another device may have archived, discarded, or replaced the day since this
+  // device last loaded it, for example an iPhone PWA resumed from the
+  // background. When the server has moved on, this device adopts the server's
+  // day, but only if that loses nothing: the local day has no tasks, or its
+  // tasks are already in the archive. Otherwise (e.g. work logged offline that
+  // never reached the server) the local day is kept.
+  //
+  // Cost: one current-day read (2 Supabase calls) when the days match, plus one
+  // archive read only when they differ and the local day has tasks.
+  const reconcileCurrentDay = useCallback(async (): Promise<ReconcileResult> => {
+    const service = dataServiceRef.current;
+    if (!service || !currentAuthStateRef.current) return 'unchanged';
+
+    const local = latestStateRef.current;
+    let remote: CurrentDayData | null;
+    try {
+      remote = await service.getCurrentDay();
+    } catch (error) {
+      console.warn('⚠️ Could not check the current day against the server:', error);
+      return 'failed';
+    }
+
+    const dayKey = (day: { isDayStarted: boolean; dayStartTime: Date | null } | null) =>
+      day?.isDayStarted && day.dayStartTime ? day.dayStartTime.getTime() : null;
+    if (dayKey(remote) === dayKey(local)) return 'unchanged';
+
+    let refreshedArchive: DayRecord[] | null = null;
+    if (local.tasks.length > 0) {
+      try {
+        refreshedArchive = await service.getArchivedDays();
+      } catch (error) {
+        console.warn('⚠️ Could not read the archive while checking the current day:', error);
+        return 'failed';
+      }
+      const archivedTaskIds = new Set(
+        refreshedArchive.flatMap(day => day.tasks.map(task => task.id))
+      );
+      if (!local.tasks.some(task => archivedTaskIds.has(task.id))) {
+        return 'kept-local';
+      }
+    }
+
+    // The server may have been read before the local day changed again.
+    if (latestStateRef.current !== local) return 'unchanged';
+
+    applyCurrentDay(remote ?? EMPTY_CURRENT_DAY);
+    if (refreshedArchive) setArchivedDays(refreshedArchive);
+    setHasUnsavedChanges(false);
+    setLastSyncTime(new Date());
+    if (local.tasks.length > 0) {
+      toast({
+        title: 'Already archived on another device',
+        description: 'This device has been updated with your latest data. Nothing was lost.',
+        duration: 6000
+      });
+    }
+    return 'adopted-remote';
+  }, [applyCurrentDay]);
+  reconcileCurrentDayRef.current = reconcileCurrentDay;
+
+  // Returning to the app (e.g. reopening the iPhone PWA) while a day is open:
+  // re-check it against the server, since another device may have archived it.
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let lastCheck = 0;
+    const handleVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (!latestStateRef.current.isDayStarted) return;
+      const nowMs = Date.now();
+      if (nowMs - lastCheck < RESUME_RECONCILE_INTERVAL_MS) return;
+      lastCheck = nowMs;
+      void reconcileCurrentDay();
+    };
+    document.addEventListener('visibilitychange', handleVisible);
+    return () => document.removeEventListener('visibilitychange', handleVisible);
+  }, [isAuthenticated, reconcileCurrentDay]);
+
   // Save on window close to prevent data loss.
   // Uses latestStateRef to avoid stale-closure races (e.g. hard-refresh immediately
   // after archiving, before React re-renders and re-registers this handler).
@@ -858,10 +988,30 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     return () => window.removeEventListener('online', handleOnline);
   }, [isAuthenticated, forceSyncToDatabase]);
 
-  const isDayStale =
+  const looksStale =
     isDayStarted &&
     !!dayStartTime &&
     dayStartTime.toDateString() !== new Date().toDateString();
+  const staleDayKey = looksStale && dayStartTime ? dayStartTime.getTime() : null;
+
+  // The "Unfinished Work Day" prompt only opens once the open day has been
+  // checked against the server, so a day already archived on another device is
+  // never offered for Discard. Guest mode has no server and passes at once.
+  const [verifiedStaleDayKey, setVerifiedStaleDayKey] = useState<number | null>(null);
+  useEffect(() => {
+    if (staleDayKey === null || loading || !dataService) return;
+    if (verifiedStaleDayKey === staleDayKey) return;
+    let cancelled = false;
+    reconcileCurrentDay().then(result => {
+      if (cancelled || result === 'adopted-remote') return;
+      setVerifiedStaleDayKey(staleDayKey);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [staleDayKey, verifiedStaleDayKey, loading, dataService, reconcileCurrentDay]);
+
+  const isDayStale = staleDayKey !== null && verifiedStaleDayKey === staleDayKey;
 
   /**
    * Called whenever a timed Task ends (endDay, startNewTask ending the previous task).
@@ -949,6 +1099,10 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
       dataService.saveCurrentDay({ isDayStarted: false, dayStartTime, currentTask: null, tasks: finalTasks })
         .then(() => setLastSyncTime(new Date()))
         .catch(error => {
+          if (isCurrentDayArchivedError(error)) {
+            void reconcileCurrentDay();
+            return;
+          }
           console.error("❌ Error saving state after ending day:", error);
           toast({
             title: "Save Failed",
@@ -958,19 +1112,40 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
           });
         });
     }
-  }, [tasks, currentTask, dayStartTime, dataService, accumulatePlannedTaskTime]);
+  }, [tasks, currentTask, dayStartTime, dataService, accumulatePlannedTaskTime, reconcileCurrentDay]);
 
-  const discardDay = useCallback(() => {
+  // Discard only ever clears the open day on this device and, when the server
+  // holds that same day, its current (un-archived) tasks. Archived tasks are
+  // never touched. Signed in, the day is re-checked against the server first:
+  // if another device already archived or replaced it, this device adopts the
+  // server's state and nothing is deleted.
+  const discardDay = useCallback(async () => {
+    let writeRemote = true;
+    if (currentAuthStateRef.current) {
+      const result = await reconcileCurrentDay();
+      if (result === 'adopted-remote') return;
+      // The local day never reached the server (or the server holds a
+      // different day), so there is nothing remote to clear.
+      if (result === 'kept-local') writeRemote = false;
+    }
     setIsDayStarted(false);
     setDayStartTime(null);
+    setDayEndTime(null);
     setCurrentTask(null);
     setTasks([]);
-    setHasUnsavedChanges(true);
-    if (dataService) {
-      dataService.saveCurrentDay({ isDayStarted: false, dayStartTime: null, currentTask: null, tasks: [] })
-        .catch(error => console.error("❌ Error saving state after discarding day:", error));
+    latestStateRef.current = { ...EMPTY_CURRENT_DAY };
+    writeLocalCurrentDayCopy(EMPTY_CURRENT_DAY);
+    setHasUnsavedChanges(writeRemote);
+    const service = dataServiceRef.current;
+    if (service && writeRemote) {
+      try {
+        await service.saveCurrentDay({ ...EMPTY_CURRENT_DAY });
+        setHasUnsavedChanges(false);
+      } catch (error) {
+        console.error("❌ Error saving state after discarding day:", error);
+      }
     }
-  }, [dataService]);
+  }, [reconcileCurrentDay]);
 
   // `day` is passed explicitly (rather than read from state) so a caller can
   // start a day and its first task in the same tick without a stale closure
@@ -1153,6 +1328,10 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
         if (carriedOverItems.length > 0) {
           await dataService.saveTodos(updatedTodos);
         }
+
+        // Drop the signed-in crash copy of the day just archived, so a later
+        // load can't upload it again as an "unfinished day".
+        writeLocalCurrentDayCopy(EMPTY_CURRENT_DAY);
 
         setHasUnsavedChanges(false);
 
@@ -1501,6 +1680,40 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     setArchivedDays(prev => prev.filter(day => day.id !== dayId));
 
     setHasUnsavedChanges(true);
+
+    // Persist the move: remove the archive record, then save its tasks as the
+    // current day. The order matters in signed-in mode, where saving tasks that
+    // are still archived is refused (see CurrentDayArchivedError). If the
+    // second step fails, put the day back in the archive so nothing is lost.
+    const service = dataServiceRef.current;
+    if (!service) return;
+    const restoredDay: CurrentDayData = {
+      isDayStarted: true,
+      dayStartTime: dayToRestore.startTime,
+      currentTask: activeTask ?? null,
+      tasks: dayToRestore.tasks
+    };
+    latestStateRef.current = restoredDay;
+    writeLocalCurrentDayCopy(restoredDay);
+    void (async () => {
+      try {
+        await service.deleteArchivedDay(dayId);
+      } catch (error) {
+        console.error('❌ Error removing the restored day from the archive:', error);
+        return;
+      }
+      try {
+        await service.saveCurrentDay(restoredDay);
+        setHasUnsavedChanges(false);
+      } catch (error) {
+        console.error('❌ Error saving the restored day:', error);
+        try {
+          await service.saveArchivedDays([dayToRestore]);
+        } catch (rollbackError) {
+          console.error('❌ Error returning the day to the archive:', rollbackError);
+        }
+      }
+    })();
   }, [archivedDays]);
 
   const addBackdatedDay = useCallback(async (day: DayRecord) => {
