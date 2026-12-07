@@ -2,6 +2,7 @@ import { Task, DayRecord, Project, Client, TodoItem, PlannedTask, Initiative } f
 import { TaskCategory } from "@/config/categories";
 import { DataService, CurrentDayData } from "@/services/dataService";
 import { LocalStorageService } from "@/services/localStorageService";
+import { shouldRecoverLocalCurrentDay } from "@/services/currentDayRecovery";
 
 const BASE_URL = (import.meta.env.VITE_SQL_API_URL ?? "http://localhost:4001/api").replace(/\/$/, "");
 const API_TOKEN: string | undefined = import.meta.env.VITE_SQL_API_TOKEN;
@@ -253,6 +254,19 @@ export class SqlApiService implements DataService {
 			return true;
 		} catch (error) {
 			console.error("❌ Error migrating data from localStorage to SQL backend:", error);
+			return false;
+		}
+	}
+
+	async recoverLocalCurrentDay(serverCurrentDay: CurrentDayData | null): Promise<boolean> {
+		try {
+			const localCurrentDay = await new LocalStorageService().getCurrentDay();
+			if (shouldRecoverLocalCurrentDay(localCurrentDay, serverCurrentDay)) {
+				await this.saveCurrentDay(localCurrentDay);
+			}
+			return true;
+		} catch (error) {
+			console.error("❌ Error recovering the local current day to SQL backend:", error);
 			return false;
 		}
 	}

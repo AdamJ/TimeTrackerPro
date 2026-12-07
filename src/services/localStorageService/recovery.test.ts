@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { STORAGE_KEYS, SCHEMA_VERSION } from "./constants";
+import { GUEST_MIGRATION_MARKER_KEY } from "./guestMigration";
 import {
 	listLocalStorageBackups,
 	summarizeLocalStorageBackup,
@@ -130,6 +131,16 @@ describe("restoreLocalStorageBackup", () => {
 		});
 	});
 
+	it("forgets the guest migration so a signed-in reload uploads the restored data", () => {
+		const key = `${STORAGE_KEYS.PROJECTS}_v0_backup_1000`;
+		localStorage.setItem(key, JSON.stringify({ data: [{ id: "p1" }], _v: 0 }));
+		localStorage.setItem(GUEST_MIGRATION_MARKER_KEY, "user-1");
+
+		restoreLocalStorageBackup({ key, originalKey: STORAGE_KEYS.PROJECTS, oldVersion: "0", timestamp: 1000 });
+
+		expect(localStorage.getItem(GUEST_MIGRATION_MARKER_KEY)).toBeNull();
+	});
+
 	it("restores a current-day backup as a flat object, not wrapped in a data/days field", () => {
 		const key = `${STORAGE_KEYS.CURRENT_DAY}_v0_backup_1000`;
 		localStorage.setItem(key, JSON.stringify({ isDayStarted: true, tasks: [], _v: 0 }));
@@ -199,6 +210,14 @@ describe("summarizeFullSnapshot", () => {
 describe("restoreFullSnapshot", () => {
 	beforeEach(() => {
 		localStorage.clear();
+	});
+
+	it("forgets the guest migration so a signed-in reload uploads the restored data", () => {
+		localStorage.setItem(GUEST_MIGRATION_MARKER_KEY, "user-1");
+
+		restoreFullSnapshot({ projects: [{ id: "p1" }] });
+
+		expect(localStorage.getItem(GUEST_MIGRATION_MARKER_KEY)).toBeNull();
 	});
 
 	it("writes every entity from the snapshot into its live storage key", () => {

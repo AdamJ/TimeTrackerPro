@@ -1,4 +1,5 @@
 import { STORAGE_KEYS, SCHEMA_VERSION } from "./constants";
+import { clearGuestMigrationMarker } from "./guestMigration";
 
 export interface LocalStorageBackupInfo {
 	key: string;
@@ -99,6 +100,9 @@ export function restoreLocalStorageBackup(backup: LocalStorageBackupInfo): boole
 					? { days: data, _v: SCHEMA_VERSION }
 					: { data, _v: SCHEMA_VERSION };
 		localStorage.setItem(backup.originalKey, JSON.stringify(envelope));
+		// Signed in, the restored data reaches the account only through the
+		// next load's full migration.
+		clearGuestMigrationMarker();
 		return true;
 	} catch (error) {
 		console.error(`Failed to restore backup "${backup.key}":`, error);
@@ -136,6 +140,7 @@ export function restoreFullSnapshot(snapshot: FullSnapshot): void {
 		JSON.stringify({ data: snapshot.plannedTasks ?? [], _v: SCHEMA_VERSION })
 	);
 	localStorage.setItem(STORAGE_KEYS.CLIENTS, JSON.stringify({ data: snapshot.clients ?? [], _v: SCHEMA_VERSION }));
+	clearGuestMigrationMarker();
 }
 
 // Counts from the live keys, for comparison against a backup before restoring.

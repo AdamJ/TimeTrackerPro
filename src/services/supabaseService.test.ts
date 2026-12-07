@@ -672,3 +672,82 @@ describe("SupabaseService — migrateFromLocalStorage", () => {
 		expect(result).toBe(false);
 	});
 });
+
+describe("SupabaseService — recoverLocalCurrentDay", () => {
+	let service: SupabaseService;
+	const dayStart = new Date("2026-06-01T09:00:00.000Z");
+	const twoTaskDay: CurrentDayData = {
+		isDayStarted: true,
+		dayStartTime: dayStart,
+		currentTask: null,
+		tasks: [
+			{ id: "t1", title: "One", startTime: dayStart },
+			{ id: "t2", title: "Two", startTime: new Date("2026-06-01T10:00:00.000Z") }
+		]
+	};
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		getCachedUserMock.mockResolvedValue({ id: "user-1" });
+		builder.single.mockResolvedValue({ data: null, error: null });
+		(builder as unknown as { then: typeof Promise.prototype.then }).then = (resolve, reject) =>
+			Promise.resolve({ data: [], error: null }).then(resolve, reject);
+		localServiceMocks.getCurrentDay.mockResolvedValue(null);
+		service = new SupabaseService();
+	});
+
+	it("makes no backend calls when there is no local crash copy", async () => {
+		const result = await service.recoverLocalCurrentDay(null);
+
+		expect(result).toBe(true);
+		expect(fromMock).not.toHaveBeenCalled();
+	});
+
+	it("makes no backend calls when the server day already has as many tasks", async () => {
+		localServiceMocks.getCurrentDay.mockResolvedValue(twoTaskDay);
+
+		const result = await service.recoverLocalCurrentDay(twoTaskDay);
+
+		expect(result).toBe(true);
+		expect(fromMock).not.toHaveBeenCalled();
+	});
+
+	it("uploads a crash copy that holds more tasks than the server day", async () => {
+		localServiceMocks.getCurrentDay.mockResolvedValue(twoTaskDay);
+
+		const result = await service.recoverLocalCurrentDay({ ...twoTaskDay, tasks: twoTaskDay.tasks.slice(0, 1) });
+
+		expect(result).toBe(true);
+		expect(fromMock).toHaveBeenCalledWith("current_day");
+		expect(builder.upsert).toHaveBeenCalledWith(
+			expect.arrayContaining([expect.objectContaining({ id: "t2", is_current: true })]),
+			expect.anything()
+		);
+	});
+
+	it("clears a crash copy whose tasks were archived elsewhere instead of uploading it", async () => {
+		localServiceMocks.getCurrentDay.mockResolvedValue(twoTaskDay);
+		(builder as unknown as { then: typeof Promise.prototype.then }).then = (resolve, reject) =>
+			Promise.resolve({ data: [{ id: "t1", is_current: false }], error: null }).then(resolve, reject);
+
+		const result = await service.recoverLocalCurrentDay(null);
+
+		expect(result).toBe(true);
+		expect(builder.upsert).not.toHaveBeenCalledWith(
+			expect.arrayContaining([expect.objectContaining({ id: "t1", is_current: true })]),
+			expect.anything()
+		);
+		expect(localServiceMocks.saveCurrentDay).toHaveBeenCalledWith({
+			isDayStarted: false,
+			dayStartTime: null,
+			currentTask: null,
+			tasks: []
+		});
+	});
+
+	it("returns false instead of throwing when the local read fails", async () => {
+		localServiceMocks.getCurrentDay.mockRejectedValue(new Error("localStorage read failed"));
+
+		expect(await service.recoverLocalCurrentDay(null)).toBe(false);
+	});
+});
