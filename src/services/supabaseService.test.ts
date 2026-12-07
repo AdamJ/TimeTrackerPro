@@ -18,7 +18,7 @@ const {
 	trackAuthCallMock,
 	localServiceMocks
 } = vi.hoisted(() => {
-	const chainMethods = ["eq", "in", "order", "limit", "range", "select", "upsert", "delete", "update"];
+	const chainMethods = ["eq", "in", "or", "order", "limit", "range", "select", "upsert", "delete", "update"];
 	const builder: Record<string, ReturnType<typeof vi.fn>> = {};
 	chainMethods.forEach((method) => {
 		builder[method] = vi.fn(() => builder);
@@ -44,6 +44,7 @@ const {
 			getProjects: vi.fn(async () => [] as Project[]),
 			getCategories: vi.fn(async () => [] as TaskCategory[]),
 			getCurrentDay: vi.fn(async () => null as CurrentDayData | null),
+			saveCurrentDay: vi.fn(async (_data: CurrentDayData) => undefined),
 			getArchivedDays: vi.fn(async () => [] as DayRecord[]),
 			getTodos: vi.fn(async () => [] as TodoItem[]),
 			getPlannedTasks: vi.fn(async () => []),
@@ -71,6 +72,7 @@ vi.mock("@/services/localStorageService", () => ({
 }));
 
 import { SupabaseService } from "./supabaseService";
+import { CurrentDayArchivedError } from "@/services/currentDayErrors";
 
 describe("SupabaseService — upsert-only bulk saves (#215)", () => {
 	let service: SupabaseService;
@@ -437,6 +439,25 @@ describe("SupabaseService — getCurrentDay / saveCurrentDay", () => {
 				{ onConflict: "id" }
 			);
 		});
+
+		// Regression: a stale device (e.g. an iPhone PWA resumed after the day
+		// was archived on desktop) re-saving its old day used to flip the
+		// archived task rows back to is_current = true, so a later Discard
+		// deleted them from the archive.
+		it("refuses to save, writing nothing, when an incoming task is already archived", async () => {
+			(builder as unknown as { then: typeof Promise.prototype.then }).then = (resolve, reject) =>
+				Promise.resolve({ data: [{ id: "t1", is_current: false }], error: null }).then(resolve, reject);
+
+			const staleDay: CurrentDayData = {
+				...baseData,
+				tasks: [{ id: "t1", title: "Archived elsewhere", startTime: new Date("2026-06-01T09:00:00.000Z") }]
+			};
+
+			await expect(service.saveCurrentDay(staleDay)).rejects.toBeInstanceOf(CurrentDayArchivedError);
+			expect(builder.or).toHaveBeenCalledWith('is_current.eq.true,id.in.("t1")');
+			expect(builder.upsert).not.toHaveBeenCalled();
+			expect(builder.delete).not.toHaveBeenCalled();
+		});
 	});
 });
 
@@ -610,6 +631,37 @@ describe("SupabaseService — migrateFromLocalStorage", () => {
 
 		expect(result).toBe(true);
 		expect(fromMock).toHaveBeenCalledWith("clients");
+	});
+
+	it("drops a stale local day whose tasks are already archived instead of re-uploading it", async () => {
+		localServiceMocks.getCurrentDay.mockResolvedValue({
+			isDayStarted: true,
+			dayStartTime: new Date("2026-06-01T09:00:00.000Z"),
+			currentTask: null,
+			tasks: [
+				{ id: "t1", title: "One", startTime: new Date("2026-06-01T09:00:00.000Z") },
+				{ id: "t2", title: "Two", startTime: new Date("2026-06-01T10:00:00.000Z") }
+			]
+		});
+		builder.single.mockResolvedValue({ data: { is_day_started: false, day_start_time: null, current_task_id: null }, error: null });
+		// Every tasks read sees t1 already archived by another device.
+		(builder as unknown as { then: typeof Promise.prototype.then }).then = (resolve, reject) =>
+			Promise.resolve({ data: [{ id: "t1", is_current: false }], error: null }).then(resolve, reject);
+
+		const result = await service.migrateFromLocalStorage();
+
+		expect(result).toBe(true);
+		expect(fromMock).not.toHaveBeenCalledWith("current_day", expect.anything());
+		expect(builder.upsert).not.toHaveBeenCalledWith(
+			expect.arrayContaining([expect.objectContaining({ id: "t1", is_current: true })]),
+			expect.anything()
+		);
+		expect(localServiceMocks.saveCurrentDay).toHaveBeenCalledWith({
+			isDayStarted: false,
+			dayStartTime: null,
+			currentTask: null,
+			tasks: []
+		});
 	});
 
 	it("returns false instead of throwing when an unexpected error occurs during migration", async () => {

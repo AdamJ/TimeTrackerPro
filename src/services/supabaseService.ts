@@ -14,6 +14,7 @@ import { Task, DayRecord, Project, Client, TodoItem, PlannedTask, Initiative } f
 import { TaskCategory } from "@/config/categories";
 import { DataService, CurrentDayData } from "@/services/dataService";
 import { LocalStorageService } from "@/services/localStorageService";
+import { CurrentDayArchivedError, isCurrentDayArchivedError } from "@/services/currentDayErrors";
 
 // Rows per request when paging through `tasks`; matches PostgREST's default
 // max-rows cap, so a full page means there may be more.
@@ -120,7 +121,41 @@ export class SupabaseService implements DataService {
 		const projectMap = new Map(projects.map(p => [p.name, p]));
 
 		try {
-			// 1. Save current day state
+			// 1. Read the task rows this save could touch: this account's current
+			// tasks, plus any incoming id that may already be archived. Done
+			// before any write so a stale save changes nothing.
+			let existingTaskIds = new Set<string>();
+			if (data.tasks.length > 0) {
+				const quotedIds = data.tasks
+					.map(task => `"${task.id.replace(/\\/g, "\\\\").replace(/"/g, "\\\"")}"`)
+					.join(",");
+				const { data: existingTasks, error: selectError } = await supabase
+					.from("tasks")
+					.select("id, is_current")
+					.eq("user_id", user.id)
+					.or(`is_current.eq.true,id.in.(${quotedIds})`);
+				trackDbCall("select", "tasks");
+
+				if (selectError) {
+					console.error("❌ Error reading current tasks:", selectError);
+					throw selectError;
+				}
+
+				// Task ids survive archiving (the row flips to is_current = false),
+				// so an incoming id that is already archived means another device
+				// archived this day. Upserting it would pull the archived task back
+				// into the current day, where a Discard would then delete it.
+				const archivedIds = (existingTasks || [])
+					.filter(task => task.is_current === false)
+					.map(task => task.id);
+				if (archivedIds.length > 0) {
+					throw new CurrentDayArchivedError(archivedIds);
+				}
+
+				existingTaskIds = new Set((existingTasks || []).map(task => task.id));
+			}
+
+			// 2. Save current day state
 			const { error: currentDayError } = await supabase
 				.from("current_day")
 				.upsert({
@@ -136,7 +171,7 @@ export class SupabaseService implements DataService {
 				throw currentDayError;
 			}
 
-			// 2. Handle tasks efficiently
+			// 3. Handle tasks efficiently
 			if (data.tasks.length === 0) {
 				const { error: deleteError } = await supabase
 					.from("tasks")
@@ -150,18 +185,9 @@ export class SupabaseService implements DataService {
 					throw deleteError;
 				}
 			} else {
-				// Get existing task IDs to minimize database operations
-				const { data: existingTasks } = await supabase
-					.from("tasks")
-					.select("id")
-					.eq("user_id", user.id)
-					.eq("is_current", true);
-				trackDbCall("select", "tasks");
-
-				const existingTaskIds = new Set(existingTasks?.map(t => t.id) || []);
 				const newTaskIds = new Set(data.tasks.map(t => t.id));
 
-				// 3. Delete obsolete tasks
+				// 4. Delete obsolete tasks
 				const tasksToDelete = Array.from(existingTaskIds).filter(id => !newTaskIds.has(id));
 				if (tasksToDelete.length > 0) {
 					const { error: deleteError } = await supabase
@@ -178,7 +204,7 @@ export class SupabaseService implements DataService {
 					}
 				}
 
-				// 4. Upsert current tasks (single batch operation)
+				// 5. Upsert current tasks (single batch operation)
 				const tasksToUpsert = data.tasks.map((task) => {
 					const category = categoryMap.get(task.category ?? "");
 					const project = projectMap.get(task.project ?? "");
@@ -1115,6 +1141,27 @@ export class SupabaseService implements DataService {
 		}));
 	}
 
+	// The local current day can be a leftover crash copy of a day that another
+	// device (or this one) has since archived. Uploading it would pull the
+	// archived tasks back into the current day, so drop the stale copy instead.
+	private async migrateLocalCurrentDay(
+		currentDay: CurrentDayData,
+		localService: LocalStorageService
+	): Promise<void> {
+		try {
+			await this.saveCurrentDay(currentDay);
+		} catch (error) {
+			if (!isCurrentDayArchivedError(error)) throw error;
+			console.warn("⚠️ Skipped migrating a local day that is already archived; clearing the stale local copy.");
+			await localService.saveCurrentDay({
+				isDayStarted: false,
+				dayStartTime: null,
+				currentTask: null,
+				tasks: []
+			});
+		}
+	}
+
 	async migrateFromLocalStorage(): Promise<boolean> {
 		try {
 			const localService = new LocalStorageService();
@@ -1164,7 +1211,7 @@ export class SupabaseService implements DataService {
 
 				if (shouldMigrateCurrentDay) {
 					if (currentDay) {
-						await this.saveCurrentDay(currentDay);
+						await this.migrateLocalCurrentDay(currentDay, localService);
 					} else {
 						console.warn("⚠️ Tried to migrate current day, but currentDay is null or undefined.");
 					}
@@ -1204,7 +1251,7 @@ export class SupabaseService implements DataService {
 
 				if (hasProjects) await this.saveProjects(projects);
 				if (hasCategories) await this.saveCategories(categories);
-				if (hasCurrentDay) await this.saveCurrentDay(currentDay);
+				if (hasCurrentDay && currentDay) await this.migrateLocalCurrentDay(currentDay, localService);
 				if (hasArchivedDays) await this.saveArchivedDays(archivedDays);
 				if (hasTodos) await this.saveTodos(todos);
 				if (hasPlannedTasks) await this.savePlannedTasks(plannedTasks);

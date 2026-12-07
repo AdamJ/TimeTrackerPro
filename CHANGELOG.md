@@ -115,6 +115,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Archiving a day on one device no longer lets another device destroy it. A device holding a stale copy of the day (e.g. the iPhone PWA resumed after the day was archived on desktop, or a leftover signed-in crash copy uploaded on load) used to re-save the old day, which flipped the archived task rows back to current; choosing "Discard Day" on the resulting "Unfinished Work Day" prompt then deleted them from the archive. Now `saveCurrentDay` refuses (writing nothing) when any incoming task is already archived, the stale crash copy is dropped instead of uploaded, the prompt opens only after the day is checked against the server, returning to the app re-checks an open day (at most every 30s), and Discard re-checks first and never touches archived data. Restoring an archived day now persists the move (archive record removed, then saved as the current day)
+  — `src/services/supabaseService.ts`, `src/services/currentDayErrors.ts` (new), `src/contexts/TimeTrackingContext.tsx`
+
 - The mobile sidebar could not be closed. Its sheet filled the whole screen (the sheet's `w-full` survived the class merge because `tailwind-merge` 2 did not understand `w-(--sidebar-width)`), leaving no overlay to tap, its Close button was hidden, and tapping a link left it over the new page. It is now 18rem wide, shows its Close button, closes on outside tap, Escape, and navigation, and respects the safe areas
   — `src/components/ui/sidebar.tsx`, `src/components/AppSidebar.tsx`, `src/components/ui/sheet.tsx`
 - The bottom navigation grew to about 118px tall in an installed iOS PWA (but looked normal in Safari) because the safe-area inset was applied as padding on all four sides; it now offsets only the bottom edge
