@@ -60,7 +60,13 @@ export interface DataService {
 	deleteInitiative: (id: string) => Promise<void>;
 
 	// Migration operations
+	// Full guest → account migration. Costs several backend reads, so the
+	// context runs it once per sign-in, not on every signed-in load.
 	migrateFromLocalStorage: () => Promise<boolean>;
+	// Signed-in loads after that: upload only the localStorage crash copy of the
+	// current day (written on beforeunload / quit-flush) when it holds more tasks
+	// than the server day the load already read. No extra reads.
+	recoverLocalCurrentDay: (serverCurrentDay: CurrentDayData | null) => Promise<boolean>;
 	migrateToLocalStorage: () => Promise<void>;
 }
 

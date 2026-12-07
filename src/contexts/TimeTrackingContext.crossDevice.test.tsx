@@ -42,6 +42,7 @@ const mockDataService = {
   upsertInitiative: vi.fn(),
   deleteInitiative: vi.fn(),
   migrateFromLocalStorage: vi.fn(),
+  recoverLocalCurrentDay: vi.fn(),
   migrateToLocalStorage: vi.fn()
 };
 
@@ -93,6 +94,7 @@ describe("cross-device archive reconciliation", () => {
     mockDataService.getPlannedTasks.mockResolvedValue([]);
     mockDataService.getInitiatives.mockResolvedValue([]);
     mockDataService.migrateFromLocalStorage.mockResolvedValue(true);
+    mockDataService.recoverLocalCurrentDay.mockResolvedValue(true);
 
     const start = yesterdayAt9();
     staleDay = {

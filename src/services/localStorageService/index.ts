@@ -127,6 +127,11 @@ export class LocalStorageService implements DataService {
 		return true;
 	}
 
+	async recoverLocalCurrentDay(_serverCurrentDay: CurrentDayData | null): Promise<boolean> {
+		// No-op for localStorage service — the crash copy is the live data
+		return true;
+	}
+
 	async migrateToLocalStorage(): Promise<void> {
 		// No-op for localStorage service — already in localStorage
 	}

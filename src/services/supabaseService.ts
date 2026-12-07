@@ -15,6 +15,7 @@ import { TaskCategory } from "@/config/categories";
 import { DataService, CurrentDayData } from "@/services/dataService";
 import { LocalStorageService } from "@/services/localStorageService";
 import { CurrentDayArchivedError, isCurrentDayArchivedError } from "@/services/currentDayErrors";
+import { shouldRecoverLocalCurrentDay } from "@/services/currentDayRecovery";
 
 // Rows per request when paging through `tasks`; matches PostgREST's default
 // max-rows cap, so a full page means there may be more.
@@ -1274,6 +1275,20 @@ export class SupabaseService implements DataService {
 			return true;
 		} catch (error) {
 			console.error("❌ Error migrating data from localStorage:", error);
+			return false;
+		}
+	}
+
+	async recoverLocalCurrentDay(serverCurrentDay: CurrentDayData | null): Promise<boolean> {
+		try {
+			const localService = new LocalStorageService();
+			const localCurrentDay = await localService.getCurrentDay();
+			if (shouldRecoverLocalCurrentDay(localCurrentDay, serverCurrentDay)) {
+				await this.migrateLocalCurrentDay(localCurrentDay, localService);
+			}
+			return true;
+		} catch (error) {
+			console.error("❌ Error recovering the local current day:", error);
 			return false;
 		}
 	}

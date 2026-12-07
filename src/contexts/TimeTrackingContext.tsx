@@ -31,6 +31,11 @@ import { parseTaskChecklist } from '@/utils/checklistUtils';
 import { roundToNearest15Minutes, formatDate, elapsedMs } from '@/utils/timeUtil';
 import { SCHEMA_VERSION } from '@/services/localStorageService';
 import { clearLocalAppData } from '@/services/localStorageService/clearLocalData';
+import {
+  clearGuestMigrationMarker,
+  isGuestDataMigrated,
+  markGuestDataMigrated
+} from '@/services/localStorageService/guestMigration';
 import { useElectronBackup } from '@/hooks/useElectronBackup';
 import { isCurrentDayArchivedError } from '@/services/currentDayErrors';
 import type { CurrentDayData } from '@/services/dataService';
@@ -344,6 +349,9 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
   const [dataService, setDataService] = useState<DataService | null>(null);
   // Tracks previous auth state for logout detection; ref avoids triggering rerenders.
   const prevAuthRef = useRef<boolean | null>(null);
+  // Read by loadData, whose effect only re-runs when the data service changes.
+  const userIdRef = useRef<string | null>(null);
+  userIdRef.current = user?.id ?? null;
   const [isDayStarted, setIsDayStarted] = useState(false);
   const [dayStartTime, setDayStartTime] = useState<Date | null>(null);
   const [currentTask, setCurrentTask] = useState<Task | null>(null);
@@ -608,33 +616,53 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
           console.error('Error loading initiatives:', error);
         }
 
-        // On login: migrate any guest data into Supabase, then reload planned
-        // tasks so the current session reflects what migration just wrote.
+        // Guest data is migrated into the account once per sign-in (the full
+        // migration costs several reads). Later signed-in loads only recover
+        // the current-day crash copy, compared against the day read above.
         if (currentAuthStateRef.current && dataService) {
-          const migrated = await dataService.migrateFromLocalStorage();
-          if (!migrated) {
-            toast({
-              title: "Data sync failed",
-              description: "Some local data couldn't be migrated to your account. Your data is still saved locally.",
-              variant: "destructive"
-            });
-          }
-          const rawPostMigrationTasks = await dataService.getPlannedTasks();
-          const postMigrationTasks = rawPostMigrationTasks.map(t => ({
-            ...t,
-            timeEntries: t.timeEntries ?? [],
-            timeSpent: t.timeSpent ?? 0
-          }));
-          plannedTasksRef.current = postMigrationTasks;
-          setPlannedTasks(postMigrationTasks);
+          const userId = userIdRef.current;
+          if (isGuestDataMigrated(userId)) {
+            const recovered = await dataService.recoverLocalCurrentDay(currentDay);
+            if (!recovered) {
+              toast({
+                title: "Data sync failed",
+                description: "Your unsaved work from last session couldn't be uploaded. It's still saved on this device.",
+                variant: "destructive"
+              });
+            }
+          } else {
+            const migrated = await dataService.migrateFromLocalStorage();
+            if (migrated) {
+              markGuestDataMigrated(userId);
+            } else {
+              toast({
+                title: "Data sync failed",
+                description: "Some local data couldn't be migrated to your account. Your data is still saved locally.",
+                variant: "destructive"
+              });
+            }
+            // Reload planned tasks so the session reflects what migration wrote.
+            const rawPostMigrationTasks = await dataService.getPlannedTasks();
+            const postMigrationTasks = rawPostMigrationTasks.map(t => ({
+              ...t,
+              timeEntries: t.timeEntries ?? [],
+              timeSpent: t.timeSpent ?? 0
+            }));
+            plannedTasksRef.current = postMigrationTasks;
+            setPlannedTasks(postMigrationTasks);
 
-          try {
-            const postMigrationInitiatives = await dataService.getInitiatives();
-            initiativesRef.current = postMigrationInitiatives;
-            setInitiatives(postMigrationInitiatives);
-          } catch (error) {
-            console.error('Error reloading initiatives after migration:', error);
+            try {
+              const postMigrationInitiatives = await dataService.getInitiatives();
+              initiativesRef.current = postMigrationInitiatives;
+              setInitiatives(postMigrationInitiatives);
+            } catch (error) {
+              console.error('Error reloading initiatives after migration:', error);
+            }
           }
+        } else {
+          // Guest mode: anything written now is new to the account, so the
+          // next sign-in runs the full migration again.
+          clearGuestMigrationMarker();
         }
 
         // Allow todo/planned-task save effects to fire for user-initiated changes
