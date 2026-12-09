@@ -217,7 +217,7 @@ interface TimeTrackingContextType {
   postDay: (notes?: string) => void;
 
   // Project management
-  addProject: (project: Omit<Project, 'id'>) => void;
+  addProject: (project: Omit<Project, 'id'>) => Project;
   updateProject: (projectId: string, updates: Partial<Project>) => void;
   deleteProject: (projectId: string) => void;
   restoreDeletedProject: (project: Project) => void;
@@ -1432,6 +1432,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     projectsRef.current = next;
     setProjects(next);
     setHasUnsavedChanges(true);
+    return newProject;
   }, []);
 
   const updateProject = useCallback((projectId: string, updates: Partial<Project>) => {

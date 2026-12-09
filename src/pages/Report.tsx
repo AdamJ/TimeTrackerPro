@@ -1,6 +1,7 @@
 // src/pages/Report.tsx
 
 import { useState, useEffect, useMemo } from 'react';
+import { Link } from "react-router-dom";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -29,6 +30,8 @@ import {
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
+import { Textarea } from "@/components/ui/textarea";
+import { ResponsiveSelect } from "@/components/ui/responsive-select";
 import {
   dayRecordsToArchivedDays,
   groupByCalendarWeek,
@@ -41,8 +44,14 @@ import {
   WeekGroup,
   ReportTone,
   TONE_INSTRUCTIONS,
-  getToneSystemPrompt
+  getToneSystemPrompt,
+  REPORT_CONTEXTS,
+  REPORT_NOTES_MAX_LENGTH,
+  DEFAULT_REPORT_CONTEXT,
+  ReportContextId,
+  isReportContextId
 } from '@/utils/reportUtils';
+import { getReportProfile, getReportAuthorLine } from "@/lib/reportProfile";
 import { useReportSummary } from '@/hooks/useReportSummary';
 import { useReportStorage, SavedSummary } from '@/hooks/useReportStorage';
 import { useTimeTracking } from '@/hooks/useTimeTracking';
@@ -130,15 +139,24 @@ function WeekPreview({ week }: { week: WeekGroup }) {
 const TONE_LABELS: Record<ReportTone, string> = {
   standup: 'Team update or async standup',
   client: 'Client or stakeholder facing',
-  retrospective: 'Personal weekly reflection'
+  retrospective: 'Personal weekly reflection',
+  report: "Structured report with sections"
 };
+
+const TONE_ORDER: ReportTone[] = ["standup", "client", "retrospective", "report"];
+
+function toneName(tone: ReportTone): string {
+  return tone === "report" ? "Full report" : tone;
+}
 
 function ToneSelector({
   value,
-  onChange
+  onChange,
+  context
 }: {
   value: ReportTone;
   onChange: (v: ReportTone) => void;
+  context: ReportContextId;
 }) {
   return (
     <div className="space-y-2">
@@ -159,31 +177,107 @@ function ToneSelector({
           </PopoverTrigger>
           <PopoverContent className="w-96 space-y-3" align="end">
             <div>
-              <p className="text-sm font-medium capitalize">{value} prompt</p>
+              <p className="text-sm font-medium capitalize">{toneName(value)} prompt</p>
               <p className="text-xs text-muted-foreground mt-0.5">{TONE_LABELS[value]}</p>
             </div>
             <pre className="text-[11px] leading-relaxed whitespace-pre-wrap bg-muted/30 rounded-md p-3 max-h-[280px] overflow-y-auto font-mono">
-              {getToneSystemPrompt(value)}
+              {getToneSystemPrompt(value, context)}
             </pre>
           </PopoverContent>
         </Popover>
       </div>
       <Tabs value={value} onValueChange={v => onChange(v as ReportTone)}>
-        <TabsList className="w-full h-auto p-1 grid grid-cols-3">
-          {(['standup', 'client', 'retrospective'] as ReportTone[]).map(
+        <TabsList className="w-full h-auto p-1 grid grid-cols-2 lg:grid-cols-4">
+          {TONE_ORDER.map(
             tone => (
               <TabsTrigger
                 key={tone}
                 value={tone}
                 className="py-2 h-auto text-xs capitalize data-[state=active]:shadow-xs"
               >
-                {tone}
+                {toneName(tone)}
               </TabsTrigger>
             )
           )}
         </TabsList>
       </Tabs>
       <p className="text-xs text-muted-foreground">{TONE_INSTRUCTIONS[value]}</p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Full Report options
+// ---------------------------------------------------------------------------
+
+function FullReportOptions({
+  context,
+  onContextChange,
+  notes,
+  onNotesChange,
+  authorLine,
+  hasAuthorName
+}: {
+  context: ReportContextId;
+  onContextChange: (v: ReportContextId) => void;
+  notes: string;
+  onNotesChange: (v: string) => void;
+  authorLine: string;
+  hasAuthorName: boolean;
+}) {
+  return (
+    <div className="space-y-4 rounded-lg border bg-muted/20 p-4">
+      <div className="space-y-2">
+        <Label
+          htmlFor="report-context"
+          className="text-xs font-medium uppercase tracking-wide text-muted-foreground"
+        >
+          Report context
+        </Label>
+        <ResponsiveSelect
+          id="report-context"
+          value={context}
+          onValueChange={v => {
+            if (isReportContextId(v)) onContextChange(v);
+          }}
+          options={REPORT_CONTEXTS.map(c => ({ value: c.id, label: c.label }))}
+        />
+        <p className="text-xs text-muted-foreground">
+          Set a default for each project in its project settings.
+        </p>
+      </div>
+      <div className="space-y-2">
+        <Label
+          htmlFor="report-notes"
+          className="text-xs font-medium uppercase tracking-wide text-muted-foreground"
+        >
+          Notes for this week (optional)
+        </Label>
+        <Textarea
+          id="report-notes"
+          value={notes}
+          onChange={e => onNotesChange(e.target.value)}
+          maxLength={REPORT_NOTES_MAX_LENGTH}
+          rows={4}
+          placeholder="Challenges, decisions, and what is coming up next."
+          aria-describedby="report-notes-hint"
+          className="text-sm"
+        />
+        <p id="report-notes-hint" className="text-xs text-muted-foreground">
+          Time entries rarely capture blockers or plans. Notes fill in the Challenges and Up next sections.
+        </p>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Author: <span className="text-foreground">{authorLine || "Not set"}</span>
+        {!hasAuthorName && (
+          <>
+            {" · "}
+            <Link to="/settings" className="underline underline-offset-2 hover:text-foreground">
+              Add your name and title
+            </Link>
+          </>
+        )}
+      </p>
     </div>
   );
 }
@@ -341,7 +435,7 @@ function SavedSummaryBanner({
     day: "numeric",
     year: "numeric",
   });
-  const toneLabel = tone.charAt(0).toUpperCase() + tone.slice(1);
+  const toneLabel = tone === "report" ? "Full report" : tone.charAt(0).toUpperCase() + tone.slice(1);
 
   return (
     <div className="rounded-lg border bg-muted/30 px-4 py-3 flex items-center justify-between gap-3 animate-slideDownAndFade">
@@ -380,7 +474,7 @@ function SavedSummaryBanner({
 const ALL_PROJECTS_VALUE = "all-projects";
 
 export default function Report() {
-  const { archivedDays: rawArchivedDays, todoItems } = useTimeTracking();
+  const { archivedDays: rawArchivedDays, todoItems, projects } = useTimeTracking();
   const archivedDays = useMemo(
     () => dayRecordsToArchivedDays(rawArchivedDays),
     [rawArchivedDays]
@@ -403,7 +497,21 @@ export default function Report() {
 
   const { summary, state, error, generate, load, updateSummary, reset } =
     useReportSummary();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  const reportProfile = useMemo(() => getReportProfile(user), [user]);
+  const authorLine = getReportAuthorLine(user);
+
+  // Full Report context: defaults to the selected project's saved context,
+  // and can be changed per report without touching the saved default.
+  const projectDefaultContext = useMemo<ReportContextId>(() => {
+    if (!selectedProject) return DEFAULT_REPORT_CONTEXT;
+    const project = projects.find(p => p.name === selectedProject);
+    return (project && reportProfile.projectContexts[project.id]) || DEFAULT_REPORT_CONTEXT;
+  }, [selectedProject, projects, reportProfile]);
+  const [reportContext, setReportContext] = useState<ReportContextId>(projectDefaultContext);
+  useEffect(() => {
+    setReportContext(projectDefaultContext);
+  }, [projectDefaultContext]);
 
   // Derive the localStorage key for the current week+tone+project.
   // Empty string when no week is selected yet; useReportStorage will return null
@@ -417,6 +525,27 @@ export default function Report() {
     save: saveSummary,
     clear: clearSavedSummary,
   } = useReportStorage(currentWeekKey, tone);
+
+  // Full Report notes, kept on this device per week (+ project). The
+  // ttp_report_ prefix means sign-out's "Remove from this device" clears them.
+  const notesKey = currentWeekKey ? `ttp_report_notes_${currentWeekKey}` : "";
+  const [reportNotes, setReportNotes] = useState("");
+  useEffect(() => {
+    setReportNotes(notesKey ? localStorage.getItem(notesKey) ?? "" : "");
+  }, [notesKey]);
+  function handleNotesChange(value: string) {
+    setReportNotes(value);
+    if (!notesKey) return;
+    try {
+      if (value.trim()) {
+        localStorage.setItem(notesKey, value);
+      } else {
+        localStorage.removeItem(notesKey);
+      }
+    } catch {
+      // localStorage quota exceeded: notes still work for this session
+    }
+  }
 
   // Auto-save whenever generation succeeds or the user edits the summary
   useEffect(() => {
@@ -475,7 +604,18 @@ export default function Report() {
 
   function handleGenerate() {
     if (!filteredWeek) return;
-    generate(filteredWeek, tone, todoItems);
+    generate(
+      filteredWeek,
+      tone,
+      todoItems,
+      tone === "report"
+        ? {
+          context: reportContext,
+          notes: reportNotes,
+          meta: { project: selectedProject, weekLabel: filteredWeek.label, author: authorLine }
+        }
+        : undefined
+    );
   }
 
   function handleSummaryUpdate(v: string) {
@@ -617,7 +757,19 @@ export default function Report() {
 
             {/* Tone selector */}
             {filteredWeek && !hasNoData && (
-              <ToneSelector value={tone} onChange={handleToneChange} />
+              <ToneSelector value={tone} onChange={handleToneChange} context={reportContext} />
+            )}
+
+            {/* Full Report options */}
+            {filteredWeek && !hasNoData && tone === "report" && (
+              <FullReportOptions
+                context={reportContext}
+                onContextChange={setReportContext}
+                notes={reportNotes}
+                onNotesChange={handleNotesChange}
+                authorLine={authorLine}
+                hasAuthorName={!!reportProfile.authorName.trim()}
+              />
             )}
 
             {/* Generate button */}
@@ -629,9 +781,11 @@ export default function Report() {
                   disabled={!isAuthenticated}
                   aria-describedby={!isAuthenticated ? "ai-summary-signin-hint" : undefined}
                 >
-                  {state === 'success'
-                    ? 'Regenerate summary'
-                    : 'Generate summary'}
+                  {tone === "report"
+                    ? state === "success" ? "Regenerate report" : "Generate report"
+                    : state === 'success'
+                      ? 'Regenerate summary'
+                      : 'Generate summary'}
                 </Button>
                 {!isAuthenticated && (
                   <p id="ai-summary-signin-hint" className="text-sm text-muted-foreground">
@@ -701,6 +855,7 @@ export default function Report() {
                 weekLabel={filteredWeek.label}
                 onUpdate={handleSummaryUpdate}
                 onRegenerate={handleGenerate}
+                defaultMode={tone === "report" ? "preview" : "edit"}
               />
             )}
           </div>

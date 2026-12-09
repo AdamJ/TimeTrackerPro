@@ -1,6 +1,6 @@
 // src/components/SummaryOutput.test.tsx
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import SummaryOutput from "@/components/SummaryOutput";
 
 vi.mock("@/components/MarkdownDisplay", () => ({
@@ -79,7 +79,7 @@ describe("SummaryOutput", () => {
 		});
 
 		render(<SummaryOutput {...defaultProps} />);
-		fireEvent.click(screen.getByRole("button", { name: /download/i }));
+		fireEvent.click(screen.getByRole("button", { name: /download summary as text file/i }));
 
 		expect(createObjectURLSpy).toHaveBeenCalledWith(expect.any(Blob));
 		expect(anchors.length).toBeGreaterThan(0);
@@ -87,6 +87,67 @@ describe("SummaryOutput", () => {
 
 		createObjectURLSpy.mockRestore();
 		createSpy.mockRestore();
+	});
+
+	it("downloads a Markdown file from the .md button", () => {
+		const createObjectURLSpy = vi
+			.spyOn(URL, "createObjectURL")
+			.mockReturnValue("blob:test");
+		vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+		const anchors: HTMLAnchorElement[] = [];
+		const originalCreate = document.createElement.bind(document);
+		const createSpy = vi.spyOn(document, "createElement").mockImplementation((tag: string) => {
+			const el = originalCreate(tag);
+			if (tag === "a") anchors.push(el as HTMLAnchorElement);
+			return el;
+		});
+
+		render(<SummaryOutput {...defaultProps} />);
+		fireEvent.click(screen.getByRole("button", { name: /download summary as markdown file/i }));
+
+		expect(anchors[0].download).toBe("summary-jan-11-jan-17-2026.md");
+		const blob = createObjectURLSpy.mock.calls[0][0] as Blob;
+		expect(blob.type).toBe("text/markdown");
+
+		createObjectURLSpy.mockRestore();
+		createSpy.mockRestore();
+	});
+
+	it("opens in preview mode when defaultMode is preview", () => {
+		render(<SummaryOutput {...defaultProps} defaultMode="preview" />);
+		expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+		expect(screen.getByTestId("markdown-display")).toBeInTheDocument();
+	});
+
+	it("mounts a rendered print copy in <body> only while printing", () => {
+		// An earlier print test never fires afterprint, so clear its leftover class
+		document.body.classList.remove("print-summary-mode");
+		let afterPrint: (() => void) | undefined;
+		const printSpy = vi.spyOn(window, "print").mockImplementation(() => {
+			expect(document.body.classList.contains("print-summary-mode")).toBe(true);
+			expect(document.body.querySelector(":scope > .summary-print-portal")).not.toBeNull();
+		});
+		const originalAdd = window.addEventListener.bind(window);
+		const addListener = vi.spyOn(window, "addEventListener").mockImplementation(((
+			type: string,
+			listener: EventListenerOrEventListenerObject,
+			options?: boolean | AddEventListenerOptions
+		) => {
+			if (type === "afterprint") afterPrint = listener as () => void;
+			else originalAdd(type, listener, options);
+		}) as typeof window.addEventListener);
+
+		render(<SummaryOutput {...defaultProps} />);
+		expect(document.querySelector(".summary-print-portal")).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: /print/i }));
+		expect(printSpy).toHaveBeenCalledTimes(1);
+
+		act(() => afterPrint?.());
+		expect(document.body.classList.contains("print-summary-mode")).toBe(false);
+		expect(document.querySelector(".summary-print-portal")).toBeNull();
+
+		printSpy.mockRestore();
+		addListener.mockRestore();
 	});
 
 	describe("share / copy button", () => {

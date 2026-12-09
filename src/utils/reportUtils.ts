@@ -3,6 +3,7 @@
 // Data is sourced via the TimeTrackingContext (which handles both localStorage
 // and Supabase depending on auth state).
 
+import { z } from "zod";
 import { DayRecord, TodoItem } from '@/contexts/TimeTrackingContext';
 
 // ---------------------------------------------------------------------------
@@ -39,7 +40,7 @@ export interface WeekGroup {
   projects: string[];
 }
 
-export type ReportTone = 'standup' | 'client' | 'retrospective';
+export type ReportTone = 'standup' | 'client' | 'retrospective' | 'report';
 
 // ---------------------------------------------------------------------------
 // Conversion from context DayRecord[] to ArchivedDay[]
@@ -248,7 +249,7 @@ function formatDayLabel(dateStr: string): string {
 }
 
 // Categories to exclude from the summary prompt (non-work noise)
-const EXCLUDED_CATEGORIES = new Set([
+export const EXCLUDED_CATEGORIES = new Set([
   'break-time',
   'break',
   'lunch',
@@ -327,14 +328,20 @@ export const TONE_INSTRUCTIONS: Record<ReportTone, string> = {
   client:
     'Write in a professional first-person style suitable for sharing with a client or stakeholder. Emphasize outcomes and progress on deliverables.',
   retrospective:
-    'Write in a reflective first-person style suitable for a personal weekly retrospective. Note themes, what went well, and what shifted during the week.'
+    'Write in a reflective first-person style suitable for a personal weekly retrospective. Note themes, what went well, and what shifted during the week.',
+  report:
+    "Write a structured, executive-ready weekly report with an overview, work grouped by project, insights, challenges, and next steps."
 };
 
 /**
  * Returns the static system prompt template for a given tone.
  * Does not include week data — useful for displaying the prompt in the UI.
  */
-export function getToneSystemPrompt(tone: ReportTone): string {
+export function getToneSystemPrompt(
+  tone: ReportTone,
+  context: ReportContextId = DEFAULT_REPORT_CONTEXT
+): string {
+  if (tone === "report") return getFullReportSystemPrompt(context);
   return `You are a professional writing assistant that creates concise weekly work summaries from time tracking data.
 
 Your summaries are:
@@ -425,4 +432,195 @@ export function filterWeekByProject(week: WeekGroup, project: string): WeekGroup
     totalDuration,
     projects: [project]
   };
+}
+
+// ---------------------------------------------------------------------------
+// Full Report tone
+// ---------------------------------------------------------------------------
+// A structured, sectioned report (adapted from the standalone Weekly Report
+// Generator). Gemini returns JSON matching FULL_REPORT_RESPONSE_SCHEMA; hours
+// are computed locally from the tracked time, never by the model.
+
+export const REPORT_CONTEXTS = [
+  { id: "general", label: "General", description: "professional knowledge work" },
+  { id: "software", label: "Software & product", description: "software development and product teams" },
+  { id: "construction", label: "Construction management", description: "construction management and construction technology" },
+  { id: "design", label: "Design & creative", description: "design and creative work" },
+  { id: "consulting", label: "Consulting & client services", description: "consulting and client services" }
+] as const;
+
+export type ReportContextId = (typeof REPORT_CONTEXTS)[number]["id"];
+
+export const DEFAULT_REPORT_CONTEXT: ReportContextId = "general";
+
+export function isReportContextId(value: unknown): value is ReportContextId {
+  return REPORT_CONTEXTS.some(c => c.id === value);
+}
+
+/** Longest notes the user can add to a Full Report prompt. */
+export const REPORT_NOTES_MAX_LENGTH = 4000;
+
+export function getFullReportSystemPrompt(context: ReportContextId = DEFAULT_REPORT_CONTEXT): string {
+  const ctx = REPORT_CONTEXTS.find(c => c.id === context) ?? REPORT_CONTEXTS[0];
+  return `You are a professional technical writer specializing in executive-level weekly project reports for ${ctx.description}.
+
+Transform the time tracking data and the author's notes into a structured weekly report.
+
+Writing rules:
+- Keep the tone executive, direct, and concrete. Write in first person where a subject is needed.
+- Focus on progress, outcomes, and implications rather than a task-by-task or day-by-day recounting.
+- Group delivered work by project, using the project names shown in brackets. Use "General" for work with no project.
+- Keep bullet items concise and in plain language.
+- Do not state hours, durations, or totals; those are added to the report separately.
+- Base challenges, next steps, and insights on the author's notes and the tracked work. If the input does not support them, return an empty list rather than inventing specifics.
+- If the input is thin, stay conservative and do not invent specifics.
+- Use an empty string for notes when there are no clear notes or callouts.
+
+Omit breaks, lunch, and purely administrative tasks.`;
+}
+
+export function buildFullReportPrompt(
+  week: WeekGroup,
+  context: ReportContextId,
+  notes: string,
+  todos?: TodoItem[]
+): { system: string; userMessage: string } {
+  const trimmedNotes = notes.trim().slice(0, REPORT_NOTES_MAX_LENGTH);
+  const parts = [
+    "Write the weekly report for the following tracked work:",
+    "",
+    serializeWeekForPrompt(week, todos)
+  ];
+  if (trimmedNotes) {
+    parts.push("", "Author's notes for this week (challenges, decisions, next steps):", trimmedNotes);
+  }
+  return { system: getFullReportSystemPrompt(context), userMessage: parts.join("\n") };
+}
+
+export const fullReportSchema = z.object({
+  overview: z.string(),
+  whatWasDone: z.array(
+    z.object({
+      initiative: z.string(),
+      items: z.array(z.string())
+    })
+  ),
+  strategicInsights: z.array(z.string()),
+  challenges: z.array(z.string()),
+  upNext: z.array(z.string()),
+  notes: z.string()
+});
+
+export type FullReport = z.infer<typeof fullReportSchema>;
+
+const STRING_LIST = { type: "ARRAY", items: { type: "STRING" } };
+
+/** Gemini `responseSchema` (OpenAPI subset) mirroring fullReportSchema. */
+export const FULL_REPORT_RESPONSE_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    overview: { type: "STRING" },
+    whatWasDone: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          initiative: { type: "STRING" },
+          items: STRING_LIST
+        },
+        required: ["initiative", "items"],
+        propertyOrdering: ["initiative", "items"]
+      }
+    },
+    strategicInsights: STRING_LIST,
+    challenges: STRING_LIST,
+    upNext: STRING_LIST,
+    notes: { type: "STRING" }
+  },
+  required: ["overview", "whatWasDone", "strategicInsights", "challenges", "upNext", "notes"],
+  propertyOrdering: ["overview", "whatWasDone", "strategicInsights", "challenges", "upNext", "notes"]
+};
+
+/** Parses and validates the model's JSON text. Returns null when invalid. */
+export function parseFullReport(text: string): FullReport | null {
+  try {
+    const result = fullReportSchema.safeParse(JSON.parse(text));
+    return result.success ? result.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Work hours per project (excluded categories left out), largest first. */
+export function getProjectHours(week: WeekGroup): Array<{ project: string; duration: number }> {
+  const totals = new Map<string, number>();
+  for (const day of week.days) {
+    for (const task of day.tasks) {
+      if (EXCLUDED_CATEGORIES.has(task.category?.toLowerCase() ?? "")) continue;
+      const project = task.project?.trim() || "No project";
+      totals.set(project, (totals.get(project) ?? 0) + Math.max(0, task.duration));
+    }
+  }
+  return [...totals.entries()]
+    .map(([project, duration]) => ({ project, duration }))
+    .sort((a, b) => b.duration - a.duration);
+}
+
+export interface FullReportMeta {
+  /** Selected project name, or empty for all projects */
+  project: string;
+  weekLabel: string;
+  /** "Name, Title" (or email) of the signed-in author */
+  author: string;
+}
+
+/** Renders a Full Report as Markdown: what the user edits, saves, and exports. */
+export function buildFullReportMarkdown(
+  report: FullReport,
+  week: WeekGroup,
+  meta: FullReportMeta
+): string {
+  const lines: string[] = [];
+  const list = (items: string[]) => items.filter(i => i.trim()).map(i => `- ${i.trim()}`);
+  const projectHours = getProjectHours(week);
+  const totalWork = projectHours.reduce((sum, p) => sum + p.duration, 0);
+
+  lines.push(`# ${meta.project ? `${meta.project} weekly report` : "Weekly report"}`, "");
+  lines.push(`**${meta.weekLabel}**${meta.author ? ` · ${meta.author}` : ""}`, "");
+
+  if (report.overview.trim()) {
+    lines.push("## Overview", "", report.overview.trim(), "");
+  }
+
+  if (projectHours.length > 0) {
+    lines.push("## Time by project", "");
+    for (const { project, duration } of projectHours) {
+      lines.push(`- ${project}: ${formatDuration(duration)}`);
+    }
+    lines.push(`- **Total: ${formatDuration(totalWork)}**`, "");
+  }
+
+  const groups = report.whatWasDone.filter(g => g.items.some(i => i.trim()));
+  if (groups.length > 0) {
+    lines.push("## What was done", "");
+    for (const group of groups) {
+      lines.push(`### ${group.initiative.trim() || "General"}`, "", ...list(group.items), "");
+    }
+  }
+
+  const sections: Array<[string, string[]]> = [
+    ["Strategic insights", report.strategicInsights],
+    ["Challenges", report.challenges],
+    ["Up next", report.upNext]
+  ];
+  for (const [title, items] of sections) {
+    const rendered = list(items);
+    if (rendered.length > 0) lines.push(`## ${title}`, "", ...rendered, "");
+  }
+
+  if (report.notes.trim()) {
+    lines.push("## Notes and callouts", "", report.notes.trim(), "");
+  }
+
+  return lines.join("\n").trim() + "\n";
 }

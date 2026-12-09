@@ -12,7 +12,13 @@ import { useState, useCallback } from "react";
 import {
   WeekGroup,
   ReportTone,
+  ReportContextId,
+  FullReportMeta,
+  FULL_REPORT_RESPONSE_SCHEMA,
   buildSummaryPrompt,
+  buildFullReportPrompt,
+  buildFullReportMarkdown,
+  parseFullReport,
 } from "@/utils/reportUtils";
 import { TodoItem } from "@/contexts/TimeTrackingContext";
 import { supabase } from "@/lib/supabase";
@@ -27,11 +33,23 @@ export type GenerationState =
   | "success"
   | "error";
 
+/** Extra inputs for the "report" (Full Report) tone. */
+export interface FullReportOptions {
+  context: ReportContextId;
+  notes: string;
+  meta: FullReportMeta;
+}
+
 export interface UseReportSummaryReturn {
   summary: string;
   state: GenerationState;
   error: string | null;
-  generate: (week: WeekGroup, tone: ReportTone, todos?: TodoItem[]) => Promise<void>;
+  generate: (
+    week: WeekGroup,
+    tone: ReportTone,
+    todos?: TodoItem[],
+    fullReport?: FullReportOptions
+  ) => Promise<void>;
   load: (text: string) => void;
   updateSummary: (value: string) => void;
   reset: () => void;
@@ -157,13 +175,21 @@ export function useReportSummary(): UseReportSummaryReturn {
   const [error, setError] = useState<string | null>(null);
 
   const generate = useCallback(
-    async (week: WeekGroup, tone: ReportTone, todos?: TodoItem[]) => {
+    async (
+      week: WeekGroup,
+      tone: ReportTone,
+      todos?: TodoItem[],
+      fullReport?: FullReportOptions
+    ) => {
       setState("loading");
       setError(null);
       setSummary("");
 
       try {
-        const { system, userMessage } = buildSummaryPrompt(week, tone, todos);
+        const isFullReport = tone === "report";
+        const { system, userMessage } = isFullReport
+          ? buildFullReportPrompt(week, fullReport?.context ?? "general", fullReport?.notes ?? "", todos)
+          : buildSummaryPrompt(week, tone, todos);
 
         // API key stays server-side in the Edge Function.
         // The client posts the prompt; the proxy injects the key and forwards to Gemini.
@@ -185,10 +211,18 @@ export function useReportSummary(): UseReportSummaryReturn {
               // output budget, so a low cap (e.g. 512) leaves almost nothing for
               // visible text. Disabling thinking via thinkingBudget:0 avoids this
               // entirely for a simple summarization task.
-              temperature: 0.7,
+              temperature: isFullReport ? 0.4 : 0.7,
               thinkingConfig: {
                 thinkingBudget: 0,
               },
+              // Full Report asks Gemini for JSON matching the report schema.
+              // ai-proxy forwards generationConfig as-is, so no proxy change.
+              ...(isFullReport
+                ? {
+                  responseMimeType: "application/json",
+                  responseSchema: FULL_REPORT_RESPONSE_SCHEMA,
+                }
+                : {}),
             },
           },
         });
@@ -232,7 +266,17 @@ export function useReportSummary(): UseReportSummaryReturn {
           );
         }
 
-        setSummary(text.trim());
+        if (isFullReport) {
+          const report = parseFullReport(text);
+          if (!report) {
+            throw new Error("The report came back in an unexpected format. Try regenerating.");
+          }
+          setSummary(
+            buildFullReportMarkdown(report, week, fullReport?.meta ?? { project: "", weekLabel: week.label, author: "" })
+          );
+        } else {
+          setSummary(text.trim());
+        }
         setState("success");
       } catch (err) {
         setState("error");
