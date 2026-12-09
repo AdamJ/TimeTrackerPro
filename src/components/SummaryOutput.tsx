@@ -3,6 +3,7 @@
 // markdown preview, and export row (copy, download .txt, print/PDF).
 
 import { useState } from "react";
+import { createPortal, flushSync } from "react-dom";
 import {
 	ReloadIcon,
 	ClipboardCopyIcon,
@@ -23,6 +24,8 @@ interface SummaryOutputProps {
 	weekLabel: string;
 	onUpdate: (v: string) => void;
 	onRegenerate: () => void;
+	/** Initial view; the Full Report opens in Preview since it is long. */
+	defaultMode?: "edit" | "preview";
 }
 
 // ---------------------------------------------------------------------------
@@ -99,12 +102,12 @@ function slugifyLabel(label: string): string {
 		.replace(/^-|-$/g, "");
 }
 
-function downloadAsTxt(text: string, weekLabel: string): void {
-	const blob = new Blob([text], { type: "text/plain" });
+function downloadSummary(text: string, weekLabel: string, extension: "txt" | "md"): void {
+	const blob = new Blob([text], { type: extension === "md" ? "text/markdown" : "text/plain" });
 	const url = URL.createObjectURL(blob);
 	const a = document.createElement("a");
 	a.href = url;
-	a.download = `summary-${slugifyLabel(weekLabel)}.txt`;
+	a.download = `summary-${slugifyLabel(weekLabel)}.${extension}`;
 	document.body.appendChild(a);
 	a.click();
 	document.body.removeChild(a);
@@ -115,12 +118,16 @@ function downloadAsTxt(text: string, weekLabel: string): void {
 // Print helper
 // ---------------------------------------------------------------------------
 
-function printSummary(): void {
+// Mounts the print copy (see the portal in SummaryOutput) synchronously so it
+// is in the DOM when the print dialog snapshots the page, then removes it.
+function printSummary(setPrinting: (printing: boolean) => void): void {
 	if (document.body.classList.contains("print-summary-mode")) return;
+	flushSync(() => setPrinting(true));
 	document.body.classList.add("print-summary-mode");
 	const cleanup = () => {
 		document.body.classList.remove("print-summary-mode");
 		window.removeEventListener("afterprint", cleanup);
+		setPrinting(false);
 	};
 	window.addEventListener("afterprint", cleanup);
 	window.print();
@@ -135,8 +142,10 @@ export default function SummaryOutput({
 	weekLabel,
 	onUpdate,
 	onRegenerate,
+	defaultMode = "edit",
 }: SummaryOutputProps) {
-	const [mode, setMode] = useState<"edit" | "preview">("edit");
+	const [mode, setMode] = useState<"edit" | "preview">(defaultMode);
+	const [printing, setPrinting] = useState(false);
 
 	return (
 		<div className="space-y-2 animate-slideUpAndFade">
@@ -179,12 +188,25 @@ export default function SummaryOutput({
 				</div>
 			</div>
 
-			{/* Content area — also the print target */}
-			<div className="summary-print-region">
+			{/* Print target: a direct child of <body>, mounted only while Print / PDF
+			    runs (public/print.css hides everything else). Printing the rendered
+			    Markdown gives the same result from Edit or Preview, and because it is
+			    in normal flow a multi-page Full Report paginates instead of clipping. */}
+			{printing &&
+				createPortal(
+					<div className="summary-print-portal hidden">
+						<MarkdownDisplay content={summary} className="summary-print-markdown" />
+					</div>,
+					document.body
+				)}
+
+			{/* Content area */}
+			<div>
 				{mode === "edit" ? (
 					<Textarea
 						value={summary}
 						onChange={e => onUpdate(e.target.value)}
+						rows={Math.min(24, Math.max(6, summary.split("\n").length + 1))}
 						className="min-h-[160px] text-sm resize-none leading-relaxed focus-visible:ring-1 bg-muted/20"
 						aria-label="Generated weekly summary — editable before exporting"
 					/>
@@ -202,7 +224,7 @@ export default function SummaryOutput({
 					variant="outline"
 					size="sm"
 					className="gap-1.5"
-					onClick={() => downloadAsTxt(summary, weekLabel)}
+					onClick={() => downloadSummary(summary, weekLabel, "txt")}
 					aria-label="Download summary as text file"
 				>
 					<Download className="h-3.5 w-3.5" />
@@ -212,7 +234,17 @@ export default function SummaryOutput({
 					variant="outline"
 					size="sm"
 					className="gap-1.5"
-					onClick={printSummary}
+					onClick={() => downloadSummary(summary, weekLabel, "md")}
+					aria-label="Download summary as Markdown file"
+				>
+					<Download className="h-3.5 w-3.5" />
+					Download .md
+				</Button>
+				<Button
+					variant="outline"
+					size="sm"
+					className="gap-1.5"
+					onClick={() => printSummary(setPrinting)}
 					aria-label="Print or save as PDF"
 				>
 					<Printer className="h-3.5 w-3.5" />

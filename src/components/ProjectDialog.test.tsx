@@ -3,7 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ProjectDialog } from "@/components/ProjectDialog";
 
-const addProject = vi.fn();
+const addProject = vi.fn((data: object) => ({ id: "new-project", ...data }));
 const updateProject = vi.fn();
 const addClient = vi.fn();
 const persistClient = vi.fn(async () => undefined);
@@ -14,6 +14,17 @@ vi.mock("@/hooks/useTimeTracking", () => ({
   useTimeTracking: () => ({ clients, addClient, persistClient, addProject, updateProject, forceSyncToDatabase }),
 }));
 vi.mock("@/hooks/use-toast", () => ({ toast: vi.fn() }));
+
+const auth = vi.hoisted(() => ({
+  isAuthenticated: false,
+  user: null as null | { id: string; user_metadata: Record<string, unknown> },
+}));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => auth }));
+const saveProjectReportContext = vi.hoisted(() => vi.fn(async () => ({ error: null })));
+vi.mock("@/lib/reportProfile", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/reportProfile")>()),
+  saveProjectReportContext,
+}));
 // phone layout: ResponsiveSelect renders a native <select>, which user-event can drive
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => true }));
 
@@ -22,6 +33,8 @@ const project = { id: "p1", name: "Website", client: "Acme", hourlyRate: 120, co
 describe("ProjectDialog", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    auth.isAuthenticated = false;
+    auth.user = null;
     addClient.mockImplementation((data: { name: string }) => ({ id: "new", ...data, archived: false, createdAt: "now" }));
   });
 
@@ -83,5 +96,42 @@ describe("ProjectDialog", () => {
     await waitFor(() => expect(addClient).toHaveBeenCalledWith({ name: "Globex" }));
     expect(addProject).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog", { name: "Add Project" })).toBeInTheDocument();
+  });
+
+  it("hides the report context when signed out", () => {
+    render(<ProjectDialog open onOpenChange={vi.fn()} mode="add" />);
+    expect(screen.queryByLabelText(/report context/i)).not.toBeInTheDocument();
+  });
+
+  it("prefills the saved report context when signed in and saves a change to the account", async () => {
+    auth.isAuthenticated = true;
+    auth.user = { id: "u1", user_metadata: { report_project_contexts: { p1: "construction" } } };
+    const onOpenChange = vi.fn();
+    const user = userEvent.setup();
+    render(<ProjectDialog open onOpenChange={onOpenChange} mode="edit" project={project} />);
+
+    const select = screen.getByLabelText(/report context/i);
+    expect(select).toHaveValue("construction");
+    await user.selectOptions(select, "software");
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(saveProjectReportContext).toHaveBeenCalledWith(auth.user, "p1", "software");
+  });
+
+  it("saves the report context against a newly added project's id", async () => {
+    auth.isAuthenticated = true;
+    auth.user = { id: "u1", user_metadata: {} };
+    const user = userEvent.setup();
+    render(<ProjectDialog open onOpenChange={vi.fn()} mode="add" />);
+
+    await user.type(screen.getByLabelText(/project name/i), "Tower");
+    await user.selectOptions(screen.getByLabelText(/client name/i), "Acme");
+    await user.selectOptions(screen.getByLabelText(/report context/i), "construction");
+    await user.click(screen.getByRole("button", { name: "Add Project" }));
+
+    await waitFor(() =>
+      expect(saveProjectReportContext).toHaveBeenCalledWith(auth.user, "new-project", "construction"),
+    );
   });
 });

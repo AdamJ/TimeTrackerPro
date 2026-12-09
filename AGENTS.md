@@ -49,7 +49,9 @@ Timetraked is a React 18 + TypeScript time tracking PWA for freelancers and cons
 | `src/services/localStorageService/recovery.test.ts` | Listing/summarizing/restoring localStorage schema-mismatch backups and full-snapshot disk backups |
 | `src/services/localStorageService/utils.test.ts` | Versioned read/write helpers, stale-key backup, write-failure notification |
 | `src/hooks/useReportStorage.test.ts` | Report storage hook |
-| `src/hooks/useReportSummary.test.ts` | Report summary hook |
+| `src/hooks/useReportSummary.test.ts` | Report summary hook, Full Report JSON request and Markdown rendering, malformed-JSON error |
+| `src/utils/reportUtils.fullReport.test.ts` | Full Report prompt/context, notes cap, `parseFullReport`, `getProjectHours`, `buildFullReportMarkdown` |
+| `src/lib/reportProfile.test.ts` | Report author/context read from auth metadata, email fallback, `updateUser` skipped when unchanged |
 | `src/hooks/useBackgroundNotificationSetting.test.ts` | Background timer notification setting persistence |
 | `src/hooks/useDataRecovery.test.ts` | Unified browser + desktop (Tauri) disk backup listing/preview/restore |
 | `src/hooks/useElectronBackup.test.ts` | `writeBackupDebounced` and the renderer-side desktop backup bridge (Tauri-backed via `tauriElectronApiShim.ts`; hook keeps its historical `Electron` name) |
@@ -61,11 +63,11 @@ Timetraked is a React 18 + TypeScript time tracking PWA for freelancers and cons
 | `src/components/ui/alert-dialog.test.tsx` | `AlertDialogContent` full screen on mobile by default, keeps `size`/group styling for the centered layout from `md` up, `AlertDialogFooter` pins to the bottom, opt-out and wide-screen behavior |
 | `src/components/AppSidebar.test.tsx` | Mobile sidebar sheet: narrower than the screen (no `w-full` leftover from tailwind-merge v2 not knowing `w-(--var)`), visible Close button, closes after navigating |
 | `src/components/PageLayout.test.tsx` | `PageLayout` renders children, delegates title/actions to context |
-| `src/components/SummaryOutput.test.tsx` | Summary output rendering |
+| `src/components/SummaryOutput.test.tsx` | Summary output rendering, .txt/.md downloads, `defaultMode`, print copy mounted in `<body>` only while printing |
 | `src/components/NewTaskForm.test.tsx` | Form render, submit, validation (error linked to the title, focus returns to it), Enter submits, labelled description, dialog name/description and Escape, cancel, FAB toggle |
 | `src/components/PlannedTaskDialog.test.tsx` | Planned-task create/edit dialog: same shell and fields as Start New Task, inline title error instead of a disabled button, created in the column's status, Enter submits, Save Changes only when something changed, cancel/Escape |
 | `src/components/FormDialog.test.tsx` | Shared form shell: named/described modal dialog, `noValidate` form that fills the panel, submit via button or Enter, Cancel/Escape, `submitDisabled`, submitting state, buttons keep focus in the field (no blur-validation layout shift) |
-| `src/components/ProjectDialog.test.tsx`, `ClientDialog.test.tsx`, `CategoryDialog.test.tsx` | Entity form dialogs: named/described dialog with a real form, required-field errors with focus on the first invalid field, add/edit submit paths, email validation (client), Enter in the new-client field adds the client (project) |
+| `src/components/ProjectDialog.test.tsx`, `ClientDialog.test.tsx`, `CategoryDialog.test.tsx` | Entity form dialogs: named/described dialog with a real form, required-field errors with focus on the first invalid field, add/edit submit paths, email validation (client), Enter in the new-client field adds the client (project), report context field signed in only and saved by project id (project) |
 | `src/components/InitiativeDialog.test.tsx` | Initiative dialog: named/described dialog, required name, deadline validation (date vs quarter, start/creation floors), pre-filled defaults, optional start date, Delete in edit mode only |
 | `src/components/TaskItem.test.tsx` | Badge render, delete confirm, edit dialog |
 | `src/components/PlannedTaskPicker.test.tsx` | Dashboard empty-day picker: ordering, filtering, start vs resume, list cap |
@@ -261,6 +263,13 @@ export const MyComponent = () => {
 - `postDay`, `discardDay`, and adopted server days overwrite the signed-in localStorage crash copy, since signed-in loads upload that copy when it has more tasks than the server.
 - The full guest migration (`migrateFromLocalStorage`) runs once per sign-in: `localStorageService/guestMigration.ts` stores the migrated user id under `timetracker_guest_migrated_user`, cleared on any guest-mode load and on restoring a local backup. Other signed-in loads call `recoverLocalCurrentDay(serverDay)` with the day `loadData` already read (no extra reads); it goes through `migrateLocalCurrentDay`, so the archived-day guard still applies.
 - `restoreArchivedDay` calls `deleteArchivedDay` before `saveCurrentDay`, and puts the day back in the archive if the save fails.
+
+## Weekly Report: Full Report tone
+
+- `ReportTone` includes `"report"` (Full Report). `useReportSummary.generate(week, "report", todos, { context, notes, meta })` sends `responseMimeType: "application/json"` + `FULL_REPORT_RESPONSE_SCHEMA` in `generationConfig` (forwarded untouched by `ai-proxy`), validates with `parseFullReport`, and stores Markdown from `buildFullReportMarkdown`, so saving, editing, and export reuse the summary path. Hours come from `getProjectHours`, never the model.
+- Report author (name, job title) and per-project report contexts live in Supabase auth `user_metadata` (`report_author_name`, `report_author_title`, `report_project_contexts` keyed by project id) via `src/lib/reportProfile.ts`. No table or schema change; reads come with the session; writes are one `auth.updateUser` and are skipped when unchanged. Signed in only.
+- Full Report notes are localStorage only (`ttp_report_notes_<weekKey>[_<project>]`), cleared with the other `ttp_report_*` keys.
+- Print / PDF: `SummaryOutput` portals a rendered copy into `<body>` only while printing; `public/print.css` hides every other body child under `print-summary-mode`.
 
 ## Client Management
 

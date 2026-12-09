@@ -14,12 +14,15 @@ import {
 } from '@/components/ui/alert-dialog';
 import { ExportDialog } from '@/components/ExportDialog';
 import { DataRecoveryDialog } from '@/components/DataRecoveryDialog';
+import { ReportAuthorDialog } from "@/components/ReportAuthorDialog";
+import { getReportAuthorLine } from "@/lib/reportProfile";
 import {
   CogIcon,
   ChevronRight,
   Shredder,
   DatabaseBackup,
-  History
+  History,
+  UserPen
 } from 'lucide-react';
 import { useTimeTracking } from '@/hooks/useTimeTracking';
 import { useAuth } from '@/hooks/useAuth';
@@ -33,7 +36,8 @@ import { consumePendingMenuAction } from '@/lib/electronMenuActions';
 
 const SettingsContent: React.FC = () => {
   const { archivedDays, projects, categories, clients } = useTimeTracking();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  const [showReportAuthorDialog, setShowReportAuthorDialog] = useState(false);
   const [showExportDialog, setShowExportDialog] = useState(false);
   const [showClearDataDialog, setShowClearDataDialog] = useState(false);
   const [showRecoveryDialog, setShowRecoveryDialog] = useState(false);
@@ -156,6 +160,36 @@ const SettingsContent: React.FC = () => {
               </Link>
             </Item>
           </div>
+          {/* Reports (signed in only: the author is saved to the account) */}
+          {isAuthenticated && (
+            <>
+              <h2 className="border-b font-semibold flex gap-3 pb-2">
+                Reports
+              </h2>
+              <div className="flex w-full flex-col gap-4">
+                <Item
+                  variant="outline"
+                  className="shadow-none duration-100 hover:shadow-md transition-shadow"
+                >
+                  <ItemContent>
+                    <ItemTitle>Report author</ItemTitle>
+                    <ItemDescription>
+                      {getReportAuthorLine(user) || "Not set"}. Shown at the top of Full Reports and synced to your account.
+                    </ItemDescription>
+                  </ItemContent>
+                  <ItemActions>
+                    <Button
+                      onClick={() => setShowReportAuthorDialog(true)}
+                      variant="outline"
+                    >
+                      <UserPen className="w-4 h-4 mr-1" />
+                      Edit
+                    </Button>
+                  </ItemActions>
+                </Item>
+              </div>
+            </>
+          )}
           {/* Notifications */}
           <h2 className="border-b font-semibold flex gap-3 pb-2">
             Notifications
@@ -264,6 +298,10 @@ const SettingsContent: React.FC = () => {
       <ExportDialog
         isOpen={showExportDialog}
         onClose={() => setShowExportDialog(false)}
+      />
+      <ReportAuthorDialog
+        open={showReportAuthorDialog}
+        onOpenChange={setShowReportAuthorDialog}
       />
       <DataRecoveryDialog
         isOpen={showRecoveryDialog}

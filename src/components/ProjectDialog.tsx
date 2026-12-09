@@ -19,6 +19,14 @@ import { ResponsiveSelect } from "@/components/ui/responsive-select";
 import { Project } from "@/contexts/TimeTrackingContext";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
 import { toast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
+import { getReportProfile, saveProjectReportContext } from "@/lib/reportProfile";
+import {
+  REPORT_CONTEXTS,
+  DEFAULT_REPORT_CONTEXT,
+  ReportContextId,
+  isReportContextId,
+} from "@/utils/reportUtils";
 
 interface ProjectDialogProps {
   open: boolean;
@@ -41,6 +49,7 @@ const projectFormSchema = z.object({
     }),
   color: z.string().min(1, "Color is required"),
   isBillable: z.boolean(),
+  reportContext: z.string(),
 });
 
 type ProjectFormValues = z.infer<typeof projectFormSchema>;
@@ -51,6 +60,7 @@ const defaultFormValues: ProjectFormValues = {
   hourlyRate: "",
   color: "#3B82F6",
   isBillable: true,
+  reportContext: DEFAULT_REPORT_CONTEXT,
 };
 
 export const ProjectDialog: React.FC<ProjectDialogProps> = ({
@@ -67,6 +77,7 @@ export const ProjectDialog: React.FC<ProjectDialogProps> = ({
     updateProject,
     forceSyncToDatabase,
   } = useTimeTracking();
+  const { isAuthenticated, user } = useAuth();
 
   const [isSaving, setIsSaving] = React.useState(false);
   const [isAddingClient, setIsAddingClient] = React.useState(false);
@@ -90,6 +101,7 @@ export const ProjectDialog: React.FC<ProjectDialogProps> = ({
         hourlyRate: project.hourlyRate?.toString() ?? "",
         color: project.color || "#3B82F6",
         isBillable: project.isBillable !== false,
+        reportContext: getReportProfile(user).projectContexts[project.id] ?? DEFAULT_REPORT_CONTEXT,
       });
     } else {
       form.reset(defaultFormValues);
@@ -97,6 +109,8 @@ export const ProjectDialog: React.FC<ProjectDialogProps> = ({
     setIsAddingClient(false);
     setNewClientName("");
     setIsSaving(false);
+    // user is read once on open; its metadata changing mid-edit must not reset the form
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, mode, project, form]);
 
   const handleAddClientInline = async () => {
@@ -120,8 +134,9 @@ export const ProjectDialog: React.FC<ProjectDialogProps> = ({
 
     setIsSaving(true);
     try {
+      let projectId = project?.id;
       if (mode === "add") {
-        addProject(data);
+        projectId = addProject(data).id;
         toast({
           title: "Project added",
           description: `"${values.name}" has been added.`,
@@ -135,6 +150,25 @@ export const ProjectDialog: React.FC<ProjectDialogProps> = ({
       }
 
       await forceSyncToDatabase();
+
+      // Report context lives in the account profile, not the projects table.
+      // One auth call, and only when the value changed.
+      if (isAuthenticated && isReportContextId(values.reportContext)) {
+        if (projectId) {
+          const { error } = await saveProjectReportContext(
+            user,
+            projectId,
+            values.reportContext as ReportContextId
+          );
+          if (error) {
+            toast({
+              title: "Report context not saved",
+              description: "The project was saved, but its report context could not be. Try again later.",
+              variant: "destructive",
+            });
+          }
+        }
+      }
       onOpenChange(false);
     } finally {
       setIsSaving(false);
@@ -301,6 +335,29 @@ export const ProjectDialog: React.FC<ProjectDialogProps> = ({
               </FormItem>
             )}
           />
+
+          {isAuthenticated && (
+            <FormField
+              control={form.control}
+              name="reportContext"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Report context</FormLabel>
+                  <FormControl>
+                    <ResponsiveSelect
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      options={REPORT_CONTEXTS.map((c) => ({ value: c.id, label: c.label }))}
+                    />
+                  </FormControl>
+                  <p className="text-xs text-muted-foreground">
+                    Default writing context for this project&apos;s Full Report.
+                  </p>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          )}
         </div>
       </FormDialog>
     </Form>

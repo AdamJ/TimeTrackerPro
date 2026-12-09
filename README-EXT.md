@@ -383,7 +383,7 @@ const service = createDataService(isAuthenticated);
 - `useTimeTracking()` — time tracking state and operations
 - `useLongPress()` — 500 ms hold detector for touch context menus
 - `useReportStorage()` — persists and restores generated AI report summaries
-- `useReportSummary()` — calls Gemini API to generate weekly summaries
+- `useReportSummary()` — calls Gemini API to generate weekly summaries, or a structured Full Report (JSON via `responseSchema`, rendered to Markdown)
 
 #### 4. Dialog & Form Pattern
 
