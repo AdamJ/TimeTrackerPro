@@ -78,7 +78,7 @@ const SettingsContent: React.FC = () => {
           <h2 className="border-b font-semibold flex gap-3 pb-2">
             General
           </h2>
-          <div className="flex w-full flex-col gap-4">
+          <div className="grid w-full gap-4 md:grid-cols-2">
             <Item asChild
               variant="outline"
               className="shadow-none duration-100 hover:shadow-md transition-shadow"
