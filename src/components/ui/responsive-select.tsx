@@ -27,6 +27,7 @@ export interface ResponsiveSelectProps {
   className?: string
   disabled?: boolean
   "aria-label"?: string
+  "aria-describedby"?: string
 }
 
 /**
@@ -43,6 +44,7 @@ export const ResponsiveSelect: React.FC<ResponsiveSelectProps> = ({
   className,
   disabled,
   "aria-label": ariaLabel,
+  "aria-describedby": ariaDescribedBy,
 }) => {
   const isMobile = useIsMobile()
 
@@ -54,6 +56,7 @@ export const ResponsiveSelect: React.FC<ResponsiveSelectProps> = ({
         disabled={disabled}
         onChange={(e) => onValueChange(e.target.value)}
         aria-label={ariaLabel}
+        aria-describedby={ariaDescribedBy}
         className={cn(
           "flex h-10 w-full items-center rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
           className
@@ -80,7 +83,7 @@ export const ResponsiveSelect: React.FC<ResponsiveSelectProps> = ({
 
   return (
     <Select value={value} onValueChange={onValueChange} disabled={disabled}>
-      <SelectTrigger id={id} className={className} aria-label={ariaLabel}>
+      <SelectTrigger id={id} className={className} aria-label={ariaLabel} aria-describedby={ariaDescribedBy}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>

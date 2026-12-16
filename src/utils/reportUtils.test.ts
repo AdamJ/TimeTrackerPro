@@ -3,9 +3,11 @@ import { describe, it, expect } from "vitest";
 import {
 	filterWeekByProject,
 	formatDuration,
+	getWeekClientNames,
 	groupByCalendarWeek,
 	getMostRecentCompleteWeek,
 	getWeekStart,
+	resolveReportClient,
 	ArchivedDay,
 	WeekGroup,
 } from "@/utils/reportUtils";
@@ -16,7 +18,7 @@ import {
 
 function makeDay(
 	date: string,
-	tasks: { project?: string; duration: number }[]
+	tasks: { project?: string; client?: string; duration: number }[]
 ): ArchivedDay {
 	return {
 		id: date,
@@ -31,6 +33,7 @@ function makeDay(
 			endTime: `${date}T10:00:00.000Z`,
 			duration: t.duration,
 			project: t.project,
+			client: t.client,
 		})),
 	};
 }
@@ -243,5 +246,61 @@ describe("getMostRecentCompleteWeek", () => {
 		const weeks = groupByCalendarWeek(days);
 		const result = getMostRecentCompleteWeek(weeks);
 		expect(result).toBe(weeks[0]);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// getWeekClientNames / resolveReportClient
+// ---------------------------------------------------------------------------
+
+describe("getWeekClientNames", () => {
+	it("collects distinct trimmed clients in first-seen order", () => {
+		const week = makeWeek([
+			makeDay("Mon Jan 12 2026", [
+				{ project: "Tower", duration: 3600000, client: "Acme" },
+				{ project: "Bridge", duration: 3600000, client: "  Bridgedale " },
+				{ project: "Tower", duration: 3600000, client: "Acme" },
+			]),
+		]);
+		expect(getWeekClientNames(week)).toEqual(["Acme", "Bridgedale"]);
+	});
+
+	it("ignores tasks without a client", () => {
+		const week = makeWeek([
+			makeDay("Mon Jan 12 2026", [
+				{ project: "Tower", duration: 3600000 },
+				{ project: "Tower", duration: 3600000, client: "   " },
+			]),
+		]);
+		expect(getWeekClientNames(week)).toEqual([]);
+	});
+});
+
+describe("resolveReportClient", () => {
+	const week = makeWeek([
+		makeDay("Mon Jan 12 2026", [
+			{ project: "Tower", duration: 3600000, client: "Acme" },
+			{ project: "Bridge", duration: 3600000, client: "Bridgedale" },
+		]),
+	]);
+	const projects = [
+		{ name: "Tower", client: "Acme Corp" },
+		{ name: "Bridge", client: "" },
+	];
+
+	it("uses the selected project's client", () => {
+		expect(resolveReportClient("Tower", projects, week)).toBe("Acme Corp");
+	});
+
+	it("falls back to the week's clients when the project has no client", () => {
+		expect(resolveReportClient("Bridge", projects, week)).toBe("Acme, Bridgedale");
+	});
+
+	it("falls back to the week's clients when the project is unknown", () => {
+		expect(resolveReportClient("Unknown", projects, week)).toBe("Acme, Bridgedale");
+	});
+
+	it("joins all week clients when no project is selected", () => {
+		expect(resolveReportClient("", projects, week)).toBe("Acme, Bridgedale");
 	});
 });
