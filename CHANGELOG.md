@@ -77,6 +77,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Code Quality
 
+- Removed generated Vite PWA development files from version control
+  — `dev-dist/` (the existing ignore rule keeps local service worker and Workbox output out of future commits)
+
 - Added `electron/menu.test.ts` and `electron/preload.test.ts` — the only two files under `electron/` without test coverage. Covers `buildApplicationMenu`'s IPC dispatch per menu item and its macOS-vs-non-macOS Preferences/Settings placement, and the `contextBridge`-exposed `electronAPI` surface (`writeBackup`, `listBackups`, `readBackup`, `requestFlushBeforeQuit`, `onMenuAction`)
   — `electron/menu.test.ts` (new), `electron/preload.test.ts` (new)
 - Expanded `supabaseService.test.ts` (15 → 30 tests) to cover `getCurrentDay`/`saveCurrentDay`, the `checkNewSchema` schema-detection cache, and `migrateFromLocalStorage`'s no-op/no-existing-data/client-name-reconcile/error-swallow paths — previously untested on a 1100+ line service that had only upsert/delete coverage
