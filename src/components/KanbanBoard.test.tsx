@@ -7,11 +7,21 @@ import type { PlannedTask } from "@/contexts/TimeTrackingContext";
 let plannedTasks: PlannedTask[] = [];
 let loading = false;
 const categories = [{ id: "design", name: "Design", color: "#000" }];
+const projects = [
+  { id: "p-acme", name: "Acme", client: "Acme Co" },
+  { id: "p-other", name: "Other", client: "Other Co" },
+];
+const initiatives = [
+  { id: "i-launch", projectId: "p-acme", name: "Launch" },
+  { id: "i-other", projectId: "p-other", name: "Other work" },
+];
 
 vi.mock("@/hooks/useTimeTracking", () => ({
   useTimeTracking: () => ({
     plannedTasks,
     categories,
+    initiatives,
+    projects,
     loading,
     isDayStarted: false,
     isDayStale: false,
@@ -72,6 +82,33 @@ describe("KanbanBoard", () => {
     const select = screen.getByLabelText("Filter by category");
     const option = Array.from(select.querySelectorAll("option")).find((o) => o.value === "design");
     expect(option).toHaveTextContent("Design");
+  });
+
+  it("filters by initiative, with Unlinked for loose and dangling links, narrowed by project", async () => {
+    const user = userEvent.setup();
+    plannedTasks = [
+      makeTask({ id: "a", title: "Linked", project: "Acme", initiativeId: "i-launch" }),
+      makeTask({ id: "b", title: "Loose", project: "Acme" }),
+      makeTask({ id: "c", title: "Dangling", project: "Acme", initiativeId: "deleted" }),
+      makeTask({ id: "d", title: "Elsewhere", project: "Other", initiativeId: "i-other" }),
+    ];
+    render(<KanbanBoard />);
+    const select = screen.getByLabelText("Filter by initiative");
+    const labels = () => Array.from(select.querySelectorAll("option")).map((o) => o.textContent);
+    expect(labels()).toEqual(["All initiatives", "Unlinked", "Launch", "Other work"]);
+
+    await user.selectOptions(select, "unlinked");
+    expect(screen.getByText("Loose")).toBeInTheDocument();
+    expect(screen.getByText("Dangling")).toBeInTheDocument();
+    expect(screen.queryByText("Linked")).not.toBeInTheDocument();
+
+    await user.selectOptions(select, "i-launch");
+    expect(screen.getByText("Linked")).toBeInTheDocument();
+    expect(screen.queryByText("Loose")).not.toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Filter by project"), "Other");
+    expect(labels()).toEqual(["All initiatives", "Other work"]);
+    await waitFor(() => expect(savedFilters().initiative).toBe("all"));
   });
 
   it("resets a saved filter that no longer matches any task", async () => {

@@ -11,7 +11,7 @@ import { formatDuration } from "@/utils/reportUtils";
 export interface InitiativeRowSummary {
   doneCount: number;
   totalCount: number;
-  msInSpan: number;
+  msTotal: number;
 }
 
 interface InitiativeTimelineProps {
@@ -163,7 +163,7 @@ export const InitiativeTimeline: React.FC<InitiativeTimelineProps> = ({ initiati
                         <div className="text-xs text-muted-foreground tabular-nums">
                           {summaries[initiative.id].doneCount} of {summaries[initiative.id].totalCount} done
                           {" · "}
-                          {formatDuration(summaries[initiative.id].msInSpan)}
+                          {formatDuration(summaries[initiative.id].msTotal)}
                         </div>
                       )}
                     </div>

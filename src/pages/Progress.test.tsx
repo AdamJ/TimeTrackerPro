@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import Progress from "@/pages/Progress";
 import type { DayRecord, Initiative, PlannedTask, Project, Task } from "@/contexts/TimeTrackingContext";
@@ -29,12 +29,12 @@ const archivedDays: DayRecord[] = [{
 
 const plannedTasks: PlannedTask[] = [
   {
-    id: "a", title: "Hero", status: "done", project: "Website", priority: 0,
+    id: "a", title: "Hero", status: "done", project: "Website", priority: 0, initiativeId: "i1",
     timeEntries: [{ taskId: "w1", duration: 2 * HOUR, date: "2026-12-15" }], timeSpent: 2 * HOUR,
     createdAt: "2026-12-10T12:00:00.000Z", updatedAt: "2026-12-15T12:00:00.000Z",
   },
   {
-    id: "b", title: "Footer", status: "blocked", project: "Website", priority: 0,
+    id: "b", title: "Footer", status: "blocked", project: "Website", priority: 0, initiativeId: "i1",
     timeEntries: [], timeSpent: 0,
     createdAt: "2026-12-11T12:00:00.000Z", updatedAt: "2026-12-11T12:00:00.000Z",
   },
@@ -60,7 +60,7 @@ const renderPage = () => render(<Progress />, { wrapper: MemoryRouter });
 describe("Progress page", () => {
   beforeEach(() => {
     vi.setSystemTime(new Date(2026, 11, 16, 12, 0));
-    state = { projects, initiatives, plannedTasks, archivedDays, tasks: [], loading: false };
+    state = { projects, initiatives, plannedTasks, archivedDays, tasks: [], loading: false, updatePlannedTask: vi.fn(), addPlannedTask: vi.fn(), categories: [] };
   });
   afterEach(() => {
     // Back to the shared mock date from test-setup.ts.
@@ -81,7 +81,14 @@ describe("Progress page", () => {
     expect(bars.length).toBeGreaterThan(0);
     expect(bars[0]).toHaveAttribute("aria-valuenow", "50");
     expect(screen.getAllByText("At risk: Has blocked tasks").length).toBeGreaterThan(0);
-    expect(screen.getAllByRole("link", { name: "Launch site" })[0]).toHaveAttribute("href", "/projects/p1/planning");
+    expect(screen.getAllByRole("button", { name: "Launch site" }).length).toBeGreaterThan(0);
+  });
+
+  it("opens the initiative's details, with a link to its Planning page", async () => {
+    renderPage();
+    fireEvent.click(screen.getAllByRole("button", { name: "Launch site" })[0]);
+    const dialog = await screen.findByRole("dialog", { name: "Launch site" });
+    expect(within(dialog).getByRole("link", { name: "Open Planning" })).toHaveAttribute("href", "/projects/p1/planning");
   });
 
   it("shows unplanned time grouped by project", () => {

@@ -36,6 +36,16 @@ interface TaskRow {
 	updated_at?: string | null;
 }
 
+/** PostgREST/Postgres "column does not exist" for the named column. */
+export function isMissingColumnError(
+	error: { code?: string; message?: string } | null | undefined,
+	column: string
+): boolean {
+	if (!error) return false;
+	const code = error.code ?? "";
+	return (code === "PGRST204" || code === "42703") && (error.message ?? "").includes(column);
+}
+
 export class SupabaseService implements DataService {
 	// Schema detection with permanent caching
 	private hasNewSchema: boolean | null = null;
@@ -935,35 +945,25 @@ export class SupabaseService implements DataService {
 		if (tasks.length === 0) return;
 
 		const user = await this.requireUser();
-
-		const toUpsert = tasks.map((t) => ({
-			id: t.id,
-			user_id: user.id,
-			title: t.title,
-			description: t.description ?? null,
-			status: t.status,
-			project_name: t.project ?? null,
-			client: t.client ?? null,
-			category_id: t.category ?? null,
-			priority: t.priority,
-			linked_task_id: t.linkedTaskId ?? null,
-			time_entries: t.timeEntries ?? [],
-			time_spent: t.timeSpent ?? 0,
-			created_at: t.createdAt
-		}));
-
-		const { error } = await supabase
-			.from("planned_tasks")
-			.upsert(toUpsert, { onConflict: "id" });
-		trackDbCall("upsert", "planned_tasks");
-		if (error) throw error;
+		await this.upsertPlannedTaskRows(tasks.map((t) => this.plannedTaskToRow(t, user.id)));
 	}
 
 	async upsertPlannedTask(task: PlannedTask): Promise<void> {
 		const user = await this.requireUser();
-		const { error } = await supabase.from("planned_tasks").upsert({
+		await this.upsertPlannedTaskRows(this.plannedTaskToRow(task, user.id));
+	}
+
+	// Whether planned_tasks has the initiative_id column (migration
+	// 20261222_planned_task_initiative.sql). Unknown until a save fails on it;
+	// then saves leave the column out for the rest of the session so the board
+	// keeps syncing (without initiative links) on a database that hasn't run
+	// the migration yet. Costs one extra call, once.
+	private static plannedTaskInitiativeColumn: boolean | null = null;
+
+	private plannedTaskToRow(task: PlannedTask, userId: string): Record<string, unknown> {
+		return {
 			id: task.id,
-			user_id: user.id,
+			user_id: userId,
 			title: task.title,
 			description: task.description ?? null,
 			status: task.status,
@@ -972,12 +972,41 @@ export class SupabaseService implements DataService {
 			category_id: task.category ?? null,
 			priority: task.priority,
 			linked_task_id: task.linkedTaskId ?? null,
+			initiative_id: task.initiativeId ?? null,
 			time_entries: task.timeEntries ?? [],
 			time_spent: task.timeSpent ?? 0,
 			created_at: task.createdAt
-		}, { onConflict: "id" });
+		};
+	}
+
+	private async upsertPlannedTaskRows(
+		rows: Record<string, unknown> | Record<string, unknown>[]
+	): Promise<void> {
+		const withoutInitiative = (r: Record<string, unknown>) => {
+			const { initiative_id: _omit, ...rest } = r;
+			return rest;
+		};
+		const strip = (value: typeof rows) =>
+			Array.isArray(value) ? value.map(withoutInitiative) : withoutInitiative(value);
+
+		const payload = SupabaseService.plannedTaskInitiativeColumn === false ? strip(rows) : rows;
+		const { error } = await supabase
+			.from("planned_tasks")
+			.upsert(payload, { onConflict: "id" });
 		trackDbCall("upsert", "planned_tasks");
-		if (error) throw error;
+		if (!error) return;
+
+		if (SupabaseService.plannedTaskInitiativeColumn !== false && isMissingColumnError(error, "initiative_id")) {
+			console.warn("planned_tasks.initiative_id is missing; run supabase/migrations/20261222_planned_task_initiative.sql. Saving without initiative links.");
+			SupabaseService.plannedTaskInitiativeColumn = false;
+			const retry = await supabase
+				.from("planned_tasks")
+				.upsert(strip(rows), { onConflict: "id" });
+			trackDbCall("upsert", "planned_tasks");
+			if (retry.error) throw retry.error;
+			return;
+		}
+		throw error;
 	}
 
 	async deletePlannedTask(id: string): Promise<void> {
@@ -1017,6 +1046,7 @@ export class SupabaseService implements DataService {
 			category_id: string | null;
 			priority: number;
 			linked_task_id: string | null;
+			initiative_id?: string | null;
 			time_entries: PlannedTask["timeEntries"] | null;
 			time_spent: number | null;
 			created_at: string;
@@ -1031,6 +1061,7 @@ export class SupabaseService implements DataService {
 			category: row.category_id ?? undefined,
 			priority: row.priority,
 			linkedTaskId: row.linked_task_id ?? undefined,
+			initiativeId: row.initiative_id ?? undefined,
 			timeEntries: row.time_entries ?? [],
 			timeSpent: row.time_spent ?? 0,
 			createdAt: row.created_at,

@@ -135,6 +135,7 @@ export interface PlannedTask {
   category?: string;
   priority: number;                     // integer sort order within column; lower = higher; default 0
   linkedTaskId?: string;                // id of the first timed Task (legacy/display only)
+  initiativeId?: string;                // planning Initiative this task counts toward (same project)
   timeEntries: PlannedTaskTimeEntry[];  // full history of linked task sessions
   timeSpent: number;                    // denormalized total milliseconds worked
   createdAt: string;                    // ISO string
@@ -1451,6 +1452,29 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
   // Removes initiatives belonging to any of the given (now-deleted) project
   // ids. Guest-mode localStorage has no DB-level cascade to rely on, so every
   // project-removal path (single delete, reset-to-defaults) must call this.
+  // Unlinks every planned task pointing at one of these initiatives and saves
+  // the changed tasks in one batch. Returns the ids of the tasks it unlinked so
+  // an Undo can link them again. Dangling ids are also read as unlinked
+  // (progressUtils), so this is cleanup, not a correctness requirement.
+  const clearedInitiativeLinksRef = useRef<Map<string, string[]>>(new Map());
+  const clearInitiativeLinks = useCallback((initiativeIds: string[]): string[] => {
+    if (initiativeIds.length === 0) return [];
+    const idSet = new Set(initiativeIds);
+    const now = new Date().toISOString();
+    const changed: PlannedTask[] = [];
+    const next = plannedTasksRef.current.map(t => {
+      if (!t.initiativeId || !idSet.has(t.initiativeId)) return t;
+      const unlinked: PlannedTask = { ...t, initiativeId: undefined, updatedAt: now };
+      changed.push(unlinked);
+      return unlinked;
+    });
+    if (changed.length === 0) return [];
+    plannedTasksRef.current = next;
+    setPlannedTasks(next);
+    if (plannedLoadedRef.current) void dataServiceRef.current?.savePlannedTasks(changed);
+    return changed.map(t => t.id);
+  }, []);
+
   const cascadeDeleteInitiativesForProjects = useCallback((projectIds: string[]) => {
     if (projectIds.length === 0) return;
     const idSet = new Set(projectIds);
@@ -1460,7 +1484,8 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     initiativesRef.current = remainingInitiatives;
     setInitiatives(remainingInitiatives);
     orphanedInitiatives.forEach(i => void dataServiceRef.current?.deleteInitiative(i.id));
-  }, []);
+    clearInitiativeLinks(orphanedInitiatives.map(i => i.id));
+  }, [clearInitiativeLinks]);
 
   const deleteProject = useCallback((projectId: string) => {
     const next = projectsRef.current.filter(project => project.id !== projectId);
@@ -2054,15 +2079,35 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     initiativesRef.current = next;
     setInitiatives(next);
     if (initiativesLoadedRef.current) void dataServiceRef.current?.deleteInitiative(id);
-  }, []);
+    const unlinked = clearInitiativeLinks([id]);
+    if (unlinked.length > 0) clearedInitiativeLinksRef.current.set(id, unlinked);
+  }, [clearInitiativeLinks]);
 
   // Re-inserts an initiative removed by deleteInitiative (Undo), preserving
-  // its original id/timestamps rather than minting a new one via addInitiative.
+  // its original id/timestamps rather than minting a new one via addInitiative,
+  // and re-links the planned tasks the delete unlinked (unless they have been
+  // linked elsewhere since).
   const restoreDeletedInitiative = useCallback((initiative: Initiative) => {
     const next = [...initiativesRef.current, initiative];
     initiativesRef.current = next;
     setInitiatives(next);
     if (initiativesLoadedRef.current) void dataServiceRef.current?.upsertInitiative(initiative);
+
+    const taskIds = new Set(clearedInitiativeLinksRef.current.get(initiative.id) ?? []);
+    clearedInitiativeLinksRef.current.delete(initiative.id);
+    if (taskIds.size === 0) return;
+    const now = new Date().toISOString();
+    const relinked: PlannedTask[] = [];
+    const nextTasks = plannedTasksRef.current.map(t => {
+      if (!taskIds.has(t.id) || t.initiativeId) return t;
+      const updated: PlannedTask = { ...t, initiativeId: initiative.id, updatedAt: now };
+      relinked.push(updated);
+      return updated;
+    });
+    if (relinked.length === 0) return;
+    plannedTasksRef.current = nextTasks;
+    setPlannedTasks(nextTasks);
+    if (plannedLoadedRef.current) void dataServiceRef.current?.savePlannedTasks(relinked);
   }, []);
 
   const movePlannedTask = useCallback((id: string, status: PlannedTaskStatus) => {

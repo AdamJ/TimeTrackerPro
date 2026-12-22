@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 import { PlannedTask, PlannedTaskStatus } from "@/contexts/TimeTrackingContext";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
+import { resolveTaskInitiative } from "@/utils/progressUtils";
 import { useLongPress } from "@/hooks/useLongPress";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -30,7 +31,7 @@ import { useUndoableDelete } from "@/hooks/useUndoableDelete";
 import { PlannedTaskDialog } from "@/components/PlannedTaskDialog";
 import { MarkdownDisplay } from "@/components/MarkdownDisplay";
 import { Badge } from "@/components/ui/badge";
-import { Edit, Trash2, Play, MoveRight, MoreVertical, PencilIcon, Briefcase, Tag, Users, PlusCircle, Clock, CirclePlay } from "lucide-react";
+import { Edit, Trash2, Play, MoveRight, MoreVertical, PencilIcon, Briefcase, Tag, Users, PlusCircle, Clock, CirclePlay, Target } from "lucide-react";
 import { DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { getReadableTextColor } from "@/utils/colorUtils";
 
@@ -68,6 +69,7 @@ const PlannedTaskCardComponent: React.FC<PlannedTaskCardProps> = ({
 }) => {
   const {
     categories,
+    initiatives,
     deletePlannedTask,
     restoreDeletedPlannedTask,
     movePlannedTask,
@@ -89,6 +91,7 @@ const PlannedTaskCardComponent: React.FC<PlannedTaskCardProps> = ({
     }
   });
 
+  const initiative = resolveTaskInitiative(task, initiatives);
   const category = categories.find((c) => c.id === task.category);
   const canPull = isDayStarted && !isDayStale && task.status !== "done" && task.status !== "in_progress";
   const canAddToDay = isDayStarted && !isDayStale && task.status === "in_progress";
@@ -160,6 +163,17 @@ const PlannedTaskCardComponent: React.FC<PlannedTaskCardProps> = ({
                         >
                           <Briefcase className="w-2.5 h-2.5 inline mr-0.5" />
                           {task.project}
+                        </Badge>
+                      )}
+                      {initiative && (
+                        <Badge
+                          variant="outline"
+                          className="border-mauve-7 text-mauve-11 max-w-full"
+                          title={`Initiative: ${initiative.name}`}
+                        >
+                          <Target className="w-2.5 h-2.5 inline mr-0.5 shrink-0" aria-hidden="true" />
+                          <span className="sr-only">Initiative: </span>
+                          <span className="truncate">{initiative.name}</span>
                         </Badge>
                       )}
                       {task.client && (

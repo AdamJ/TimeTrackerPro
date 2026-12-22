@@ -8,10 +8,12 @@ const addPlannedTaskToDay = vi.fn();
 const startDayAndPullPlannedTask = vi.fn();
 let tasks: Task[] = [];
 let categories: { id: string; name: string; color: string }[] = [];
+let initiatives: { id: string; name: string; projectId: string }[] = [];
 
 vi.mock("@/hooks/useTimeTracking", () => ({
   useTimeTracking: () => ({
     categories,
+    initiatives,
     tasks,
     deletePlannedTask: vi.fn(),
     restoreDeletedPlannedTask: vi.fn(),
@@ -103,5 +105,26 @@ describe("PlannedTaskCard category badge", () => {
     unmount();
     renderCard(makeTask({ category: "dark" }), false);
     expect(screen.getByText("Dark").closest("[style]")).toHaveStyle({ color: "#fff" });
+  });
+});
+
+describe("PlannedTaskCard initiative badge", () => {
+  beforeEach(() => {
+    tasks = [];
+    categories = [];
+    initiatives = [{ id: "i1", name: "Launch site", projectId: "p1" }];
+  });
+
+  it("names the linked initiative, including for screen readers", () => {
+    renderCard(makeTask({ initiativeId: "i1" }), false);
+    expect(screen.getByTitle("Initiative: Launch site")).toHaveTextContent("Initiative: Launch site");
+  });
+
+  it("shows nothing for an unlinked task or a link to a deleted initiative", () => {
+    const { unmount } = renderCard(makeTask({}), false);
+    expect(screen.queryByText("Launch site")).not.toBeInTheDocument();
+    unmount();
+    renderCard(makeTask({ initiativeId: "gone" }), false);
+    expect(screen.queryByTitle(/^Initiative:/)).not.toBeInTheDocument();
   });
 });

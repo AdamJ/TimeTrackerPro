@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { PlannedTask, PlannedTaskStatus } from "@/contexts/TimeTrackingContext";
+import { Initiative, PlannedTask, PlannedTaskStatus } from "@/contexts/TimeTrackingContext";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
 import {
   DoneRange,
   TaskBoardFilters,
   TaskSortOption,
+  UNLINKED_INITIATIVE,
   useTaskBoardView,
 } from "@/hooks/useTaskBoardView";
+import { resolveTaskInitiative } from "@/utils/progressUtils";
 import { KanbanColumn } from "@/components/KanbanColumn";
 import {
   FilterOption,
@@ -24,6 +26,12 @@ const COLUMNS: { status: PlannedTaskStatus; title: string }[] = [
   { status: "blocked", title: "Blocked" },
   { status: "done", title: "Done" },
 ];
+
+function matchesInitiativeFilter(task: PlannedTask, filter: string, initiatives: Initiative[]): boolean {
+  if (filter === "all") return true;
+  const linked = resolveTaskInitiative(task, initiatives);
+  return filter === UNLINKED_INITIATIVE ? !linked : linked?.id === filter;
+}
 
 function uniqueValues(values: (string | undefined)[]): string[] {
   return Array.from(new Set(values.filter((v): v is string => !!v)));
@@ -69,7 +77,7 @@ function sortTasks(tasks: PlannedTask[], sortBy: TaskSortOption) {
 }
 
 export const KanbanBoard: React.FC = () => {
-  const { plannedTasks, categories, loading, isDayStarted, isDayStale } =
+  const { plannedTasks, categories, initiatives, projects, loading, isDayStarted, isDayStale } =
     useTimeTracking();
   const isMobile = useIsMobile();
   const {
@@ -103,6 +111,28 @@ export const KanbanBoard: React.FC = () => {
     [plannedTasks, categories],
   );
 
+  // Initiatives that have linked tasks, narrowed to the project filter, plus
+  // "Unlinked" for sweeping loose tasks into initiatives.
+  const initiativeOptions = useMemo(() => {
+    const projectName = (id: string) => projects.find((p) => p.id === id)?.name;
+    const linkedIds = new Set(
+      plannedTasks.map((t) => resolveTaskInitiative(t, initiatives)?.id).filter(Boolean),
+    );
+    const options = initiatives
+      .filter((i) => linkedIds.has(i.id))
+      .filter((i) => filters.project === "all" || projectName(i.projectId) === filters.project)
+      .map((i) => ({ value: i.id, label: i.name }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+    const hasUnlinked = plannedTasks.some(
+      (t) =>
+        (filters.project === "all" || t.project === filters.project) &&
+        !resolveTaskInitiative(t, initiatives),
+    );
+    return hasUnlinked
+      ? [{ value: UNLINKED_INITIATIVE, label: "Unlinked" }, ...options]
+      : options;
+  }, [plannedTasks, initiatives, projects, filters.project]);
+
   // A saved filter can outlive the last task that matched it (task deleted,
   // project renamed). Drop it so the board doesn't silently show nothing.
   useEffect(() => {
@@ -111,6 +141,7 @@ export const KanbanBoard: React.FC = () => {
       project: projectOptions,
       client: clientOptions,
       category: categoryOptions,
+      initiative: initiativeOptions,
     };
     const stale: Partial<TaskBoardFilters> = {};
     (Object.keys(optionsByKey) as (keyof TaskBoardFilters)[]).forEach((key) => {
@@ -120,7 +151,7 @@ export const KanbanBoard: React.FC = () => {
       }
     });
     if (Object.keys(stale).length > 0) setFilters(stale);
-  }, [loading, filters, projectOptions, clientOptions, categoryOptions, setFilters]);
+  }, [loading, filters, projectOptions, clientOptions, categoryOptions, initiativeOptions, setFilters]);
 
   const matchingTasks = useMemo(
     () =>
@@ -128,9 +159,10 @@ export const KanbanBoard: React.FC = () => {
         (t) =>
           (filters.project === "all" || t.project === filters.project) &&
           (filters.client === "all" || t.client === filters.client) &&
-          (filters.category === "all" || t.category === filters.category),
+          (filters.category === "all" || t.category === filters.category) &&
+          matchesInitiativeFilter(t, filters.initiative, initiatives),
       ),
-    [plannedTasks, filters],
+    [plannedTasks, filters, initiatives],
   );
 
   const { visibleTasks, hiddenDoneCount } = useMemo(() => {
@@ -182,6 +214,7 @@ export const KanbanBoard: React.FC = () => {
       projectOptions={projectOptions}
       clientOptions={clientOptions}
       categoryOptions={categoryOptions}
+      initiativeOptions={initiativeOptions}
       hasActiveFilters={hasActiveFilters}
       visibleCount={visibleTasks.length}
       totalCount={plannedTasks.length}

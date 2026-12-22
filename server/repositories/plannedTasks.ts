@@ -11,6 +11,7 @@ interface PlannedTaskRow {
 	category_id: string | null;
 	priority: number;
 	linked_task_id: string | null;
+	initiative_id: string | null;
 	time_entries: string | null;
 	time_spent: number | string;
 	created_at: Date | string;
@@ -28,6 +29,7 @@ function mapRow(row: PlannedTaskRow): PlannedTask {
 		category: row.category_id ?? undefined,
 		priority: row.priority,
 		linkedTaskId: row.linked_task_id ?? undefined,
+		initiativeId: row.initiative_id ?? undefined,
 		timeEntries: row.time_entries ? JSON.parse(row.time_entries) : [],
 		timeSpent: Number(row.time_spent ?? 0),
 		createdAt: new Date(row.created_at).toISOString(),
@@ -46,6 +48,7 @@ function taskToRow(task: PlannedTask) {
 		category_id: task.category ?? null,
 		priority: task.priority,
 		linked_task_id: task.linkedTaskId ?? null,
+		initiative_id: task.initiativeId ?? null,
 		time_entries: JSON.stringify(task.timeEntries ?? []),
 		time_spent: task.timeSpent ?? 0,
 		created_at: task.createdAt,
