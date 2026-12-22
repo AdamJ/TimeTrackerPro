@@ -40,8 +40,11 @@ Timetraked is a React 18 + TypeScript time tracking PWA for freelancers and cons
 | `src/utils/exportUtils.test.ts` | `exportToCSV`, `exportToJSON`, `generateInvoiceData`, `parseCSVImport` |
 | `src/utils/reportUtils.test.ts` | Report generation utilities |
 | `src/utils/timeUtil.test.ts` | Time formatting utilities, `elapsedMs` zero floor, `isEndBeforeStart` |
-| `src/utils/progressUtils.test.ts` | Archive-over-stored durations, range windows, estimated initiative matching, at-risk rule order, day counting, rollups and linked/unplanned totals counted once, deadline sort |
-| `src/pages/Progress.test.tsx` | Progress page summary cards, labelled progress bar values, risk badge text, planning links, Unplanned time table, empty state |
+| `src/utils/progressUtils.test.ts` | Archive-over-stored durations, range windows, linked tasks and dangling links, link suggestions, at-risk rule order, day counting, rollups and linked/unplanned totals, deadline sort |
+| `src/pages/Progress.test.tsx` | Progress page summary cards, labelled progress bar values, risk badge text, opening the detail panel, Unplanned time table, empty state |
+| `src/components/InitiativeDetailDialog.test.tsx` | Detail panel content, unlink, suggested-first link list, Edit/Open Planning visibility, Add task preset |
+| `src/components/PlannedTaskDialog.initiative.test.tsx` | Initiative field: disabled until a project, project-scoped open initiatives, preset, cleared-on-project-change notice, Done kept when current, dangling link |
+| `src/components/NewTaskForm.boardTask.test.tsx` | Start New Task "From board task": open tasks in progress first, start vs resume, no new task created |
 | `src/contexts/TimeTracking.test.tsx` | Full context: day/task/archive management, todos, planned tasks, project CRUD, category CRUD, `discardDay`, `adjustTaskTime` (incl. end-before-start clamp), `endDay` never producing negative durations, `addBackdatedDay`, client archive/restore |
 | `src/contexts/TimeTrackingContext.forceSync.test.tsx` | `forceSyncToDatabase` behavior |
 | `src/contexts/TimeTrackingContext.guestMigration.test.tsx` | Full guest migration only on the first signed-in load per account (and after guest use), later loads only recover the current-day crash copy with no extra reads, failed migration retried |
@@ -212,9 +215,11 @@ export const MyComponent = () => {
 | `src/components/InitiativeDialog.tsx`         | Add/edit/delete form for a planning `Initiative` (react-hook-form + zod) in a `FormDialog`, with Delete as the shell's `secondaryAction`; deadline pickers pre-fill with today / the current year; optional `startDate` (supersedes the creation-date floor on the deadline) plus a deadline that is a specific date or a calendar quarter |
 | `src/components/InitiativeTimeline.tsx`       | Roadmap-style timeline for a project's Initiatives — status-grouped collapsible swimlanes, month-scale header, "Today" line; bars run from `startDate` (else `createdAt`) to the deadline |
 | `src/utils/initiativeUtils.ts`                | `resolveInitiativeDeadline`/`resolveInitiativeStart`/`parseLocalDate` — date-vs-quarter deadline and start-date resolution without the UTC-midnight day-shift bug; `isDeadlineBeforeStart` backs the form's start-vs-deadline validation; `toLocalDateString` formats the local day for date-input defaults |
-| `src/utils/progressUtils.ts`                  | Initiative rollups for the Progress page and Planning rows: `buildSessionIndex` (archived + open-day timed tasks by id), `getPlannedTaskSessions` (archive first, stored `timeEntries` as fallback), `getRangeWindow`, `getEstimatedInitiativeTasks` (Phase 1 estimate: same project name + session/creation inside the initiative span), `getInitiativeRisk`, `getInitiativeProgress`, `getProgressSummary` |
+| `src/utils/progressUtils.ts`                  | Initiative rollups for the Progress page and Planning rows: `buildSessionIndex` (archived + open-day timed tasks by id), `getPlannedTaskSessions` (archive first, stored `timeEntries` as fallback), `getRangeWindow`, `getLinkedTasks`, `resolveTaskInitiative`, `getSuggestedInitiativeTasks` (link suggestions only), `getInitiativeRisk`, `getInitiativeProgress`, `getProgressSummary` |
 | `src/hooks/useInitiativeProgress.ts`          | Memoized rows + summary from context data only (no reads); optional `projectId` scope |
-| `src/pages/Progress.tsx`                      | `/progress` dashboard: range + project filters, summary cards, initiatives table (cards below `md`), Unplanned time by project |
+| `src/pages/Progress.tsx`                      | `/progress` dashboard: range + project filters, summary cards, initiatives table (cards below `md`), Unplanned time by project; initiative names open `InitiativeDetailDialog` |
+| `src/components/InitiativeDetailDialog.tsx`   | Initiative panel (Planning + Progress): goal, risk, progress, linked tasks by status with Unlink, Add task (preset `defaultInitiativeId`), Link existing tasks (suggested first), optional Edit / Open Planning |
+| `supabase/migrations/20261222_planned_task_initiative.sql` | Nullable `planned_tasks.initiative_id` + index |
 | `src/services/localStorageService/clients.ts` | Client persistence module for guest mode (versioned localStorage blob)             |
 | `supabase/migrations/20260530_clients.sql`    | `clients` table + RLS + one-time backfill from distinct project clients            |
 | `src/components/AppSidebar.tsx`               | Collapsible sidebar nav (Planning/Manage/Reports groups); reads page title/actions from `PageTitleContext`; footer has print button, sync status, and auth. On mobile it is a sheet (see `ui/sidebar.tsx`) that closes on route change and via its Close button |
@@ -272,9 +277,13 @@ export const MyComponent = () => {
 
 ## Initiative Progress (Planning ↔ Task board)
 
-- Phase 1 has no stored link between a planned task and an initiative. `getEstimatedInitiativeTasks` matches by project **name** (planned tasks store `project` as a name, initiatives store `projectId`) plus a session, or the creation date when untracked, inside the initiative span (`getInitiativeWindow`: start day to end of deadline day). Overlapping initiatives can both claim a task; summary totals count each session once.
-- Hours always come from the timed `Task` in `archivedDays`/`tasks` by `timeEntries[].taskId`; the stored entry duration is only a fallback (it can drift after archive edits, and `timeEntries[].date` is a UTC day).
-- Everything is derived in memory from context state: no new Supabase calls. Phase 2 (approved) adds a nullable `planned_tasks.initiative_id` column and swaps the estimate for explicit links.
+- `PlannedTask.initiativeId` (optional) links a board task to one `Initiative` of the same project. Stored in localStorage, Supabase `planned_tasks.initiative_id` (nullable text, no FK; `20261222_planned_task_initiative.sql`), and the SQL backend (added on startup via `hasColumn`). Planned tasks store `project` as a **name**, initiatives store `projectId`.
+- `SupabaseService.upsertPlannedTaskRows` retries once without `initiative_id` when PostgREST reports the column missing (`isMissingColumnError`, `PGRST204`/`42703`) and then omits it for the session, so an unmigrated database keeps syncing. Always send `null` (never omit) to clear a link, since upsert merges.
+- Always resolve links with `resolveTaskInitiative`: a link to an initiative that no longer exists reads as unlinked (it can be deleted on another device). `clearInitiativeLinks` unlinks in one batched `savePlannedTasks` on initiative delete and project cascade; `restoreDeletedInitiative` re-links those tasks (ids kept in `clearedInitiativeLinksRef`).
+- Counting uses explicit links only (`getLinkedTasks`). `getSuggestedInitiativeTasks` (same project + session or creation inside the initiative span) only orders "Link existing tasks" suggestions in `InitiativeDetailDialog`.
+- Hours always come from the timed `Task` in `archivedDays`/`tasks` by `timeEntries[].taskId` (`buildSessionIndex`); the stored entry duration is a fallback (`timeEntries[].date` is a UTC day). `updateArchivedDay` calls `syncPlannedTaskTimeFromTasks` so stored entries and `timeSpent` follow archive edits.
+- Full Report: `getWeekInitiatives(week, plannedTasks, initiatives, projects)` maps the week's timed tasks to initiatives and is passed as `FullReportOptions.initiatives`; it adds a prompt section and a local "Time by initiative" Markdown section.
+- Progress page, Planning summaries, and the detail panel read context state only: no new Supabase calls.
 
 ## Weekly Report: Full Report tone
 

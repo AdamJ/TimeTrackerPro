@@ -14,6 +14,7 @@ import {
   ReportTone,
   ReportContextId,
   FullReportMeta,
+  ReportInitiative,
   FULL_REPORT_RESPONSE_SCHEMA,
   buildSummaryPrompt,
   buildFullReportPrompt,
@@ -38,6 +39,8 @@ export interface FullReportOptions {
   context: ReportContextId;
   notes: string;
   meta: FullReportMeta;
+  /** Initiatives with linked time this week; grouped by name in the report. */
+  initiatives?: ReportInitiative[];
 }
 
 export interface UseReportSummaryReturn {
@@ -188,7 +191,13 @@ export function useReportSummary(): UseReportSummaryReturn {
       try {
         const isFullReport = tone === "report";
         const { system, userMessage } = isFullReport
-          ? buildFullReportPrompt(week, fullReport?.context ?? "general", fullReport?.notes ?? "", todos)
+          ? buildFullReportPrompt(
+            week,
+            fullReport?.context ?? "general",
+            fullReport?.notes ?? "",
+            todos,
+            fullReport?.initiatives ?? []
+          )
           : buildSummaryPrompt(week, tone, todos);
 
         // API key stays server-side in the Edge Function.
@@ -273,7 +282,12 @@ export function useReportSummary(): UseReportSummaryReturn {
             throw new Error("The report came back in an unexpected format. Try regenerating.");
           }
           setSummary(
-            buildFullReportMarkdown(report, week, fullReport?.meta ?? { project: "", weekLabel: week.label, author: "" })
+            buildFullReportMarkdown(
+              report,
+              week,
+              fullReport?.meta ?? { project: "", weekLabel: week.label, author: "" },
+              fullReport?.initiatives ?? []
+            )
           );
         } else {
           setSummary(text.trim());

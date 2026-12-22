@@ -383,7 +383,12 @@ const TimeTrackerContent = () => {
                 </Card>
 
                 {showAddTaskForm && (
-                  <NewTaskForm onSubmit={handleNewTask} onCancel={() => setShowAddTaskForm(false)} defaultOpen={true} />
+                  <NewTaskForm
+                    onSubmit={handleNewTask}
+                    onCancel={() => setShowAddTaskForm(false)}
+                    onPlannedTaskStarted={() => setShowAddTaskForm(false)}
+                    defaultOpen={true}
+                  />
                 )}
 
                 {tasks.length === 0 && !showAddTaskForm && <PlannedTaskPicker />}

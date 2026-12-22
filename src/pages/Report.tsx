@@ -51,7 +51,8 @@ import {
   DEFAULT_REPORT_CONTEXT,
   ReportContextId,
   isReportContextId,
-  getReportContextHelp
+  getReportContextHelp,
+  getWeekInitiatives
 } from '@/utils/reportUtils';
 import { getReportProfile, getReportAuthorLine } from "@/lib/reportProfile";
 import { useReportSummary } from '@/hooks/useReportSummary';
@@ -487,7 +488,7 @@ function SavedSummaryBanner({
 const ALL_PROJECTS_VALUE = "all-projects";
 
 export default function Report() {
-  const { archivedDays: rawArchivedDays, todoItems, projects } = useTimeTracking();
+  const { archivedDays: rawArchivedDays, todoItems, projects, plannedTasks, initiatives } = useTimeTracking();
   const archivedDays = useMemo(
     () => dayRecordsToArchivedDays(rawArchivedDays),
     [rawArchivedDays]
@@ -638,7 +639,8 @@ export default function Report() {
         ? {
           context: reportContext,
           notes: reportNotes,
-          meta: { project: selectedProject, weekLabel: filteredWeek.label, author: authorLine }
+          meta: { project: selectedProject, weekLabel: filteredWeek.label, author: authorLine },
+          initiatives: getWeekInitiatives(filteredWeek, plannedTasks, initiatives, projects)
         }
         : undefined
     );

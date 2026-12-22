@@ -29,7 +29,7 @@ A Progressive Web App (PWA) for time tracking built with React, TypeScript, and 
 - **No Account Required** — full functionality with local storage; optional cloud sync via Supabase
 - **Self-Hosted SQL Backend** — optionally run against your own PostgreSQL or MySQL database instead of Supabase or local storage (see [docs/SQL_BACKEND.md](docs/SQL_BACKEND.md))
 - **Project Planning View** — set a goal, status, optional start date, and deadline (date or quarter) for initiatives scoped to a project, visualized as a Roadmap-style timeline
-- **Progress Dashboard** — see each initiative's task progress, hours, deadline, and risk alongside the work on your Task board, plus how much tracked time counts toward an initiative and where the rest went
+- **Initiatives on the Task Board and a Progress Dashboard** — link board tasks to a project's initiatives, then see each initiative's task progress, hours, deadline, and risk, how much tracked time counts toward an initiative, and where the rest went; the Full Report groups work by your initiatives too
 - **Mobile-First Interface** — every form and dialog goes full screen on phones and stays above the on-screen keyboard, the Task Board shows one status column at a time with swipeable tabs, the bottom navigation and sidebar respect notches and home indicators (and the sidebar can always be closed), and buttons and fields get 44px touch targets on touch devices
 - **PWA** — installable on desktop/mobile
 

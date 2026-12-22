@@ -5,6 +5,8 @@
 
 import { z } from "zod";
 import { DayRecord, TodoItem } from '@/contexts/TimeTrackingContext';
+import type { Initiative, PlannedTask, Project } from "@/contexts/TimeTrackingContext";
+import { INITIATIVE_STATUS_LABELS, resolveInitiativeDeadline } from "@/utils/initiativeUtils";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -532,6 +534,7 @@ Writing rules:
 - Keep the tone executive, direct, and concrete. Write in first person where a subject is needed.
 - Focus on progress, outcomes, and implications rather than a task-by-task or day-by-day recounting.
 - Group delivered work by project, using the project names shown in brackets. Use "General" for work with no project.
+- When a list of planning initiatives is given, group work that belongs to one of them under that initiative's exact name instead of its project, and mention progress toward it where the task statuses support it.
 - Keep bullet items concise and in plain language.
 - Do not state hours, durations, or totals; those are added to the report separately.
 - Base challenges, next steps, and insights on the author's notes and the tracked work. If the input does not support them, return an empty list rather than inventing specifics.
@@ -545,7 +548,8 @@ export function buildFullReportPrompt(
   week: WeekGroup,
   context: ReportContextId,
   notes: string,
-  todos?: TodoItem[]
+  todos?: TodoItem[],
+  initiatives: ReportInitiative[] = []
 ): { system: string; userMessage: string } {
   const trimmedNotes = notes.trim().slice(0, REPORT_NOTES_MAX_LENGTH);
   const parts = [
@@ -553,6 +557,13 @@ export function buildFullReportPrompt(
     "",
     serializeWeekForPrompt(week, todos)
   ];
+  if (initiatives.length > 0) {
+    parts.push(
+      "",
+      "Planning initiatives worked on this week (name [project]: status, deadline; linked tasks worked on and their status):",
+      serializeInitiativesForPrompt(initiatives)
+    );
+  }
   if (trimmedNotes) {
     parts.push("", "Author's notes for this week (challenges, decisions, next steps):", trimmedNotes);
   }
@@ -628,6 +639,82 @@ export function getProjectHours(week: WeekGroup): Array<{ project: string; durat
     .sort((a, b) => b.duration - a.duration);
 }
 
+/** A planning initiative that had linked board-task time in the report week. */
+export interface ReportInitiative {
+  name: string;
+  project: string;
+  status: string;   // "In progress", "Done", ...
+  deadline: string; // "Mar 31, 2027", "Q2 2027", or "No deadline"
+  duration: number; // ms tracked on its linked tasks during the week
+  tasks: Array<{ title: string; status: string }>; // linked tasks worked on that week
+}
+
+const PLANNED_STATUS_LABELS: Record<PlannedTask["status"], string> = {
+  todo: "To Do",
+  in_progress: "In Progress",
+  blocked: "Blocked",
+  done: "Done",
+};
+
+/**
+ * Initiatives with time in the week, read from the week's own timed tasks:
+ * timed task id → the board task whose timeEntries hold it → that task's
+ * initiative. Excluded categories (breaks, lunch) don't count, and nothing
+ * here is sent anywhere but the existing Full Report prompt.
+ */
+export function getWeekInitiatives(
+  week: WeekGroup,
+  plannedTasks: PlannedTask[],
+  initiatives: Initiative[],
+  projects: Project[]
+): ReportInitiative[] {
+  const boardTaskBySession = new Map<string, PlannedTask>();
+  for (const pt of plannedTasks) {
+    for (const entry of pt.timeEntries ?? []) boardTaskBySession.set(entry.taskId, pt);
+  }
+  const byInitiative = new Map<string, { duration: number; tasks: Map<string, PlannedTask> }>();
+  for (const day of week.days) {
+    for (const task of day.tasks) {
+      if (EXCLUDED_CATEGORIES.has(task.category?.toLowerCase() ?? "")) continue;
+      const boardTask = boardTaskBySession.get(task.id);
+      if (!boardTask?.initiativeId) continue;
+      if (!initiatives.some(i => i.id === boardTask.initiativeId)) continue;
+      const entry = byInitiative.get(boardTask.initiativeId) ?? { duration: 0, tasks: new Map() };
+      entry.duration += Math.max(0, task.duration);
+      entry.tasks.set(boardTask.id, boardTask);
+      byInitiative.set(boardTask.initiativeId, entry);
+    }
+  }
+  return [...byInitiative.entries()]
+    .map(([id, { duration, tasks }]) => {
+      const initiative = initiatives.find(i => i.id === id)!;
+      const deadline = resolveInitiativeDeadline(initiative);
+      return {
+        name: initiative.name,
+        project: projects.find(p => p.id === initiative.projectId)?.name ?? "",
+        status: INITIATIVE_STATUS_LABELS[initiative.status],
+        deadline: initiative.deadlineType === "quarter" && initiative.deadlineQuarter && initiative.deadlineYear
+          ? `Q${initiative.deadlineQuarter} ${initiative.deadlineYear}`
+          : deadline
+            ? deadline.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+            : "No deadline",
+        duration,
+        tasks: [...tasks.values()].map(t => ({ title: t.title, status: PLANNED_STATUS_LABELS[t.status] })),
+      };
+    })
+    .sort((a, b) => b.duration - a.duration);
+}
+
+function serializeInitiativesForPrompt(initiatives: ReportInitiative[]): string {
+  return initiatives
+    .map(i => {
+      const header = `- ${i.name}${i.project ? ` [${i.project}]` : ""}: ${i.status}, deadline ${i.deadline}`;
+      const tasks = i.tasks.map(t => `  - ${t.title} (${t.status})`);
+      return [header, ...tasks].join("\n");
+    })
+    .join("\n");
+}
+
 export interface FullReportMeta {
   /** Selected project name, or empty for all projects */
   project: string;
@@ -640,7 +727,8 @@ export interface FullReportMeta {
 export function buildFullReportMarkdown(
   report: FullReport,
   week: WeekGroup,
-  meta: FullReportMeta
+  meta: FullReportMeta,
+  initiatives: ReportInitiative[] = []
 ): string {
   const lines: string[] = [];
   const list = (items: string[]) => items.filter(i => i.trim()).map(i => `- ${i.trim()}`);
@@ -660,6 +748,14 @@ export function buildFullReportMarkdown(
       lines.push(`- ${project}: ${formatDuration(duration)}`);
     }
     lines.push(`- **Total: ${formatDuration(totalWork)}**`, "");
+  }
+
+  if (initiatives.length > 0) {
+    lines.push("## Time by initiative", "");
+    for (const i of initiatives) {
+      lines.push(`- ${i.name}${i.project ? ` (${i.project})` : ""}: ${formatDuration(i.duration)} · ${i.status}, due ${i.deadline}`);
+    }
+    lines.push("");
   }
 
   const groups = report.whatWasDone.filter(g => g.items.some(i => i.trim()));

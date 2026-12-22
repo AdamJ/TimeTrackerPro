@@ -1,4 +1,7 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
+import { Label } from "@/components/ui/label";
+import { ResponsiveSelect } from "@/components/ui/responsive-select";
+import { resolveTaskInitiative } from "@/utils/progressUtils";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
@@ -15,18 +18,52 @@ interface NewTaskFormProps {
     category?: string
   ) => void;
   onCancel?: () => void;
+  /** Called after the form starts the timer on an existing board task instead of a new one. */
+  onPlannedTaskStarted?: () => void;
   defaultOpen?: boolean;
 }
 
-export const NewTaskForm: React.FC<NewTaskFormProps> = ({ onSubmit, onCancel, defaultOpen = false }) => {
-  const { projects, categories } = useTimeTracking();
+const NEW_TASK = "new";
+
+export const NewTaskForm: React.FC<NewTaskFormProps> = ({
+  onSubmit,
+  onCancel,
+  onPlannedTaskStarted,
+  defaultOpen = false,
+}) => {
+  const {
+    projects,
+    categories,
+    plannedTasks,
+    initiatives,
+    pullPlannedTaskToDay,
+    addPlannedTaskToDay,
+  } = useTimeTracking();
+  const [boardTaskId, setBoardTaskId] = useState(NEW_TASK);
   const titleField = useTaskTitleField();
   const [description, setDescription] = useState("");
   const [selectedProject, setSelectedProject] = useState(NO_SELECTION);
   const [selectedCategory, setSelectedCategory] = useState(NO_SELECTION);
   const [isOpen, setIsOpen] = useState(defaultOpen);
 
+  // Open board tasks, in progress first, so time started here still counts
+  // toward the task (and through it, its initiative).
+  const boardTasks = useMemo(
+    () =>
+      plannedTasks
+        .filter((t) => t.status !== "done")
+        .sort(
+          (a, b) =>
+            Number(b.status === "in_progress") - Number(a.status === "in_progress") ||
+            a.title.localeCompare(b.title)
+        ),
+    [plannedTasks]
+  );
+  const boardTask = boardTasks.find((t) => t.id === boardTaskId);
+  const boardTaskInitiative = boardTask ? resolveTaskInitiative(boardTask, initiatives) : undefined;
+
   const resetForm = () => {
+    setBoardTaskId(NEW_TASK);
     titleField.reset();
     setDescription("");
     setSelectedProject(NO_SELECTION);
@@ -34,6 +71,16 @@ export const NewTaskForm: React.FC<NewTaskFormProps> = ({ onSubmit, onCancel, de
   };
 
   const handleSubmit = () => {
+    if (boardTask) {
+      // Same as the board's Start/Resume: resume logs a new session on a task
+      // already in progress; start also moves it to In Progress.
+      if (boardTask.status === "in_progress") addPlannedTaskToDay(boardTask.id);
+      else pullPlannedTaskToDay(boardTask.id);
+      resetForm();
+      setIsOpen(false);
+      onPlannedTaskStarted?.();
+      return;
+    }
     if (!titleField.validate()) return;
     const project = projects.find((p) => p.id === selectedProject);
     const category = categories.find((c) => c.id === selectedCategory);
@@ -75,18 +122,66 @@ export const NewTaskForm: React.FC<NewTaskFormProps> = ({ onSubmit, onCancel, de
         submitLabel="Start Task"
         onSubmit={handleSubmit}
       >
-        <TaskFormFields
-          idPrefix="new-task"
-          titleField={titleField}
-          titlePlaceholder="What are you working on?"
-          description={description}
-          onDescriptionChange={setDescription}
-          descriptionPlaceholder="Optional details, links, checklist items..."
-          category={selectedCategory}
-          onCategoryChange={setSelectedCategory}
-          project={selectedProject}
-          onProjectChange={setSelectedProject}
-        />
+        {boardTasks.length > 0 && (
+          <div className="space-y-1 mb-4">
+            <Label htmlFor="new-task-board-task">From board task</Label>
+            <ResponsiveSelect
+              id="new-task-board-task"
+              className="w-full"
+              value={boardTaskId}
+              onValueChange={setBoardTaskId}
+              aria-describedby="new-task-board-task-help"
+              options={[
+                { value: NEW_TASK, label: "None (new task)" },
+                ...boardTasks.map((t) => ({
+                  value: t.id,
+                  label: t.status === "in_progress" ? `${t.title} (In progress)` : t.title,
+                })),
+              ]}
+            />
+            <p id="new-task-board-task-help" className="text-xs text-muted-foreground">
+              {boardTask
+                ? `Starts the timer on this Task board task${
+                    boardTaskInitiative ? `, counting toward "${boardTaskInitiative.name}"` : ""
+                  }.`
+                : "Optional. Pick a task from your board so this time counts toward it."}
+            </p>
+          </div>
+        )}
+
+        {boardTask ? (
+          <dl className="space-y-2 text-sm rounded-md border p-3">
+            <div>
+              <dt className="text-xs text-muted-foreground">Task</dt>
+              <dd className="font-medium">{boardTask.title}</dd>
+            </div>
+            {boardTask.project && (
+              <div>
+                <dt className="text-xs text-muted-foreground">Project</dt>
+                <dd>{boardTask.project}</dd>
+              </div>
+            )}
+            {boardTaskInitiative && (
+              <div>
+                <dt className="text-xs text-muted-foreground">Initiative</dt>
+                <dd>{boardTaskInitiative.name}</dd>
+              </div>
+            )}
+          </dl>
+        ) : (
+          <TaskFormFields
+            idPrefix="new-task"
+            titleField={titleField}
+            titlePlaceholder="What are you working on?"
+            description={description}
+            onDescriptionChange={setDescription}
+            descriptionPlaceholder="Optional details, links, checklist items..."
+            category={selectedCategory}
+            onCategoryChange={setSelectedCategory}
+            project={selectedProject}
+            onProjectChange={setSelectedProject}
+          />
+        )}
       </FormDialog>
     </>
   );

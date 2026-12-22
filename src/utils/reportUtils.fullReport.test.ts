@@ -1,5 +1,6 @@
 // src/utils/reportUtils.fullReport.test.ts
 import { describe, it, expect } from "vitest";
+import type { Initiative, PlannedTask, Project } from "@/contexts/TimeTrackingContext";
 import {
   ArchivedDay,
   WeekGroup,
@@ -10,6 +11,7 @@ import {
   getProjectHours,
   getReportContextHelp,
   getToneSystemPrompt,
+  getWeekInitiatives,
   isReportContextId,
   parseFullReport,
   stripReportTitleBlock,
@@ -187,5 +189,63 @@ describe("stripReportTitleBlock", () => {
   it("keeps an unrelated bold paragraph after the title", () => {
     const md = "# My title\n\n**Bold note** is not a meta line\n";
     expect(stripReportTitleBlock(md)).toBe("**Bold note** is not a meta line\n");
+  });
+});
+
+describe("Full Report initiatives", () => {
+  const projects: Project[] = [{ id: "p1", name: "Tower", client: "Acme" }];
+  const initiatives: Initiative[] = [
+    {
+      id: "i1", projectId: "p1", name: "Bid package", goal: "", status: "in_progress",
+      deadlineType: "quarter", deadlineQuarter: 1, deadlineYear: 2026,
+      createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z",
+    },
+  ];
+  const board = (overrides: Partial<PlannedTask> & { id: string; title: string }): PlannedTask => ({
+    status: "todo", priority: 0, timeEntries: [], timeSpent: 0,
+    createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z", ...overrides,
+  });
+  // makeWeek gives timed tasks ids t0, t1, ...
+  const week = makeWeek([
+    { project: "Tower", duration: 2 * HOUR, title: "Takeoff" },
+    { project: "Tower", duration: 1 * HOUR, title: "Pricing" },
+    { project: "Tower", duration: 1 * HOUR, title: "Lunch", category: "lunch" },
+    { project: "Tower", duration: 1 * HOUR, title: "Loose" },
+  ]);
+  const plannedTasks = [
+    board({ id: "a", title: "Takeoff", status: "done", initiativeId: "i1", timeEntries: [{ taskId: "t0", duration: 0, date: "2026-01-12" }] }),
+    board({ id: "b", title: "Pricing", status: "in_progress", initiativeId: "i1", timeEntries: [{ taskId: "t1", duration: 0, date: "2026-01-12" }, { taskId: "t2", duration: 0, date: "2026-01-12" }] }),
+    board({ id: "c", title: "Gone", initiativeId: "deleted", timeEntries: [{ taskId: "t3", duration: 0, date: "2026-01-12" }] }),
+  ];
+
+  it("collects initiatives with linked time in the week, skipping breaks and deleted initiatives", () => {
+    expect(getWeekInitiatives(week, plannedTasks, initiatives, projects)).toEqual([{
+      name: "Bid package",
+      project: "Tower",
+      status: "In progress",
+      deadline: "Q1 2026",
+      duration: 3 * HOUR,
+      tasks: [{ title: "Takeoff", status: "Done" }, { title: "Pricing", status: "In Progress" }],
+    }]);
+  });
+
+  it("is empty when nothing is linked", () => {
+    expect(getWeekInitiatives(week, [], initiatives, projects)).toEqual([]);
+  });
+
+  it("adds the initiatives to the prompt and asks the model to group by them", () => {
+    const items = getWeekInitiatives(week, plannedTasks, initiatives, projects);
+    const { system, userMessage } = buildFullReportPrompt(week, "general", "", undefined, items);
+    expect(system).toMatch(/group work that belongs to one of them under that initiative's exact name/);
+    expect(userMessage).toContain("- Bid package [Tower]: In progress, deadline Q1 2026");
+    expect(userMessage).toContain("  - Pricing (In Progress)");
+    expect(buildFullReportPrompt(week, "general", "").userMessage).not.toContain("Planning initiatives");
+  });
+
+  it("adds a Time by initiative section to the Markdown", () => {
+    const items = getWeekInitiatives(week, plannedTasks, initiatives, projects);
+    const md = buildFullReportMarkdown(report, week, { project: "", weekLabel: week.label, author: "" }, items);
+    expect(md).toContain("## Time by initiative\n\n- Bid package (Tower): 3h · In progress, due Q1 2026");
+    expect(buildFullReportMarkdown(report, week, { project: "", weekLabel: week.label, author: "" })).not.toContain("Time by initiative");
   });
 });
