@@ -106,7 +106,7 @@ export const InitiativeDetailDialog: React.FC<InitiativeDetailDialogProps> = ({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="md:max-w-2xl md:max-h-[85vh] overflow-y-auto content-start">
+        <DialogContent className="md:max-h-[85dvh] md:max-w-2xl md:overflow-y-auto content-start">
           <DialogHeader>
             <DialogTitle>{initiative.name}</DialogTitle>
             <DialogDescription>

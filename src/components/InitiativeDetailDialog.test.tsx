@@ -62,6 +62,15 @@ describe("InitiativeDetailDialog", () => {
     expect(within(dialog).getByText("Done (1)")).toBeInTheDocument();
   });
 
+  // Regression: an unprefixed overflow class lost to the panel's md:overflow-visible,
+  // and 85vh ignored Safari's toolbars,
+  // so on iPad the centered modal clipped below the viewport and could not scroll.
+  it("scrolls within the viewport as a centered modal", () => {
+    renderDialog();
+    const dialog = screen.getByRole("dialog", { name: "Launch site" });
+    expect(dialog).toHaveClass("md:overflow-y-auto", "md:max-h-[85dvh]");
+  });
+
   it("unlinks a task", async () => {
     const user = userEvent.setup();
     renderDialog();
