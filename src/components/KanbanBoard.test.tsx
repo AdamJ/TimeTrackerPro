@@ -116,7 +116,8 @@ describe("KanbanBoard", () => {
       expect(within(table).getByRole("row", { name: /Alpha.*To Do.*Acme.*Old Co \(archived\)/ })).toBeInTheDocument();
       expect(within(table).getByRole("row", { name: /Beta.*Blocked/ })).toBeInTheDocument();
       expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).viewMode).toBe("table");
-      openPanel(/^Display/);
+      expect(screen.queryByRole("button", { name: "Display" })).not.toBeInTheDocument();
+      openPanel(/^Sort$/);
       expect(screen.getByLabelText("Sort by")).toBeInTheDocument();
       expect(screen.queryByLabelText("Group by")).not.toBeInTheDocument();
     });

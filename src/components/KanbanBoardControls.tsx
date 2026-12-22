@@ -5,7 +5,7 @@ import {
   ResponsiveSelect,
   ResponsiveSelectOption,
 } from "@/components/ui/responsive-select";
-import { ListFilter, SlidersHorizontal, SquareKanban, Table2, X, type LucideIcon } from "lucide-react";
+import { ArrowUpDown, ListFilter, SlidersHorizontal, SquareKanban, Table2, X, type LucideIcon } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
@@ -113,6 +113,10 @@ export const KanbanBoardControls: React.FC<KanbanBoardControlsProps> = ({
   // something that stays instead of being lost.
   const filterButtonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  // The table can't be grouped, so there the menu holds only the sort.
+  const displayLabel = viewMode === "table" ? "Sort" : "Display";
+  const DisplayIcon = viewMode === "table" ? ArrowUpDown : SlidersHorizontal;
+
   const clearAll = () => {
     onClearFilters();
     onDoneRangeChange(DEFAULT_DONE_RANGE);
@@ -196,12 +200,12 @@ export const KanbanBoardControls: React.FC<KanbanBoardControlsProps> = ({
       <div className="ml-auto flex items-center gap-2">
         <Popover>
           <PopoverTrigger asChild>
-            <Button type="button" variant="ghost" size="sm">
-              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-              Display
+            <Button type="button" variant="outline" size="sm">
+              <DisplayIcon className="h-4 w-4" aria-hidden="true" />
+              {displayLabel}
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="end" className="w-64 gap-3 p-4" aria-label="Display options">
+          <PopoverContent align="end" className="w-64 gap-3 p-4" aria-label={`${displayLabel} options`}>
             <div className="space-y-1">
               <Label htmlFor="display-sort">Sort by</Label>
               <ResponsiveSelect

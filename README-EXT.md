@@ -117,7 +117,7 @@ A new project brings its client along unless you pick a different one. A new cli
 
 The layout adapts below the `md` breakpoint (768px):
 
-- **Task Board** — shows one status column at a time. Pick To Do, In Progress, Blocked, or Done from the tab bar (each shows a live count), or swipe left or right on the column. The last tab you used is remembered on that device. The **Filter** button (with a count of active filters) and the **Display** menu (sort and grouping) sit under the tabs.
+- **Task Board** — shows one status column at a time. Pick To Do, In Progress, Blocked, or Done from the tab bar (each shows a live count), or swipe left or right on the column. The last tab you used is remembered on that device. The **Filter** button (with a count of active filters) and the **Display** menu (sort and grouping) sit under the tabs. In the table view that menu is named **Sort**.
 - **Forms and dialogs** — every form, confirmation, and alert opens full screen, sized to the visible area so the on-screen keyboard never covers the fields, with Cancel and the main action pinned to the bottom of the screen. On larger screens they are the usual centered dialogs.
 - **Navigation** — a compact bottom bar for Home, Tasks, Archive, and Settings (plus Report when signed in). Everything else is in the sidebar, opened from the menu button in the header; close it with its Close button, by tapping outside it, or by choosing a page.
 - **Touch targets** — on touch devices (including tablets) buttons and fields are at least 44×44 px; with a mouse they keep their compact size at any window width.
