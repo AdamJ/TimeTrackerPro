@@ -110,4 +110,11 @@ describe("InitiativeDetailDialog", () => {
     await user.click(screen.getByRole("button", { name: "Add task" }));
     expect(await screen.findByRole("dialog", { name: "New Task" })).toBeInTheDocument();
   });
+
+  it("shows hours by week for linked tasks only", () => {
+    renderDialog();
+    const weeks = screen.getByRole("region", { name: "Hours by week" });
+    const rows = within(weeks).getAllByRole("row").slice(1);
+    expect(rows.map((r) => r.textContent)).toEqual(["Dec 6, 20262h"]);
+  });
 });

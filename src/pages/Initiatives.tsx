@@ -24,6 +24,11 @@ import { useInitiativeProgress } from "@/hooks/useInitiativeProgress";
 import { formatDuration } from "@/utils/reportUtils";
 import { INITIATIVE_STATUS_LABELS } from "@/utils/initiativeUtils";
 import {
+  DEFAULT_TIMELINE_TIMEFRAME,
+  getTimelineWindow,
+  overlapsTimelineWindow,
+  TIMELINE_TIMEFRAME_LABELS,
+  type TimelineTimeframe,
   formatDaysRemaining,
   formatDeadline,
   getRangeWindow,
@@ -37,6 +42,13 @@ const ALL_PROJECTS = "all";
 
 type InitiativesView = "table" | "timeline";
 const VIEW_LABELS: Record<InitiativesView, string> = { table: "Table", timeline: "Timeline" };
+
+const TIMEFRAME_OPTIONS: ResponsiveSelectOption[] = (
+  Object.keys(TIMELINE_TIMEFRAME_LABELS) as TimelineTimeframe[]
+).map((value) => ({ value, label: TIMELINE_TIMEFRAME_LABELS[value] }));
+
+const isTimeframe = (value: string | null): value is TimelineTimeframe =>
+  value !== null && value in TIMELINE_TIMEFRAME_LABELS;
 
 const RANGE_OPTIONS: ResponsiveSelectOption[] = (
   Object.keys(PROGRESS_RANGE_LABELS) as ProgressRange[]
@@ -108,9 +120,13 @@ const Initiatives: React.FC = () => {
   const projectId =
     requestedProject && projects.some((p) => p.id === requestedProject) ? requestedProject : ALL_PROJECTS;
   const view: InitiativesView = searchParams.get("view") === "timeline" ? "timeline" : "table";
+  const requestedTimeframe = searchParams.get("timeframe");
+  const timeframe: TimelineTimeframe = isTimeframe(requestedTimeframe)
+    ? requestedTimeframe
+    : DEFAULT_TIMELINE_TIMEFRAME;
 
   const updateParams = useCallback(
-    (key: "project" | "view", value: string, fallback: string) => {
+    (key: "project" | "view" | "timeframe", value: string, fallback: string) => {
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
@@ -125,6 +141,7 @@ const Initiatives: React.FC = () => {
   );
   const setProjectId = (value: string) => updateParams("project", value, ALL_PROJECTS);
   const setView = (value: InitiativesView) => updateParams("view", value, "table");
+  const setTimeframe = (value: string) => updateParams("timeframe", value, DEFAULT_TIMELINE_TIMEFRAME);
 
   const openAdd = useCallback(() => {
     setEditing(null);
@@ -174,17 +191,26 @@ const Initiatives: React.FC = () => {
     [rows]
   );
 
+  // One shared window, so every project's timeline lines up on the same months.
+  const timelineWindow = useMemo(
+    () => getTimelineWindow(timeframe, rows.map((r) => r.initiative)),
+    [timeframe, rows]
+  );
+
   // One timeline per project, in project order, so "All projects" stays readable.
-  const timelineGroups = useMemo(
-    () =>
-      projects
+  // Only initiatives whose span touches the window are drawn.
+  const { timelineGroups, hiddenByTimeframe } = useMemo(() => {
+    const visible = rows.filter((r) => overlapsTimelineWindow(r.initiative, timelineWindow));
+    return {
+      hiddenByTimeframe: rows.length - visible.length,
+      timelineGroups: projects
         .map((project) => ({
           project,
-          initiatives: rows.filter((r) => r.initiative.projectId === project.id).map((r) => r.initiative),
+          initiatives: visible.filter((r) => r.initiative.projectId === project.id).map((r) => r.initiative),
         }))
         .filter((group) => group.initiatives.length > 0),
-    [projects, rows]
-  );
+    };
+  }, [projects, rows, timelineWindow]);
 
   if (loading) {
     return (
@@ -226,6 +252,15 @@ const Initiatives: React.FC = () => {
               </Button>
             ))}
           </div>
+          {view === "timeline" && (
+            <ResponsiveSelect
+              value={timeframe}
+              onValueChange={setTimeframe}
+              options={TIMEFRAME_OPTIONS}
+              aria-label="Timeline timeframe"
+              className="col-span-2 w-full md:col-span-1 md:w-[160px]"
+            />
+          )}
           <p className="col-span-2 text-sm text-muted-foreground md:col-span-1" aria-live="polite">
             {rows.length} {rows.length === 1 ? "initiative" : "initiatives"}
           </p>
@@ -266,6 +301,15 @@ const Initiatives: React.FC = () => {
             </Card>
           ) : view === "timeline" ? (
             <div className="space-y-6">
+              {hiddenByTimeframe > 0 && (
+                <p className="text-sm text-muted-foreground">
+                  {hiddenByTimeframe} {hiddenByTimeframe === 1 ? "initiative falls" : "initiatives fall"} outside{" "}
+                  {TIMELINE_TIMEFRAME_LABELS[timeframe].toLowerCase()}.{" "}
+                  <Button variant="link" className="h-auto p-0" onClick={() => setTimeframe("all")}>
+                    Show all dates
+                  </Button>
+                </p>
+              )}
               {timelineGroups.map(({ project, initiatives: groupInitiatives }) => (
                 <section key={project.id} aria-label={`${project.name} timeline`} className="space-y-2">
                   {projectId === ALL_PROJECTS && <h3 className="text-base font-semibold">{project.name}</h3>}
@@ -273,6 +317,7 @@ const Initiatives: React.FC = () => {
                     initiatives={groupInitiatives}
                     onSelect={(initiative) => setDetailId(initiative.id)}
                     summaries={summaries}
+                    timelineWindow={timelineWindow}
                   />
                 </section>
               ))}

@@ -3,9 +3,16 @@ import type { Initiative, InitiativeStatus } from "@/contexts/TimeTrackingContex
 export const INITIATIVE_STATUS_LABELS: Record<InitiativeStatus, string> = {
   in_progress: "In progress",
   not_started: "Not started",
+  on_hold: "On hold",
   blocked: "Blocked",
   done: "Done",
+  cancelled: "Cancelled",
 };
+
+/** Done or Cancelled: no longer active, never at risk, and not offered for new links. */
+export function isClosedInitiativeStatus(status: InitiativeStatus): boolean {
+  return status === "done" || status === "cancelled";
+}
 
 // Last calendar day of the given standard calendar quarter (Q1=Jan-Mar ... Q4=Oct-Dec).
 export function getQuarterEndDate(quarter: number, year: number): Date {

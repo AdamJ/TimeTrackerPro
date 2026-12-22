@@ -12,7 +12,10 @@ import {
   getPlannedTaskSessions,
   getProgressSummary,
   getRangeWindow,
+  getTimelineWindow,
+  getWeeklyHours,
   isInWindow,
+  overlapsTimelineWindow,
 } from "@/utils/progressUtils";
 
 const HOUR = 60 * 60 * 1000;
@@ -187,6 +190,13 @@ describe("getInitiativeRisk", () => {
     expect(getInitiativeRisk(initiative({ id: "i", status: "done", deadlineDate: "2026-12-01" }), [], today)).toBeNull();
   });
 
+  it("is never at risk when cancelled or on hold", () => {
+    const blocked = [planned({ id: "a", status: "blocked" })];
+    for (const status of ["cancelled", "on_hold"] as const) {
+      expect(getInitiativeRisk(initiative({ id: "i", status, deadlineDate: "2026-12-01" }), blocked, today)).toBeNull();
+    }
+  });
+
   it("flags a passed deadline first", () => {
     const tasks = [planned({ id: "a", status: "blocked" })];
     expect(getInitiativeRisk(initiative({ id: "i", deadlineDate: "2026-12-19" }), tasks, today)).toBe("overdue");
@@ -295,4 +305,60 @@ describe("compareByDeadline", () => {
     ].map((i) => getInitiativeProgress(i, [], projects, index, range));
     expect(rows.sort(compareByDeadline).map((r) => r.initiative.id)).toEqual(["soon", "late", "none"]);
   });
+
+describe("getTimelineWindow / overlapsTimelineWindow", () => {
+  const today = new Date(2026, 11, 20);
+  const ymd = (d: Date) => [d.getFullYear(), d.getMonth() + 1, d.getDate()];
+
+  it("covers whole months for each timeframe", () => {
+    const six = getTimelineWindow("six_months", [], today);
+    expect(ymd(six.start)).toEqual([2026, 11, 1]);
+    expect(ymd(six.end)).toEqual([2027, 4, 30]);
+    const quarter = getTimelineWindow("quarter", [], today);
+    expect(ymd(quarter.start)).toEqual([2026, 10, 1]);
+    expect(ymd(quarter.end)).toEqual([2026, 12, 31]);
+    const year = getTimelineWindow("year", [], today);
+    expect(ymd(year.start)).toEqual([2026, 1, 1]);
+    expect(ymd(year.end)).toEqual([2026, 12, 31]);
+  });
+
+  it("fits every initiative and today for All dates", () => {
+    const all = getTimelineWindow(
+      "all",
+      [
+        initiative({ id: "a", startDate: "2025-03-15", deadlineDate: "2025-06-01" }),
+        initiative({ id: "b", startDate: "2026-12-01", deadlineDate: "2027-09-10" }),
+      ],
+      today
+    );
+    expect(ymd(all.start)).toEqual([2025, 3, 1]);
+    expect(ymd(all.end)).toEqual([2027, 9, 30]);
+  });
+
+  it("keeps initiatives whose span touches the window", () => {
+    const quarter = getTimelineWindow("quarter", [], today);
+    expect(overlapsTimelineWindow(initiative({ id: "a", startDate: "2026-09-01", deadlineDate: "2026-10-02" }), quarter)).toBe(true);
+    expect(overlapsTimelineWindow(initiative({ id: "b", startDate: "2027-01-05", deadlineDate: "2027-03-01" }), quarter)).toBe(false);
+    expect(overlapsTimelineWindow(initiative({ id: "c", startDate: "2026-01-01", deadlineDate: "2026-09-30" }), quarter)).toBe(false);
+  });
+});
+
+describe("getWeeklyHours", () => {
+  it("totals linked sessions per Sunday-start week, newest first, skipping empty weeks", () => {
+    const index = buildSessionIndex([
+      day("d1", [task("s1", "2026-12-14T10:00:00", 2), task("s2", "2026-12-19T10:00:00", 1)]),
+      day("d2", [task("s3", "2026-12-21T10:00:00", 3)]),
+      day("d3", [task("s4", "2026-11-02T10:00:00", 0)]),
+    ]);
+    const tasks = [
+      planned({ id: "a", timeEntries: [{ taskId: "s1", duration: 0, date: "2026-12-14" }, { taskId: "s3", duration: 0, date: "2026-12-21" }] }),
+      planned({ id: "b", timeEntries: [{ taskId: "s2", duration: 0, date: "2026-12-19" }, { taskId: "s4", duration: 0, date: "2026-11-02" }] }),
+    ];
+    const weeks = getWeeklyHours(tasks, index);
+    expect(weeks.map((w) => [w.weekStart.getMonth() + 1, w.weekStart.getDate(), w.ms / HOUR])).toEqual([
+      [12, 20, 3],
+      [12, 13, 3],
+    ]);
+  });
+});
 });

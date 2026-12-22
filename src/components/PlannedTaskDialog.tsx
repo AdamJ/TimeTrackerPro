@@ -6,6 +6,7 @@ import { PlannedTask, PlannedTaskStatus } from "@/contexts/TimeTrackingContext";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
 import { useTaskTitleField } from "@/hooks/useTaskTitleField";
 import { formatDuration } from "@/utils/reportUtils";
+import { INITIATIVE_STATUS_LABELS, isClosedInitiativeStatus } from "@/utils/initiativeUtils";
 import { FormDialog } from "@/components/FormDialog";
 import { NO_SELECTION, TaskFormFields } from "@/components/TaskFormFields";
 
@@ -75,9 +76,12 @@ export const PlannedTaskDialog: React.FC<PlannedTaskDialogProps> = ({
   const initiativeOptions = [
     { value: NO_SELECTION, label: "No initiative" },
     ...initiatives
-      .filter((i) => i.projectId === project && (i.status !== "done" || i.id === initiative))
+      .filter((i) => i.projectId === project && (!isClosedInitiativeStatus(i.status) || i.id === initiative))
       .sort((a, b) => a.name.localeCompare(b.name))
-      .map((i) => ({ value: i.id, label: i.status === "done" ? `${i.name} (Done)` : i.name })),
+      .map((i) => ({
+        value: i.id,
+        label: isClosedInitiativeStatus(i.status) ? `${i.name} (${INITIATIVE_STATUS_LABELS[i.status]})` : i.name,
+      })),
   ];
 
   useEffect(() => {

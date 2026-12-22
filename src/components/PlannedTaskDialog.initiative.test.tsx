@@ -23,6 +23,7 @@ const initiatives: Initiative[] = [
   initiative({ id: "i1", name: "Launch site", projectId: "p1" }),
   initiative({ id: "i2", name: "Old launch", projectId: "p1", status: "done" }),
   initiative({ id: "i3", name: "App beta", projectId: "p2" }),
+  initiative({ id: "i4", name: "Dropped idea", projectId: "p1", status: "cancelled" }),
 ];
 
 vi.mock("@/hooks/useTimeTracking", () => ({
@@ -108,5 +109,15 @@ describe("PlannedTaskDialog initiative field", () => {
   it("reads a link to a deleted initiative as no initiative", () => {
     render(<PlannedTaskDialog isOpen onClose={vi.fn()} task={makeTask({ initiativeId: "gone" })} />);
     expect(screen.getByLabelText("Initiative")).toHaveValue("none");
+  });
+
+  it("leaves cancelled initiatives out unless the task is already linked to one", () => {
+    const optionLabels = () =>
+      Array.from(screen.getByLabelText("Initiative").querySelectorAll("option")).map((o) => o.textContent);
+    const { unmount } = render(<PlannedTaskDialog isOpen onClose={vi.fn()} task={makeTask()} />);
+    expect(optionLabels()).not.toContain("Dropped idea");
+    unmount();
+    render(<PlannedTaskDialog isOpen onClose={vi.fn()} task={makeTask({ initiativeId: "i4" })} />);
+    expect(optionLabels()).toContain("Dropped idea (Cancelled)");
   });
 });

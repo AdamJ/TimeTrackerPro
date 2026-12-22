@@ -7,6 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Plus } from "lucide-react";
 
+export interface KanbanTaskGroup {
+  key: string;
+  label: string;
+  tasks: PlannedTask[];
+}
+
 interface KanbanColumnProps {
   status: PlannedTaskStatus;
   title: string;
@@ -17,6 +23,8 @@ interface KanbanColumnProps {
   /** Tasks left out of this column by the board's completed-task range. */
   hiddenCount?: number;
   onShowAll?: () => void;
+  /** When given, cards are shown in these labelled sections instead of one list. */
+  groups?: KanbanTaskGroup[];
 }
 
 const COLUMN_BADGE_COLORS: Record<PlannedTaskStatus, string> = {
@@ -42,7 +50,13 @@ export const KanbanColumn: React.FC<KanbanColumnProps> = ({
   emptyMessage = "No tasks",
   hiddenCount = 0,
   onShowAll,
+  groups,
 }) => {
+  const renderCards = (list: PlannedTask[]) =>
+    list.map((task) => (
+      <PlannedTaskCard key={task.id} task={task} isDayStarted={isDayStarted} isDayStale={isDayStale} />
+    ));
+
   const [showAddSheet, setShowAddSheet] = useState(false);
 
   return (
@@ -62,14 +76,17 @@ export const KanbanColumn: React.FC<KanbanColumnProps> = ({
         </CardHeader>
 
         <CardContent className="flex-1 space-y-2 px-3 pb-3 overflow-y-auto">
-          {tasks.map((task) => (
-            <PlannedTaskCard
-              key={task.id}
-              task={task}
-              isDayStarted={isDayStarted}
-              isDayStale={isDayStale}
-            />
-          ))}
+          {groups
+            ? groups.map((group) => (
+                <section key={group.key} aria-label={`${title}: ${group.label}`} className="space-y-2">
+                  <h3 className="flex items-center justify-between gap-2 pt-1 text-xs font-medium text-muted-foreground">
+                    <span className="truncate">{group.label}</span>
+                    <span className="tabular-nums">{group.tasks.length}</span>
+                  </h3>
+                  {renderCards(group.tasks)}
+                </section>
+              ))
+            : renderCards(tasks)}
 
           <Button
             variant="ghost"

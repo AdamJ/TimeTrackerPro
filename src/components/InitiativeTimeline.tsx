@@ -7,6 +7,7 @@ import {
   resolveInitiativeStart,
 } from "@/utils/initiativeUtils";
 import { formatDuration } from "@/utils/reportUtils";
+import { DEFAULT_TIMELINE_TIMEFRAME, getTimelineWindow, type TimelineWindow } from "@/utils/progressUtils";
 
 export interface InitiativeRowSummary {
   doneCount: number;
@@ -19,9 +20,11 @@ interface InitiativeTimelineProps {
   onSelect: (initiative: Initiative) => void;
   /** Optional per-initiative progress, keyed by initiative id, shown under the name. */
   summaries?: Record<string, InitiativeRowSummary>;
+  /** The span to draw, in whole months. Defaults to last month through four months ahead. */
+  timelineWindow?: TimelineWindow;
 }
 
-const STATUS_ORDER: InitiativeStatus[] = ["in_progress", "not_started", "blocked", "done"];
+const STATUS_ORDER: InitiativeStatus[] = ["in_progress", "not_started", "on_hold", "blocked", "done", "cancelled"];
 
 const STATUS_LABELS = INITIATIVE_STATUS_LABELS;
 
@@ -35,6 +38,8 @@ const STATUS_BAR_COLOR: Record<InitiativeStatus, string> = {
   done: "var(--chart-4)",
   blocked: "var(--destructive)",
   not_started: "var(--chart-5)",
+  on_hold: "var(--chart-3)",
+  cancelled: "var(--chart-5)",
 };
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -61,7 +66,12 @@ function formatSpanLabel(initiative: Initiative): string {
   return `${startLabel} – ${deadlineLabel}`;
 }
 
-export const InitiativeTimeline: React.FC<InitiativeTimelineProps> = ({ initiatives, onSelect, summaries }) => {
+export const InitiativeTimeline: React.FC<InitiativeTimelineProps> = ({
+  initiatives,
+  onSelect,
+  summaries,
+  timelineWindow,
+}) => {
   const [collapsed, setCollapsed] = useState<Set<InitiativeStatus>>(new Set());
 
   if (initiatives.length === 0) {
@@ -73,8 +83,7 @@ export const InitiativeTimeline: React.FC<InitiativeTimelineProps> = ({ initiati
   }
 
   const today = new Date();
-  const windowStart = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-  const windowEnd = new Date(today.getFullYear(), today.getMonth() + 5, 0);
+  const { start: windowStart, end: windowEnd } = timelineWindow ?? getTimelineWindow(DEFAULT_TIMELINE_TIMEFRAME);
   const windowMs = windowEnd.getTime() - windowStart.getTime();
 
   const toPercent = (date: Date) => {
@@ -84,13 +93,21 @@ export const InitiativeTimeline: React.FC<InitiativeTimelineProps> = ({ initiati
 
   const trackLeft = (percent: number) => `calc(${TRACK_OFFSET} + (100% - ${TRACK_OFFSET}) * ${percent / 100})`;
 
+  const todayInWindow = today >= windowStart && today <= windowEnd;
   const todayPercent = toPercent(today);
 
+  // One label per month, thinned to about a dozen on long spans. January
+  // carries its year once the window crosses a year boundary.
+  const monthCount =
+    (windowEnd.getFullYear() - windowStart.getFullYear()) * 12 + windowEnd.getMonth() - windowStart.getMonth() + 1;
+  const step = Math.max(1, Math.ceil(monthCount / 12));
+  const crossesYear = windowStart.getFullYear() !== windowEnd.getFullYear();
   const months: { label: string; percent: number }[] = [];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < monthCount; i += step) {
     const monthDate = new Date(windowStart.getFullYear(), windowStart.getMonth() + i, 1);
+    const showYear = crossesYear && (monthDate.getMonth() === 0 || i === 0);
     months.push({
-      label: monthDate.toLocaleDateString("en-US", { month: "short" }),
+      label: monthDate.toLocaleDateString("en-US", showYear ? { month: "short", year: "numeric" } : { month: "short" }),
       percent: toPercent(monthDate),
     });
   }
@@ -118,11 +135,13 @@ export const InitiativeTimeline: React.FC<InitiativeTimelineProps> = ({ initiati
         ))}
       </div>
       <div className="relative">
-        <div
-          className="absolute top-0 bottom-0 w-px bg-red-9 z-10"
-          style={{ left: trackLeft(todayPercent) }}
-          aria-hidden="true"
-        />
+        {todayInWindow && (
+          <div
+            className="absolute top-0 bottom-0 w-px bg-red-9 z-10"
+            style={{ left: trackLeft(todayPercent) }}
+            aria-hidden="true"
+          />
+        )}
         {groups.map(({ status, items }) => {
           const isCollapsed = collapsed.has(status);
           return (
