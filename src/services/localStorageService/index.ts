@@ -12,7 +12,7 @@ import { saveProjects, getProjects, deleteProject } from "./projects";
 import { saveClients, getClients, upsertClient } from "./clients";
 import { saveCategories, getCategories, deleteCategory } from "./categories";
 import { saveTodos, getTodos, deleteTodo } from "./todos";
-import { savePlannedTasks, getPlannedTasks, upsertPlannedTask, deletePlannedTask } from "./plannedTasks";
+import { savePlannedTasks, getPlannedTasks, upsertPlannedTask, upsertPlannedTasks, deletePlannedTask } from "./plannedTasks";
 import { saveInitiatives, getInitiatives, upsertInitiative, deleteInitiative } from "./initiatives";
 
 export { STORAGE_KEYS, SCHEMA_VERSION } from "./constants";
@@ -100,6 +100,10 @@ export class LocalStorageService implements DataService {
 
 	upsertPlannedTask(task: PlannedTask): Promise<void> {
 		return upsertPlannedTask(task);
+	}
+
+	upsertPlannedTasks(tasks: PlannedTask[]): Promise<void> {
+		return upsertPlannedTasks(tasks);
 	}
 
 	deletePlannedTask(id: string): Promise<void> {

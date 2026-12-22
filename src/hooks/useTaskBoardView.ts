@@ -15,6 +15,11 @@ export type TaskGroupBy = "none" | "initiative";
 
 const GROUP_BY_OPTIONS: TaskGroupBy[] = ["none", "initiative"];
 
+/** Status columns, or one table of every task with multi-select. */
+export type TaskViewMode = "board" | "table";
+
+const VIEW_MODES: TaskViewMode[] = ["board", "table"];
+
 export interface TaskBoardFilters {
   project: string;
   client: string;
@@ -29,6 +34,7 @@ export const UNLINKED_INITIATIVE = "unlinked";
 const STATUSES: PlannedTaskStatus[] = ["todo", "in_progress", "blocked", "done"];
 
 export interface TaskBoardViewState {
+  viewMode: TaskViewMode;
   sortBy: TaskSortOption;
   filters: TaskBoardFilters;
   /** Status tab shown on phones, where the board is one column at a time. */
@@ -47,6 +53,7 @@ export const DEFAULT_FILTERS: TaskBoardFilters = {
 };
 
 const DEFAULT_STATE: TaskBoardViewState = {
+  viewMode: "board",
   sortBy: "oldest",
   filters: DEFAULT_FILTERS,
   activeStatus: "todo",
@@ -80,12 +87,19 @@ function readGroupBy(value: unknown): TaskGroupBy {
     : DEFAULT_STATE.groupBy;
 }
 
+function readViewMode(value: unknown): TaskViewMode {
+  return VIEW_MODES.includes(value as TaskViewMode)
+    ? (value as TaskViewMode)
+    : DEFAULT_STATE.viewMode;
+}
+
 function readState(): TaskBoardViewState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_STATE;
     const parsed = JSON.parse(raw);
     return {
+      viewMode: readViewMode(parsed.viewMode),
       sortBy: readSortBy(parsed.sortBy),
       filters: { ...DEFAULT_FILTERS, ...parsed.filters },
       activeStatus: readActiveStatus(parsed.activeStatus),
@@ -120,6 +134,11 @@ export function useTaskBoardView() {
       });
     },
     [],
+  );
+
+  const setViewMode = useCallback(
+    (viewMode: TaskViewMode) => update((prev) => ({ ...prev, viewMode })),
+    [update],
   );
 
   const setSortBy = useCallback(
@@ -166,12 +185,14 @@ export function useTaskBoardView() {
     state.filters.initiative !== "all";
 
   return {
+    viewMode: state.viewMode,
     sortBy: state.sortBy,
     filters: state.filters,
     activeStatus: state.activeStatus,
     doneRange: state.doneRange,
     groupBy: state.groupBy,
     hasActiveFilters,
+    setViewMode,
     setSortBy,
     setActiveStatus,
     setDoneRange,

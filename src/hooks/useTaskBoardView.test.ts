@@ -5,6 +5,16 @@ import { useTaskBoardView } from "@/hooks/useTaskBoardView";
 const STORAGE_KEY = "timetracker_task_board_view";
 
 describe("useTaskBoardView", () => {
+  it("defaults to the board, persists the table view, and ignores an unknown one", () => {
+    localStorage.clear();
+    const { result } = renderHook(() => useTaskBoardView());
+    expect(result.current.viewMode).toBe("board");
+    act(() => result.current.setViewMode("table"));
+    expect(renderHook(() => useTaskBoardView()).result.current.viewMode).toBe("table");
+    localStorage.setItem("timetracker_task_board_view", JSON.stringify({ viewMode: "gantt" }));
+    expect(renderHook(() => useTaskBoardView()).result.current.viewMode).toBe("board");
+  });
+
   beforeEach(() => {
     localStorage.clear();
   });

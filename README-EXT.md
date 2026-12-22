@@ -105,6 +105,14 @@ New Task uses a plain `N` rather than `Cmd/Ctrl+N` in the web/PWA build because 
 
 On the Tauri desktop build, `Cmd/Ctrl+S`/`Cmd/Ctrl+K` are native menu accelerators (File/View menus, built in Rust) dispatched to the frontend as a `menu:action` event; New Task keeps the native `Cmd/Ctrl+N` accelerator there too, since a native app menu doesn't have the browser's reservation. `?` has no native accelerator but works identically on both platforms since it isn't intercepted by the OS menu layer.
 
+### Editing Several Tasks at Once
+
+1. On the **Tasks** page, choose **Table**. It lists tasks of every status, using the same sort and filters as the board.
+2. Filter if you need to, for example by a client marked "(archived)", and tick the tasks to change. The checkbox at the top selects every listed task. Done tasks older than the "Done" setting are left out until you choose to show them.
+3. Click **Edit selected**, pick a new project, client, status, or category, and update. Fields left at "No change" stay as they are.
+
+A new project brings its client along unless you pick a different one. A new client applies to time you track from then on; time already tracked keeps its client. **Undo** in the confirmation puts the previous values back.
+
 ### Using Timetraked on a Phone
 
 The layout adapts below the `md` breakpoint (768px):
@@ -481,7 +489,7 @@ src/
 │   ├── InitiativeTimeline.tsx     # Roadmap-style status swimlanes for a project's Initiatives
 │   ├── InstallPrompt.tsx
 │   ├── KanbanBoard.tsx            # Kanban planning board
-│   ├── KanbanBoardControls.tsx    # Sort/filter bar above the board, backed by useTaskBoardView
+│   ├── KanbanBoardControls.tsx    # View toggle and sort/filter bar above the board, backed by useTaskBoardView
 │   ├── KanbanColumn.tsx
 │   ├── KeyboardShortcutsDialog.tsx # "?" help dialog listing shortcuts (uses ui/kbd)
 │   ├── MarkdownDisplay.tsx

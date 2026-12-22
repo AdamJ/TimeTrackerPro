@@ -10,6 +10,7 @@ import {
   TaskBoardFilters,
   TaskGroupBy,
   TaskSortOption,
+  TaskViewMode,
 } from "@/hooks/useTaskBoardView";
 
 const SORT_OPTIONS: ResponsiveSelectOption[] = [
@@ -35,7 +36,14 @@ export interface FilterOption {
   label: string;
 }
 
+const VIEW_LABELS: Record<TaskViewMode, string> = {
+  board: "Board",
+  table: "Table",
+};
+
 interface KanbanBoardControlsProps {
+  viewMode: TaskViewMode;
+  onViewModeChange: (value: TaskViewMode) => void;
   sortBy: TaskSortOption;
   doneRange: DoneRange;
   groupBy: TaskGroupBy;
@@ -59,6 +67,8 @@ function withAll(options: FilterOption[], allLabel: string): ResponsiveSelectOpt
 }
 
 export const KanbanBoardControls: React.FC<KanbanBoardControlsProps> = ({
+  viewMode,
+  onViewModeChange,
   sortBy,
   doneRange,
   groupBy,
@@ -78,6 +88,20 @@ export const KanbanBoardControls: React.FC<KanbanBoardControlsProps> = ({
 }) => {
   return (
     <div className="mb-4 grid grid-cols-2 items-center gap-2 md:flex md:flex-wrap">
+      <div role="group" aria-label="View" className="col-span-2 flex gap-2 md:col-span-1">
+        {(Object.keys(VIEW_LABELS) as TaskViewMode[]).map((mode) => (
+          <Button
+            key={mode}
+            type="button"
+            size="sm"
+            variant={viewMode === mode ? "default" : "outline"}
+            aria-pressed={viewMode === mode}
+            onClick={() => onViewModeChange(mode)}
+          >
+            {VIEW_LABELS[mode]}
+          </Button>
+        ))}
+      </div>
       <ResponsiveSelect
         value={sortBy}
         onValueChange={(value) => onSortChange(value as TaskSortOption)}
@@ -120,13 +144,15 @@ export const KanbanBoardControls: React.FC<KanbanBoardControlsProps> = ({
         aria-label="Show completed tasks"
         className="w-full md:w-[180px]"
       />
-      <ResponsiveSelect
-        value={groupBy}
-        onValueChange={(value) => onGroupByChange(value as TaskGroupBy)}
-        options={GROUP_BY_OPTIONS}
-        aria-label="Group tasks"
-        className="w-full md:w-[180px]"
-      />
+      {viewMode === "board" && (
+        <ResponsiveSelect
+          value={groupBy}
+          onValueChange={(value) => onGroupByChange(value as TaskGroupBy)}
+          options={GROUP_BY_OPTIONS}
+          aria-label="Group tasks"
+          className="w-full md:w-[180px]"
+        />
+      )}
       {hasActiveFilters && (
         <>
           <span className="col-span-2 text-sm text-muted-foreground md:col-span-1" aria-live="polite">

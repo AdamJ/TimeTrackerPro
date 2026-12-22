@@ -11,6 +11,11 @@ const projects = [
   { id: "p-acme", name: "Acme", client: "Acme Co" },
   { id: "p-other", name: "Other", client: "Other Co" },
 ];
+const clients = [
+  { id: "c-acme", name: "Acme Co", archived: false, createdAt: "" },
+  { id: "c-old", name: "Old Co", archived: true, createdAt: "" },
+];
+const updatePlannedTasks = vi.fn(() => []);
 const initiatives = [
   { id: "i-launch", projectId: "p-acme", name: "Launch" },
   { id: "i-other", projectId: "p-other", name: "Other work" },
@@ -20,6 +25,8 @@ vi.mock("@/hooks/useTimeTracking", () => ({
   useTimeTracking: () => ({
     plannedTasks,
     categories,
+    clients,
+    updatePlannedTasks,
     initiatives,
     projects,
     loading,
@@ -80,6 +87,71 @@ describe("KanbanBoard", () => {
     loading = false;
     isMobile = true;
     plannedTasks = [];
+  });
+
+  describe("table view", () => {
+    const setup = async (mobile: boolean) => {
+      isMobile = mobile;
+      plannedTasks = [
+        makeTask({ id: "a", title: "Alpha", client: "Old Co", project: "Acme" }),
+        makeTask({ id: "b", title: "Beta", client: "Old Co", status: "blocked" }),
+        makeTask({ id: "c", title: "Gamma", client: "Acme Co" }),
+        makeTask({ id: "d", title: "Shipped long ago", client: "Old Co", status: "done", updatedAt: "2020-01-01T00:00:00.000Z" }),
+      ];
+      const user = userEvent.setup();
+      render(<KanbanBoard />);
+      await user.click(screen.getByRole("button", { name: "Table" }));
+      return user;
+    };
+
+    it("lists every status in one table, marks archived clients, and remembers the view", async () => {
+      await setup(false);
+      const table = screen.getByRole("table", { name: "Tasks" });
+      expect(within(table).getByRole("row", { name: /Alpha.*To Do.*Acme.*Old Co \(archived\)/ })).toBeInTheDocument();
+      expect(within(table).getByRole("row", { name: /Beta.*Blocked/ })).toBeInTheDocument();
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).viewMode).toBe("table");
+      expect(screen.queryByLabelText("Group tasks")).not.toBeInTheDocument();
+    });
+
+    it("keeps old Done tasks out until they are shown", async () => {
+      const user = await setup(false);
+      expect(screen.queryByText("Shipped long ago")).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Show 1 hidden done task" }));
+      expect(screen.getByText("Shipped long ago")).toBeInTheDocument();
+    });
+
+    it.each([["desktop", false], ["mobile", true]])("selects one or all listed tasks (%s)", async (_, mobile) => {
+      const user = await setup(mobile);
+      const edit = screen.getByRole("button", { name: "Edit selected" });
+      expect(edit).toBeDisabled();
+
+      await user.click(screen.getByRole("checkbox", { name: "Select Alpha" }));
+      const all = screen.getByRole("checkbox", { name: "Select all listed tasks" });
+      expect(screen.getByText("1 of 3 selected")).toBeInTheDocument();
+      expect(all).toHaveAttribute("aria-checked", "mixed");
+      expect(edit).toBeEnabled();
+
+      await user.click(all);
+      expect(screen.getByText("3 of 3 selected")).toBeInTheDocument();
+      await user.click(all);
+      expect(screen.getByText("3 tasks")).toBeInTheDocument();
+    });
+
+    it("drops tasks hidden by a filter from the bulk edit", async () => {
+      const user = await setup(true);
+      await user.click(screen.getByRole("checkbox", { name: "Select all listed tasks" }));
+      await user.selectOptions(screen.getByLabelText("Filter by client"), "Old Co");
+      expect(screen.getByText("2 of 2 selected")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Edit selected" }));
+      const dialog = screen.getByRole("dialog", { name: "Edit 2 tasks" });
+      await user.selectOptions(within(dialog).getByLabelText("Client"), "Acme Co");
+      await user.click(within(dialog).getByRole("button", { name: "Update 2 tasks" }));
+      expect(updatePlannedTasks).toHaveBeenCalledWith([
+        { id: "a", updates: { client: "Acme Co" } },
+        { id: "b", updates: { client: "Acme Co" } },
+      ]);
+      expect(screen.getByText("2 tasks")).toBeInTheDocument();
+    });
   });
 
   it("labels category filter options by category name, not id", () => {

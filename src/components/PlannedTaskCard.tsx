@@ -34,19 +34,13 @@ import { Badge } from "@/components/ui/badge";
 import { Edit, Trash2, Play, MoveRight, MoreVertical, PencilIcon, Briefcase, Tag, Users, PlusCircle, Clock, CirclePlay, Target } from "lucide-react";
 import { DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { getReadableTextColor } from "@/utils/colorUtils";
+import { PLANNED_TASK_STATUS_LABELS } from "@/utils/plannedTaskUtils";
 
 interface PlannedTaskCardProps {
   task: PlannedTask;
   isDayStarted: boolean;
   isDayStale: boolean;
 }
-
-const STATUS_LABELS: Record<PlannedTaskStatus, string> = {
-  todo: "To Do",
-  in_progress: "In Progress",
-  done: "Done",
-  blocked: "Blocked",
-};
 
 const OTHER_STATUSES = (current: PlannedTaskStatus): PlannedTaskStatus[] =>
   (["todo", "in_progress", "done", "blocked"] as PlannedTaskStatus[]).filter(
@@ -278,7 +272,7 @@ const PlannedTaskCardComponent: React.FC<PlannedTaskCardProps> = ({
                                     key={s}
                                     onClick={() => movePlannedTask(task.id, s)}
                                   >
-                                    {STATUS_LABELS[s]}
+                                    {PLANNED_TASK_STATUS_LABELS[s]}
                                   </DropdownMenuItem>
                                 ))}
                               </DropdownMenuSubContent>
@@ -349,7 +343,7 @@ const PlannedTaskCardComponent: React.FC<PlannedTaskCardProps> = ({
                   key={s}
                   onClick={() => movePlannedTask(task.id, s)}
                 >
-                  {STATUS_LABELS[s]}
+                  {PLANNED_TASK_STATUS_LABELS[s]}
                 </ContextMenuItem>
               ))}
             </ContextMenuSubContent>

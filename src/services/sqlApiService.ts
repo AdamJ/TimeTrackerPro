@@ -194,6 +194,12 @@ export class SqlApiService implements DataService {
 		});
 	}
 
+	// The list endpoint deletes rows missing from its body, so a partial batch
+	// goes through the single-task endpoint instead.
+	async upsertPlannedTasks(tasks: PlannedTask[]): Promise<void> {
+		for (const task of tasks) await this.upsertPlannedTask(task);
+	}
+
 	async deleteProject(id: string): Promise<void> {
 		await this.saveProjects((await this.getProjects()).filter((p) => p.id !== id));
 	}

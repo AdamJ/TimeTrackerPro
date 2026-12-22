@@ -6,6 +6,7 @@ import { PlannedTask, PlannedTaskStatus } from "@/contexts/TimeTrackingContext";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
 import { useTaskTitleField } from "@/hooks/useTaskTitleField";
 import { formatDuration } from "@/utils/reportUtils";
+import { PLANNED_TASK_STATUS_LABELS } from "@/utils/plannedTaskUtils";
 import { INITIATIVE_STATUS_LABELS, isClosedInitiativeStatus } from "@/utils/initiativeUtils";
 import { FormDialog } from "@/components/FormDialog";
 import { NO_SELECTION, TaskFormFields } from "@/components/TaskFormFields";
@@ -20,13 +21,6 @@ interface PlannedTaskDialogProps {
   /** New tasks only: start linked to this initiative (its project is selected too). */
   defaultInitiativeId?: string;
 }
-
-const STATUS_LABELS: Record<PlannedTaskStatus, string> = {
-  todo: "To Do",
-  in_progress: "In Progress",
-  done: "Done",
-  blocked: "Blocked",
-};
 
 /** Create or edit a planned task (a card on the Task board). Same shell and fields as "Start New Task". */
 export const PlannedTaskDialog: React.FC<PlannedTaskDialogProps> = ({
@@ -129,11 +123,15 @@ export const PlannedTaskDialog: React.FC<PlannedTaskDialogProps> = ({
     if (!titleField.validate()) return;
 
     const selectedProject = projects.find((p) => p.id === project);
+    const originalProject = projects.find((p) => p.name === task?.project);
+    // The client follows the project, but only when the project changes: a bulk
+    // edit can give a task its own client, which editing its title must not undo.
+    const keepsProject = isEditMode && project === (originalProject?.id ?? NO_SELECTION);
     const data = {
       title: titleField.title.trim(),
       description: description.trim() || undefined,
-      project: selectedProject?.name,
-      client: selectedProject?.client,
+      project: keepsProject ? task?.project : selectedProject?.name,
+      client: keepsProject ? task?.client : selectedProject?.client,
       category: category === NO_SELECTION ? undefined : category,
       priority: task?.priority ?? 0,
       linkedTaskId: task?.linkedTaskId,
@@ -204,9 +202,9 @@ export const PlannedTaskDialog: React.FC<PlannedTaskDialogProps> = ({
                 className="w-full"
                 value={status}
                 onValueChange={(v) => setStatus(v as PlannedTaskStatus)}
-                options={(Object.keys(STATUS_LABELS) as PlannedTaskStatus[]).map((s) => ({
+                options={(Object.keys(PLANNED_TASK_STATUS_LABELS) as PlannedTaskStatus[]).map((s) => ({
                   value: s,
-                  label: STATUS_LABELS[s],
+                  label: PLANNED_TASK_STATUS_LABELS[s],
                 }))}
               />
             </div>

@@ -10,6 +10,7 @@ import {
 } from "@/hooks/useTaskBoardView";
 import { resolveTaskInitiative } from "@/utils/progressUtils";
 import { KanbanColumn, type KanbanTaskGroup } from "@/components/KanbanColumn";
+import { TaskTable } from "@/components/TaskTable";
 import {
   FilterOption,
   KanbanBoardControls,
@@ -100,10 +101,12 @@ function groupByInitiative(tasks: PlannedTask[], initiatives: Initiative[]): Kan
 }
 
 export const KanbanBoard: React.FC = () => {
-  const { plannedTasks, categories, initiatives, projects, loading, isDayStarted, isDayStale } =
+  const { plannedTasks, categories, clients, initiatives, projects, loading, isDayStarted, isDayStale } =
     useTimeTracking();
   const isMobile = useIsMobile();
   const {
+    viewMode,
+    setViewMode,
     sortBy,
     filters,
     activeStatus,
@@ -124,8 +127,11 @@ export const KanbanBoard: React.FC = () => {
     [plannedTasks],
   );
   const clientOptions = useMemo(
-    () => toFilterOptions(uniqueValues(plannedTasks.map((t) => t.client))),
-    [plannedTasks],
+    () =>
+      toFilterOptions(uniqueValues(plannedTasks.map((t) => t.client)), (name) =>
+        clients.some((c) => c.name === name && c.archived) ? `${name} (archived)` : name,
+      ),
+    [plannedTasks, clients],
   );
   const categoryOptions = useMemo(
     () =>
@@ -235,6 +241,8 @@ export const KanbanBoard: React.FC = () => {
 
   const controls = (
     <KanbanBoardControls
+      viewMode={viewMode}
+      onViewModeChange={setViewMode}
       sortBy={sortBy}
       doneRange={doneRange}
       groupBy={groupBy}
@@ -267,6 +275,21 @@ export const KanbanBoard: React.FC = () => {
   );
 
   const emptyMessage = hasActiveFilters ? "No matching tasks" : "No tasks";
+
+  if (viewMode === "table") {
+    return (
+      <>
+        {controls}
+        {filteredOutBanner}
+        <TaskTable
+          tasks={sortTasks(visibleTasks, sortBy)}
+          emptyMessage={emptyMessage}
+          hiddenDoneCount={hiddenDoneCount}
+          onShowAllDone={() => setDoneRange("all")}
+        />
+      </>
+    );
+  }
 
   if (isMobile) {
     return (
