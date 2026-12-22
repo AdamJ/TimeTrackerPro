@@ -214,6 +214,24 @@ describe("calculationUtils", () => {
       expect(stats.nonBillableHours).toBe(1);
       expect(stats.revenue).toBe(100); // only billable project contributes
     });
+
+    it("counts tasks missing a project or category as non-billable", () => {
+      const day = makeDay({
+        tasks: [
+          { id: "t1", title: "T1", startTime: new Date(), duration: 3_600_000, category: "cat1" },
+          { id: "t2", title: "T2", startTime: new Date(), duration: 1_800_000, project: "Project A" }
+        ]
+      });
+      const projectMap = new Map([[project.name, project]]);
+      const categoryMap = new Map([[category.id, category]]);
+      const stats = getDayStats(day, projectMap, categoryMap);
+      expect(stats.hoursWorked).toBe(1.5);
+      expect(stats.billableHours).toBe(0);
+      expect(stats.nonBillableHours).toBe(1.5);
+      expect(stats.revenue).toBe(0);
+      expect(getBillableHoursForDay(day, [project], [category])).toBe(0);
+      expect(getNonBillableHoursForDay(day, [project], [category])).toBe(1.5);
+    });
   });
 
   describe("getTotalHoursForPeriod", () => {

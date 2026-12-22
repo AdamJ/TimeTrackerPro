@@ -10,6 +10,7 @@ import * as initiatives from "./repositories/initiatives";
 import * as projects from "./repositories/projects";
 import * as todos from "./repositories/todos";
 import { CurrentDayArchivedError } from "./currentDayErrors";
+import { ValidationError, validateArchivedDayUpdate, validateArchivedDays, validateCurrentDay, validateEntityArray, validateUpsert } from "./validation";
 
 type Handler = (req: Request, res: Response) => Promise<void>;
 
@@ -69,6 +70,7 @@ export function createApp(options: AppOptions = { allowedOrigins: DEFAULT_ALLOWE
 	app.put(
 		"/api/current-day",
 		wrap(async (req, res) => {
+			validateCurrentDay(req.body);
 			await currentDay.saveCurrentDay(req.body);
 			res.status(204).end();
 		})
@@ -83,6 +85,7 @@ export function createApp(options: AppOptions = { allowedOrigins: DEFAULT_ALLOWE
 	app.put(
 		"/api/archived-days",
 		wrap(async (req, res) => {
+			validateArchivedDays(req.body);
 			await archivedDays.saveArchivedDays(req.body);
 			res.status(204).end();
 		})
@@ -90,6 +93,7 @@ export function createApp(options: AppOptions = { allowedOrigins: DEFAULT_ALLOWE
 	app.patch(
 		"/api/archived-days/:id",
 		wrap(async (req, res) => {
+			validateArchivedDayUpdate(req.body);
 			await archivedDays.updateArchivedDay(String(req.params.id), req.body);
 			res.status(204).end();
 		})
@@ -111,6 +115,7 @@ export function createApp(options: AppOptions = { allowedOrigins: DEFAULT_ALLOWE
 	app.put(
 		"/api/projects",
 		wrap(async (req, res) => {
+			validateEntityArray(req.body, "Projects");
 			await projects.saveProjects(req.body);
 			res.status(204).end();
 		})
@@ -125,6 +130,7 @@ export function createApp(options: AppOptions = { allowedOrigins: DEFAULT_ALLOWE
 	app.put(
 		"/api/clients",
 		wrap(async (req, res) => {
+			validateEntityArray(req.body, "Clients");
 			await clients.saveClients(req.body);
 			res.status(204).end();
 		})
@@ -132,6 +138,7 @@ export function createApp(options: AppOptions = { allowedOrigins: DEFAULT_ALLOWE
 	app.put(
 		"/api/clients/:id",
 		wrap(async (req, res) => {
+			validateUpsert(req.body, String(req.params.id), "Client");
 			await clients.upsertClient(req.body);
 			res.status(204).end();
 		})
@@ -146,6 +153,7 @@ export function createApp(options: AppOptions = { allowedOrigins: DEFAULT_ALLOWE
 	app.put(
 		"/api/categories",
 		wrap(async (req, res) => {
+			validateEntityArray(req.body, "Categories");
 			await categories.saveCategories(req.body);
 			res.status(204).end();
 		})
@@ -160,6 +168,7 @@ export function createApp(options: AppOptions = { allowedOrigins: DEFAULT_ALLOWE
 	app.put(
 		"/api/todos",
 		wrap(async (req, res) => {
+			validateEntityArray(req.body, "Todos");
 			await todos.saveTodos(req.body);
 			res.status(204).end();
 		})
@@ -174,6 +183,7 @@ export function createApp(options: AppOptions = { allowedOrigins: DEFAULT_ALLOWE
 	app.put(
 		"/api/planned-tasks",
 		wrap(async (req, res) => {
+			validateEntityArray(req.body, "Planned tasks");
 			await plannedTasks.savePlannedTasks(req.body);
 			res.status(204).end();
 		})
@@ -181,6 +191,7 @@ export function createApp(options: AppOptions = { allowedOrigins: DEFAULT_ALLOWE
 	app.put(
 		"/api/planned-tasks/:id",
 		wrap(async (req, res) => {
+			validateUpsert(req.body, String(req.params.id), "Planned task");
 			await plannedTasks.upsertPlannedTask(req.body);
 			res.status(204).end();
 		})
@@ -202,6 +213,7 @@ export function createApp(options: AppOptions = { allowedOrigins: DEFAULT_ALLOWE
 	app.put(
 		"/api/initiatives",
 		wrap(async (req, res) => {
+			validateEntityArray(req.body, "Initiatives");
 			await initiatives.saveInitiatives(req.body);
 			res.status(204).end();
 		})
@@ -209,6 +221,7 @@ export function createApp(options: AppOptions = { allowedOrigins: DEFAULT_ALLOWE
 	app.put(
 		"/api/initiatives/:id",
 		wrap(async (req, res) => {
+			validateUpsert(req.body, String(req.params.id), "Initiative");
 			await initiatives.upsertInitiative(req.body);
 			res.status(204).end();
 		})
@@ -226,6 +239,10 @@ export function createApp(options: AppOptions = { allowedOrigins: DEFAULT_ALLOWE
 		const status = (err as { status?: number })?.status;
 		if (status && status >= 400 && status < 500) {
 			res.status(status).json({ error: status === 413 ? "Request too large" : "Invalid request body" });
+			return;
+		}
+		if (err instanceof ValidationError) {
+			res.status(400).json({ error: "Invalid request body" });
 			return;
 		}
 		if (err instanceof CurrentDayArchivedError) {
