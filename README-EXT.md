@@ -13,6 +13,7 @@ For the main overview, see [README.md](README.md).
   - [Using Timetraked on a Phone](#using-timetraked-on-a-phone)
   - [Project Management](#project-management)
   - [Project Planning](#project-planning)
+  - [Progress](#progress)
   - [Client Management](#client-management)
   - [Category Management](#category-management)
   - [Data Export & Import](#data-export--import)
@@ -144,7 +145,18 @@ Each project has its own Planning view (the "Planning" link on its project card)
 3. The timeline groups initiatives into collapsible, status-grouped swimlanes on a six-month, month-scale window with a "Today" line, styled after GitHub Projects' Roadmap view. Each bar spans from the initiative's start date (or its creation date, if none was set) to its deadline.
 4. Click an initiative's row to edit it, or delete it from the edit dialog (undoable, like other deletes in the app).
 
-Initiatives are scoped to one project — there is no cross-project planning view. Deleting a project deletes its initiatives too.
+Initiatives are scoped to one project. Deleting a project deletes its initiatives too. Each row on the timeline also shows how many of the initiative's board tasks are done and the hours tracked on them (see Progress below for how tasks are matched).
+
+### Progress
+
+**Progress** (under Planning in the sidebar) is the cross-project view of initiatives and the work on your Task board.
+
+- Choose a range (this week, this month, this quarter, or all time) and, optionally, one project.
+- Summary cards show the time tracked in that range, the share of it that counts toward an initiative, active initiatives, and initiatives at risk.
+- Each initiative shows its project, status, deadline and days left, tasks done out of total, hours in the range, and hours over its whole span. An **At risk** badge names the reason: past its deadline, has a blocked task, or due within 14 days with under half its tasks done. Done initiatives are never at risk.
+- **Unplanned time** lists tracked time that doesn't count toward any initiative, grouped by project.
+
+For now a board task counts toward an initiative by estimate: it is in the initiative's project and has time tracked between the initiative's start date and deadline (or, with no time yet, was created in that span). Two initiatives in the same project with overlapping dates can both count the same task. Picking an initiative directly on a task is planned for a later release.
 
 ### Client Management
 
@@ -523,6 +535,7 @@ src/
 │   ├── NotFound.tsx              # 404 page
 │   ├── ProjectList.tsx           # Project management
 │   ├── ProjectPlanning.tsx       # Per-project Initiative timeline ("Planning" link on a project card)
+│   ├── Progress.tsx              # Cross-project initiative progress, hours, and risk dashboard
 │   ├── Report.tsx                # AI weekly summary
 │   ├── Settings.tsx              # App settings
 │   └── TaskList.tsx              # Active task list and NewTaskForm

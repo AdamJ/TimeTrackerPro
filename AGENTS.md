@@ -40,6 +40,8 @@ Timetraked is a React 18 + TypeScript time tracking PWA for freelancers and cons
 | `src/utils/exportUtils.test.ts` | `exportToCSV`, `exportToJSON`, `generateInvoiceData`, `parseCSVImport` |
 | `src/utils/reportUtils.test.ts` | Report generation utilities |
 | `src/utils/timeUtil.test.ts` | Time formatting utilities, `elapsedMs` zero floor, `isEndBeforeStart` |
+| `src/utils/progressUtils.test.ts` | Archive-over-stored durations, range windows, estimated initiative matching, at-risk rule order, day counting, rollups and linked/unplanned totals counted once, deadline sort |
+| `src/pages/Progress.test.tsx` | Progress page summary cards, labelled progress bar values, risk badge text, planning links, Unplanned time table, empty state |
 | `src/contexts/TimeTracking.test.tsx` | Full context: day/task/archive management, todos, planned tasks, project CRUD, category CRUD, `discardDay`, `adjustTaskTime` (incl. end-before-start clamp), `endDay` never producing negative durations, `addBackdatedDay`, client archive/restore |
 | `src/contexts/TimeTrackingContext.forceSync.test.tsx` | `forceSyncToDatabase` behavior |
 | `src/contexts/TimeTrackingContext.guestMigration.test.tsx` | Full guest migration only on the first signed-in load per account (and after guest use), later loads only recover the current-day crash copy with no extra reads, failed migration retried |
@@ -68,6 +70,7 @@ Timetraked is a React 18 + TypeScript time tracking PWA for freelancers and cons
 | `src/components/PlannedTaskDialog.test.tsx` | Planned-task create/edit dialog: same shell and fields as Start New Task, inline title error instead of a disabled button, created in the column's status, Enter submits, Save Changes only when something changed, cancel/Escape |
 | `src/components/FormDialog.test.tsx` | Shared form shell: named/described modal dialog, `noValidate` form that fills the panel, submit via button or Enter, Cancel/Escape, `submitDisabled`, submitting state, buttons keep focus in the field (no blur-validation layout shift) |
 | `src/components/ProjectDialog.test.tsx`, `ClientDialog.test.tsx`, `CategoryDialog.test.tsx` | Entity form dialogs: named/described dialog with a real form, required-field errors with focus on the first invalid field, add/edit submit paths, email validation (client), Enter in the new-client field adds the client (project), report context field signed in only and saved by project id (project) |
+| `src/components/InitiativeTimeline.test.tsx` | Status swimlanes, quarter/start labels, row activation, optional per-row progress summary |
 | `src/components/InitiativeDialog.test.tsx` | Initiative dialog: named/described dialog, required name, deadline validation (date vs quarter, start/creation floors), pre-filled defaults, optional start date, Delete in edit mode only |
 | `src/components/TaskItem.test.tsx` | Badge render, delete confirm, edit dialog |
 | `src/components/PlannedTaskPicker.test.tsx` | Dashboard empty-day picker: ordering, filtering, start vs resume, list cap |
@@ -209,6 +212,9 @@ export const MyComponent = () => {
 | `src/components/InitiativeDialog.tsx`         | Add/edit/delete form for a planning `Initiative` (react-hook-form + zod) in a `FormDialog`, with Delete as the shell's `secondaryAction`; deadline pickers pre-fill with today / the current year; optional `startDate` (supersedes the creation-date floor on the deadline) plus a deadline that is a specific date or a calendar quarter |
 | `src/components/InitiativeTimeline.tsx`       | Roadmap-style timeline for a project's Initiatives — status-grouped collapsible swimlanes, month-scale header, "Today" line; bars run from `startDate` (else `createdAt`) to the deadline |
 | `src/utils/initiativeUtils.ts`                | `resolveInitiativeDeadline`/`resolveInitiativeStart`/`parseLocalDate` — date-vs-quarter deadline and start-date resolution without the UTC-midnight day-shift bug; `isDeadlineBeforeStart` backs the form's start-vs-deadline validation; `toLocalDateString` formats the local day for date-input defaults |
+| `src/utils/progressUtils.ts`                  | Initiative rollups for the Progress page and Planning rows: `buildSessionIndex` (archived + open-day timed tasks by id), `getPlannedTaskSessions` (archive first, stored `timeEntries` as fallback), `getRangeWindow`, `getEstimatedInitiativeTasks` (Phase 1 estimate: same project name + session/creation inside the initiative span), `getInitiativeRisk`, `getInitiativeProgress`, `getProgressSummary` |
+| `src/hooks/useInitiativeProgress.ts`          | Memoized rows + summary from context data only (no reads); optional `projectId` scope |
+| `src/pages/Progress.tsx`                      | `/progress` dashboard: range + project filters, summary cards, initiatives table (cards below `md`), Unplanned time by project |
 | `src/services/localStorageService/clients.ts` | Client persistence module for guest mode (versioned localStorage blob)             |
 | `supabase/migrations/20260530_clients.sql`    | `clients` table + RLS + one-time backfill from distinct project clients            |
 | `src/components/AppSidebar.tsx`               | Collapsible sidebar nav (Planning/Manage/Reports groups); reads page title/actions from `PageTitleContext`; footer has print button, sync status, and auth. On mobile it is a sheet (see `ui/sidebar.tsx`) that closes on route change and via its Close button |
@@ -263,6 +269,12 @@ export const MyComponent = () => {
 - `postDay`, `discardDay`, and adopted server days overwrite the signed-in localStorage crash copy, since signed-in loads upload that copy when it has more tasks than the server.
 - The full guest migration (`migrateFromLocalStorage`) runs once per sign-in: `localStorageService/guestMigration.ts` stores the migrated user id under `timetracker_guest_migrated_user`, cleared on any guest-mode load and on restoring a local backup. Other signed-in loads call `recoverLocalCurrentDay(serverDay)` with the day `loadData` already read (no extra reads); it goes through `migrateLocalCurrentDay`, so the archived-day guard still applies.
 - `restoreArchivedDay` calls `deleteArchivedDay` before `saveCurrentDay`, and puts the day back in the archive if the save fails.
+
+## Initiative Progress (Planning ↔ Task board)
+
+- Phase 1 has no stored link between a planned task and an initiative. `getEstimatedInitiativeTasks` matches by project **name** (planned tasks store `project` as a name, initiatives store `projectId`) plus a session, or the creation date when untracked, inside the initiative span (`getInitiativeWindow`: start day to end of deadline day). Overlapping initiatives can both claim a task; summary totals count each session once.
+- Hours always come from the timed `Task` in `archivedDays`/`tasks` by `timeEntries[].taskId`; the stored entry duration is only a fallback (it can drift after archive edits, and `timeEntries[].date` is a UTC day).
+- Everything is derived in memory from context state: no new Supabase calls. Phase 2 (approved) adds a nullable `planned_tasks.initiative_id` column and swaps the estimate for explicit links.
 
 ## Weekly Report: Full Report tone
 

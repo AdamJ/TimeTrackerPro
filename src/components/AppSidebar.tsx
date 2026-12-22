@@ -7,6 +7,7 @@ import {
   Printer,
   CalendarClock,
   Kanban,
+  Target,
   FolderOpen,
   Tag,
   Users,
@@ -59,6 +60,11 @@ const navItems = {
           title: "Tasks",
           to: "/tasks",
           icon: Kanban
+        },
+        {
+          title: "Progress",
+          to: "/progress",
+          icon: Target
         }
       ]
     },
