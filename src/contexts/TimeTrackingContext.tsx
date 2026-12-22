@@ -1641,6 +1641,37 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     return updated;
   }, []);
 
+  // After an archived day's tasks are edited, bring linked planned tasks'
+  // stored session durations (and their timeSpent total) back in line with
+  // the edited times. Saves only the planned tasks that changed, in one batch.
+  const syncPlannedTaskTimeFromTasks = useCallback((editedTasks: Task[]) => {
+    const durations = new Map(editedTasks.map(t => [t.id, Math.max(0, t.duration ?? 0)]));
+    const now = new Date().toISOString();
+    const changed: PlannedTask[] = [];
+    const next = plannedTasksRef.current.map(pt => {
+      let touched = false;
+      const timeEntries = pt.timeEntries.map(e => {
+        const duration = durations.get(e.taskId);
+        if (duration === undefined || duration === e.duration) return e;
+        touched = true;
+        return { ...e, duration };
+      });
+      if (!touched) return pt;
+      const updated: PlannedTask = {
+        ...pt,
+        timeEntries,
+        timeSpent: timeEntries.reduce((sum, e) => sum + Math.max(0, e.duration), 0),
+        updatedAt: now
+      };
+      changed.push(updated);
+      return updated;
+    });
+    if (changed.length === 0) return;
+    plannedTasksRef.current = next;
+    setPlannedTasks(next);
+    if (plannedLoadedRef.current) void dataServiceRef.current?.savePlannedTasks(changed);
+  }, []);
+
   // Archive management functions
   const updateArchivedDay = useCallback(async (
     dayId: string,
@@ -1660,6 +1691,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
       // Then persist to database
       await dataService.updateArchivedDay(dayId, updates);
       setHasUnsavedChanges(false);
+      if (updates.tasks) syncPlannedTaskTimeFromTasks(updates.tasks);
     } catch (error) {
       console.error('❌ Error updating archived day:', error);
 
@@ -1675,7 +1707,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
 
       throw error; // Re-throw so the UI can handle it
     }
-  }, [dataService, archivedDays]);
+  }, [dataService, archivedDays, syncPlannedTaskTimeFromTasks]);
 
   const deleteArchivedDay = useCallback(async (dayId: string) => {
     if (!dataService) return;

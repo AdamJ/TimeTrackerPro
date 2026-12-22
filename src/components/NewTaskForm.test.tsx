@@ -10,10 +10,18 @@ const mockCategories = [
   { id: "cat1", name: "Development", color: "#0f0", isBillable: true }
 ];
 
+// Stable references: no board tasks, so the "From board task" picker stays hidden.
+const mockPlannedTasks: never[] = [];
+const mockInitiatives: never[] = [];
+
 vi.mock("@/hooks/useTimeTracking", () => ({
   useTimeTracking: () => ({
     projects: mockProjects,
-    categories: mockCategories
+    categories: mockCategories,
+    plannedTasks: mockPlannedTasks,
+    initiatives: mockInitiatives,
+    pullPlannedTaskToDay: vi.fn(),
+    addPlannedTaskToDay: vi.fn()
   })
 }));
 

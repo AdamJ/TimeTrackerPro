@@ -145,18 +145,29 @@ Each project has its own Planning view (the "Planning" link on its project card)
 3. The timeline groups initiatives into collapsible, status-grouped swimlanes on a six-month, month-scale window with a "Today" line, styled after GitHub Projects' Roadmap view. Each bar spans from the initiative's start date (or its creation date, if none was set) to its deadline.
 4. Click an initiative's row to edit it, or delete it from the edit dialog (undoable, like other deletes in the app).
 
-Initiatives are scoped to one project. Deleting a project deletes its initiatives too. Each row on the timeline also shows how many of the initiative's board tasks are done and the hours tracked on them (see Progress below for how tasks are matched).
+Initiatives are scoped to one project. Deleting a project deletes its initiatives too, and unlinks their tasks.
+
+Click an initiative's row to open its details: goal, deadline, risk, task progress, hours, and the Task board tasks linked to it, grouped by status. From there you can unlink a task, **Add task** (a new board task already linked), link existing open tasks from the same project (tasks you worked on during the initiative's dates are marked "Suggested" and listed first), or **Edit initiative**. Each row on the timeline also shows how many linked tasks are done and the hours tracked on them.
+
+#### Linking tasks to initiatives
+
+- In a Task board task's form, pick a **Project**, then an **Initiative** from that project's open initiatives. Changing the project clears a link to another project's initiative (the form tells you).
+- Linked cards show the initiative as a badge. The board's **Initiative** filter shows one initiative's tasks, or **Unlinked** to find loose ones.
+- On the Dashboard, **Start New Task** has an optional **From board task** picker, so time you start there counts toward that task and its initiative.
+- Deleting an initiative unlinks its tasks; **Undo** links them again.
+
+Cloud sync of links needs the `planned_tasks.initiative_id` column: run `supabase/migrations/20261222_planned_task_initiative.sql` on existing Supabase projects. Until then the board keeps syncing without links.
 
 ### Progress
 
 **Progress** (under Planning in the sidebar) is the cross-project view of initiatives and the work on your Task board.
 
 - Choose a range (this week, this month, this quarter, or all time) and, optionally, one project.
-- Summary cards show the time tracked in that range, the share of it that counts toward an initiative, active initiatives, and initiatives at risk.
-- Each initiative shows its project, status, deadline and days left, tasks done out of total, hours in the range, and hours over its whole span. An **At risk** badge names the reason: past its deadline, has a blocked task, or due within 14 days with under half its tasks done. Done initiatives are never at risk.
-- **Unplanned time** lists tracked time that doesn't count toward any initiative, grouped by project.
+- Summary cards show the time tracked in that range, the share of it on tasks linked to an initiative, active initiatives, and initiatives at risk.
+- Each initiative shows its project, status, deadline and days left, linked tasks done out of total, hours in the range, and hours all time. An **At risk** badge names the reason: past its deadline, has a blocked task, or due within 14 days with under half its tasks done. Done initiatives are never at risk. Select an initiative's name to open its details.
+- **Unplanned time** lists tracked time not linked to any initiative, grouped by project.
 
-For now a board task counts toward an initiative by estimate: it is in the initiative's project and has time tracked between the initiative's start date and deadline (or, with no time yet, was created in that span). Two initiatives in the same project with overlapping dates can both count the same task. Picking an initiative directly on a task is planned for a later release.
+Hours come from your archived days, so editing a past day's times updates them everywhere, including the board task's Time Spent. The **Full Report** on the Weekly Report page also uses your linked initiatives: work is grouped under initiative names and the report adds a "Time by initiative" section.
 
 ### Client Management
 

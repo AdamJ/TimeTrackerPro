@@ -1661,6 +1661,37 @@ describe("TimeTrackingContext", () => {
     });
   });
 
+  describe("archive edits and a linked planned task", () => {
+    it("resyncs the planned task's session and timeSpent after an archived task's time is edited", async () => {
+      const { result } = renderHook(() => useTimeTracking(), { wrapper });
+      await waitFor(() => expect(result.current.loading).toBe(false));
+
+      await act(async () => {
+        result.current.startDay(new Date("2024-12-03T09:00:00Z"));
+      });
+      await act(async () => {
+        result.current.addPlannedTask({ title: "Board task" });
+      });
+      let plannedId: string;
+      await waitFor(() => { plannedId = result.current.plannedTasks[0].id; });
+      await act(async () => { result.current.pullPlannedTaskToDay(plannedId); });
+      await act(async () => { result.current.endDay(new Date("2024-12-03T11:00:00Z")); });
+      await act(async () => { result.current.postDay(); });
+      await waitFor(() => expect(result.current.archivedDays).toHaveLength(1));
+
+      const day = result.current.archivedDays[0];
+      const edited = day.tasks.map(t => ({ ...t, duration: 3 * 60 * 60 * 1000 }));
+      await act(async () => {
+        await result.current.updateArchivedDay(day.id, { tasks: edited });
+      });
+
+      await waitFor(() => {
+        expect(result.current.plannedTasks[0].timeEntries[0].duration).toBe(10_800_000);
+        expect(result.current.plannedTasks[0].timeSpent).toBe(10_800_000);
+      });
+    });
+  });
+
   describe("addBackdatedDay", () => {
     it("adds a backdated day to the archive", async () => {
       const { result } = renderHook(() => useTimeTracking(), { wrapper });
