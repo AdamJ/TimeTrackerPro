@@ -122,19 +122,21 @@ describe("KanbanBoard", () => {
 
     it.each([["desktop", false], ["mobile", true]])("selects one or all listed tasks (%s)", async (_, mobile) => {
       const user = await setup(mobile);
-      const edit = screen.getByRole("button", { name: "Edit selected" });
-      expect(edit).toBeDisabled();
+      expect(screen.queryByRole("button", { name: "Edit selected" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Clear" })).not.toBeInTheDocument();
 
       await user.click(screen.getByRole("checkbox", { name: "Select Alpha" }));
       const all = screen.getByRole("checkbox", { name: "Select all listed tasks" });
       expect(screen.getByText("1 of 3 selected")).toBeInTheDocument();
       expect(all).toHaveAttribute("aria-checked", "mixed");
-      expect(edit).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Edit selected" })).toBeInTheDocument();
 
       await user.click(all);
       expect(screen.getByText("3 of 3 selected")).toBeInTheDocument();
-      await user.click(all);
+      await user.click(screen.getByRole("button", { name: "Clear" }));
       expect(screen.getByText("3 tasks")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Edit selected" })).not.toBeInTheDocument();
+      await waitFor(() => expect(all).toHaveFocus());
     });
 
     it("drops tasks hidden by a filter from the bulk edit", async () => {
