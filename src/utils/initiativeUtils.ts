@@ -1,4 +1,11 @@
-import type { Initiative } from "@/contexts/TimeTrackingContext";
+import type { Initiative, InitiativeStatus } from "@/contexts/TimeTrackingContext";
+
+export const INITIATIVE_STATUS_LABELS: Record<InitiativeStatus, string> = {
+  in_progress: "In progress",
+  not_started: "Not started",
+  blocked: "Blocked",
+  done: "Done",
+};
 
 // Last calendar day of the given standard calendar quarter (Q1=Jan-Mar ... Q4=Oct-Dec).
 export function getQuarterEndDate(quarter: number, year: number): Date {

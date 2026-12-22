@@ -109,4 +109,18 @@ describe("InitiativeTimeline", () => {
     fireEvent.keyDown(row, { key: "Enter" });
     expect(onSelect).toHaveBeenCalledWith(initiative);
   });
+
+  it("shows task progress and hours under the name when a summary is given", () => {
+    render(<InitiativeTimeline
+      initiatives={[make({ id: "a", name: "With summary" })]}
+      onSelect={vi.fn()}
+      summaries={{ a: { doneCount: 2, totalCount: 5, msInSpan: 90 * 60 * 1000 } }}
+    />);
+    expect(screen.getByText(/2 of 5 done · 1h 30m/)).toBeInTheDocument();
+  });
+
+  it("omits the summary line when none is given for an initiative", () => {
+    render(<InitiativeTimeline initiatives={[make({ id: "a", name: "No summary" })]} onSelect={vi.fn()} summaries={{}} />);
+    expect(screen.queryByText(/of .* done/)).not.toBeInTheDocument();
+  });
 });

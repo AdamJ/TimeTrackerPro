@@ -8,6 +8,9 @@ const mockSetTitle = vi.fn();
 const mockUseTimeTracking = vi.fn(() => ({
   projects: [{ id: "proj-1", name: "Product and Design", client: "Acme" }],
   initiatives: [],
+  plannedTasks: [],
+  archivedDays: [],
+  tasks: [],
   loading: false
 }));
 
@@ -54,6 +57,9 @@ describe("ProjectPlanning", () => {
     mockUseTimeTracking.mockReturnValueOnce({
       projects: [],
       initiatives: [],
+      plannedTasks: [],
+      archivedDays: [],
+      tasks: [],
       loading: true
     });
     renderAt("proj-1");

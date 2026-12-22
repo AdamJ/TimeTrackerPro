@@ -1,21 +1,29 @@
 import React, { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Initiative, InitiativeStatus } from "@/contexts/TimeTrackingContext";
-import { resolveInitiativeDeadline, resolveInitiativeStart } from "@/utils/initiativeUtils";
+import {
+  INITIATIVE_STATUS_LABELS,
+  resolveInitiativeDeadline,
+  resolveInitiativeStart,
+} from "@/utils/initiativeUtils";
+import { formatDuration } from "@/utils/reportUtils";
+
+export interface InitiativeRowSummary {
+  doneCount: number;
+  totalCount: number;
+  msInSpan: number;
+}
 
 interface InitiativeTimelineProps {
   initiatives: Initiative[];
   onSelect: (initiative: Initiative) => void;
+  /** Optional per-initiative progress, keyed by initiative id, shown under the name. */
+  summaries?: Record<string, InitiativeRowSummary>;
 }
 
 const STATUS_ORDER: InitiativeStatus[] = ["in_progress", "not_started", "blocked", "done"];
 
-const STATUS_LABELS: Record<InitiativeStatus, string> = {
-  in_progress: "In progress",
-  not_started: "Not started",
-  blocked: "Blocked",
-  done: "Done",
-};
+const STATUS_LABELS = INITIATIVE_STATUS_LABELS;
 
 // CSS var references, not Tailwind classes: this project's Tailwind theme
 // (src/index.css) never wires up a Radix 1-12 color scale, so bg-blue-9 /
@@ -53,7 +61,7 @@ function formatSpanLabel(initiative: Initiative): string {
   return `${startLabel} – ${deadlineLabel}`;
 }
 
-export const InitiativeTimeline: React.FC<InitiativeTimelineProps> = ({ initiatives, onSelect }) => {
+export const InitiativeTimeline: React.FC<InitiativeTimelineProps> = ({ initiatives, onSelect, summaries }) => {
   const [collapsed, setCollapsed] = useState<Set<InitiativeStatus>>(new Set());
 
   if (initiatives.length === 0) {
@@ -149,7 +157,16 @@ export const InitiativeTimeline: React.FC<InitiativeTimelineProps> = ({ initiati
                       }
                     }}
                   >
-                    <div className="w-48 shrink-0 text-sm">{initiative.name}</div>
+                    <div className="w-48 shrink-0 text-sm pr-2">
+                      <div>{initiative.name}</div>
+                      {summaries?.[initiative.id] && (
+                        <div className="text-xs text-muted-foreground tabular-nums">
+                          {summaries[initiative.id].doneCount} of {summaries[initiative.id].totalCount} done
+                          {" · "}
+                          {formatDuration(summaries[initiative.id].msInSpan)}
+                        </div>
+                      )}
+                    </div>
                     <div className="relative flex-1 h-6">
                       <div
                         className="absolute h-6 rounded text-primary-foreground text-xs flex items-center px-2 whitespace-nowrap overflow-hidden"

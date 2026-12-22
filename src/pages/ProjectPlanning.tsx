@@ -4,7 +4,8 @@ import { Plus } from "lucide-react";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
 import { PageLayout } from "@/components/PageLayout";
 import { Button } from "@/components/ui/button";
-import { InitiativeTimeline } from "@/components/InitiativeTimeline";
+import { InitiativeTimeline, type InitiativeRowSummary } from "@/components/InitiativeTimeline";
+import { useInitiativeProgress } from "@/hooks/useInitiativeProgress";
 import { InitiativeDialog } from "@/components/InitiativeDialog";
 import { Initiative } from "@/contexts/TimeTrackingContext";
 
@@ -15,6 +16,17 @@ const ProjectPlanning: React.FC = () => {
   const [editingInitiative, setEditingInitiative] = useState<Initiative | null>(null);
 
   const project = projects.find((p) => p.id === id);
+  const { rows } = useInitiativeProgress(undefined, id);
+  const summaries = useMemo(
+    () =>
+      Object.fromEntries(
+        rows.map((row) => [
+          row.initiative.id,
+          { doneCount: row.doneCount, totalCount: row.totalCount, msInSpan: row.msInSpan },
+        ])
+      ) as Record<string, InitiativeRowSummary>,
+    [rows]
+  );
 
   const projectInitiatives = useMemo(
     () => initiatives.filter((initiative) => initiative.projectId === id),
@@ -63,7 +75,7 @@ const ProjectPlanning: React.FC = () => {
   return (
     <PageLayout title={project.name} actions={pageActions}>
       <div className="max-w-6xl mx-auto px-4 py-4 md:p-6 print:p-4">
-        <InitiativeTimeline initiatives={projectInitiatives} onSelect={handleSelect} />
+        <InitiativeTimeline initiatives={projectInitiatives} onSelect={handleSelect} summaries={summaries} />
       </div>
 
       <InitiativeDialog
