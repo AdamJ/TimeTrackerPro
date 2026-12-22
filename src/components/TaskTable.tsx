@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import { Pencil, X } from "lucide-react";
 import { BulkEditTasksDialog } from "@/components/BulkEditTasksDialog";
 import { PlannedTaskDialog } from "@/components/PlannedTaskDialog";
@@ -61,6 +61,13 @@ export const TaskTable: React.FC<TaskTableProps> = ({
       return next;
     });
   const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
+  // The bulk action buttons disappear with the selection, so keyboard focus
+  // moves to "select all" instead of being lost with them.
+  const selectAllRef = useRef<HTMLButtonElement>(null);
+  const clearFromBulkActions = useCallback(() => {
+    clearSelection();
+    requestAnimationFrame(() => selectAllRef.current?.focus({ preventScroll: true }));
+  }, [clearSelection]);
   const toggleAll = () =>
     allSelected ? clearSelection() : setSelectedIds(new Set(tasks.map((t) => t.id)));
 
@@ -90,6 +97,7 @@ export const TaskTable: React.FC<TaskTableProps> = ({
   );
   const renderSelectAll = () => (
     <Checkbox
+      ref={selectAllRef}
       checked={selectAllState}
       onCheckedChange={toggleAll}
       disabled={tasks.length === 0}
@@ -100,11 +108,12 @@ export const TaskTable: React.FC<TaskTableProps> = ({
 
   return (
     <div className="space-y-3">
-      {/* Always shown, so selecting the first task doesn't push the rows down. */}
+      {/* The minimum heights are the bar's height with its buttons, so the rows
+          don't move when selecting the first task makes them appear. */}
       <div
         role="group"
         aria-label="Bulk actions"
-        className="sticky top-0 z-10 flex min-h-12 flex-wrap items-center gap-2 border-b bg-background py-2"
+        className="sticky top-0 z-10 flex min-h-[53px] flex-wrap items-center gap-2 border-b bg-background py-2 pointer-coarse:min-h-[61px]"
       >
         {isMobile && renderSelectAll()}
         <p className="mr-auto text-sm text-muted-foreground" aria-live="polite">
@@ -112,25 +121,25 @@ export const TaskTable: React.FC<TaskTableProps> = ({
             ? `${selectedTasks.length} of ${tasks.length} selected`
             : `${tasks.length} ${tasks.length === 1 ? "task" : "tasks"}`}
         </p>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={selectedTasks.length === 0}
-          onClick={clearSelection}
-        >
-          <X className="mr-1 h-3 w-3" aria-hidden="true" />
-          Clear
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          disabled={selectedTasks.length === 0}
-          onClick={() => setBulkEdit({ open: true, tasks: selectedTasks })}
-        >
-          <Pencil className="mr-1 h-3 w-3" aria-hidden="true" />
-          Edit<span className="sr-only sm:not-sr-only sm:ml-1">selected</span>
-        </Button>
+        {selectedTasks.length > 0 && (
+          <>
+            <Button type="button" variant="ghost" size="sm" onClick={clearFromBulkActions}>
+              <X className="mr-1 h-3 w-3" aria-hidden="true" />
+              Clear
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setBulkEdit({ open: true, tasks: selectedTasks })}
+            >
+              <Pencil className="mr-1 h-3 w-3" aria-hidden="true" />
+              <span>
+                Edit <span className="sr-only sm:not-sr-only">selected</span>
+              </span>
+            </Button>
+          </>
+        )}
       </div>
 
       {tasks.length === 0 ? (
@@ -199,7 +208,7 @@ export const TaskTable: React.FC<TaskTableProps> = ({
         tasks={bulkEdit.tasks}
         isOpen={bulkEdit.open}
         onClose={() => setBulkEdit((prev) => ({ ...prev, open: false }))}
-        onApplied={clearSelection}
+        onApplied={clearFromBulkActions}
       />
       <PlannedTaskDialog
         task={editing.task}
