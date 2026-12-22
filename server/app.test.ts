@@ -9,13 +9,13 @@ vi.mock("./repositories/projects", () => ({
 }));
 vi.mock("./repositories/archivedDays", () => ({}));
 vi.mock("./repositories/categories", () => ({}));
-vi.mock("./repositories/clients", () => ({}));
+vi.mock("./repositories/clients", () => ({ upsertClient: vi.fn(async () => undefined) }));
 vi.mock("./repositories/currentDay", () => ({
   getCurrentDay: vi.fn(async () => null),
   saveCurrentDay: vi.fn(async () => undefined)
 }));
-vi.mock("./repositories/plannedTasks", () => ({}));
-vi.mock("./repositories/initiatives", () => ({}));
+vi.mock("./repositories/plannedTasks", () => ({ upsertPlannedTask: vi.fn(async () => undefined) }));
+vi.mock("./repositories/initiatives", () => ({ upsertInitiative: vi.fn(async () => undefined) }));
 vi.mock("./repositories/todos", () => ({}));
 
 import { createApp, parseAllowedOrigins, type AppOptions } from "./app";
@@ -32,7 +32,9 @@ async function start(options: AppOptions): Promise<string> {
 }
 
 afterEach(async () => {
-  await new Promise((resolve) => server?.close(resolve));
+  if (!server) return;
+  server.closeAllConnections?.();
+  await new Promise((resolve) => server.close(resolve));
   server = undefined;
 });
 
@@ -76,9 +78,55 @@ describe("current-day archived guard", () => {
       new CurrentDayArchivedError(["task-1", "task-2"])
     );
     const base = await start({ allowedOrigins: ["http://localhost:8080"] });
-    const res = await fetch(`${base}/api/current-day`, { method: "PUT", body: "{}" });
+    const res = await fetch(`${base}/api/current-day`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isDayStarted: false, dayStartTime: null, currentTask: null, tasks: [] }),
+    });
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ error: "current-day-archived", archivedTaskIds: ["task-1", "task-2"] });
+  });
+});
+
+describe("request validation", () => {
+  it("rejects a PUT :id whose body id differs from the path id", async () => {
+    const base = await start({ allowedOrigins: ["http://localhost:8080"] });
+    const res = await fetch(`${base}/api/clients/c1`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: "other", name: "Client" }),
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it("accepts a PUT :id whose body id matches the path id", async () => {
+    const base = await start({ allowedOrigins: ["http://localhost:8080"] });
+    const res = await fetch(`${base}/api/clients/c1`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: "c1", name: "Client" }),
+    });
+    expect(res.status).toBe(204);
+  });
+
+  it("rejects a bulk save that is not an array", async () => {
+    const base = await start({ allowedOrigins: ["http://localhost:8080"] });
+    const res = await fetch(`${base}/api/projects`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: "p1" }),
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it("rejects a bulk save entry without an id", async () => {
+    const base = await start({ allowedOrigins: ["http://localhost:8080"] });
+    const res = await fetch(`${base}/api/projects`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify([{ name: "No id" }]),
+    });
+    expect(res.status).toBe(400);
   });
 });
 

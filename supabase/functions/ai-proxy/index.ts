@@ -114,6 +114,62 @@ function buildCorsHeaders(origin: string | null): Record<string, string> {
 	return headers;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isTextParts(value: unknown): boolean {
+	return isRecord(value) && Array.isArray(value.parts) && value.parts.length > 0 &&
+		value.parts.every((part) => isRecord(part) && typeof part.text === "string");
+}
+
+// Forward only the fields the app sends, with generationConfig validated
+// against an allowlist — so the proxy can't be used to enable tools,
+// grounding, audio, or other billable/unsupported Gemini features, or to
+// drive cost with extreme sampling settings. Returns null on bad input.
+function sanitizeGeminiBody(body: Record<string, unknown>) {
+	if (!isTextParts(body.systemInstruction)) return null;
+	if (!Array.isArray(body.contents) || body.contents.length === 0) return null;
+	for (const content of body.contents) {
+		if (!isRecord(content) || (content.role !== "user" && content.role !== "model")) return null;
+		if (!isTextParts(content)) return null;
+	}
+
+	const generationConfig: Record<string, unknown> = {};
+	if (body.generationConfig !== undefined) {
+		if (!isRecord(body.generationConfig)) return null;
+		for (const key of Object.keys(body.generationConfig)) {
+			if (!["temperature", "thinkingConfig", "responseMimeType", "responseSchema"].includes(key)) return null;
+		}
+		const { temperature, thinkingConfig, responseMimeType, responseSchema } = body.generationConfig;
+		if (temperature !== undefined) {
+			if (typeof temperature !== "number" || !Number.isFinite(temperature) || temperature < 0 || temperature > 2) return null;
+			generationConfig.temperature = temperature;
+		}
+		if (thinkingConfig !== undefined) {
+			if (!isRecord(thinkingConfig) || Object.keys(thinkingConfig).length !== 1 || !("thinkingBudget" in thinkingConfig)) return null;
+			const budget = thinkingConfig.thinkingBudget;
+			if (typeof budget !== "number" || !Number.isInteger(budget) || budget < 0 || budget > 32768) return null;
+			generationConfig.thinkingConfig = { thinkingBudget: budget };
+		}
+		if (responseMimeType !== undefined) {
+			if (responseMimeType !== "application/json" && responseMimeType !== "text/plain") return null;
+			generationConfig.responseMimeType = responseMimeType;
+		}
+		if (responseSchema !== undefined) {
+			// Only meaningful with JSON output, and only a plain JSON-schema object.
+			if (generationConfig.responseMimeType !== "application/json" || !isRecord(responseSchema)) return null;
+			generationConfig.responseSchema = responseSchema;
+		}
+	}
+
+	return {
+		systemInstruction: body.systemInstruction,
+		contents: body.contents,
+		generationConfig,
+	};
+}
+
 serve(async (req: Request) => {
 	const origin = req.headers.get("Origin");
 	const CORS_HEADERS = buildCorsHeaders(origin);
@@ -187,13 +243,13 @@ serve(async (req: Request) => {
 		});
 	}
 
-	// Forward only the fields the app sends, so the proxy can't be used to
-	// enable tools, grounding or other billable Gemini features.
-	const geminiBody = {
-		systemInstruction: body.systemInstruction,
-		contents: body.contents,
-		generationConfig: body.generationConfig,
-	};
+	const geminiBody = sanitizeGeminiBody(body);
+	if (!geminiBody) {
+		return new Response(JSON.stringify({ error: "Invalid request" }), {
+			status: 400,
+			headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+		});
+	}
 
 	const upstream = await fetch(`${GEMINI_API_BASE}/${model}:generateContent`, {
 		method: "POST",

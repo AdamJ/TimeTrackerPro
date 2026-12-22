@@ -43,16 +43,17 @@ export function getDayStats(
 	day.tasks.forEach(task => {
 		if (!task.duration || task.duration < 0) return;
 		totalMs += task.duration;
-		if (task.project && task.category) {
-			if (isTaskBillable(task, projectMap, categoryMap)) {
-				billableMs += task.duration;
-				const project = projectMap.get(task.project);
-				if (project?.hourlyRate) {
-					revenue += (task.duration / 3600000) * project.hourlyRate;
-				}
-			} else {
-				nonBillableMs += task.duration;
+		// isTaskBillable is false when project/category is missing, so
+		// unclassified tasks land in nonBillableMs and billable + nonBillable
+		// always equals hoursWorked.
+		if (isTaskBillable(task, projectMap, categoryMap)) {
+			billableMs += task.duration;
+			const project = projectMap.get(task.project);
+			if (project?.hourlyRate) {
+				revenue += (task.duration / 3600000) * project.hourlyRate;
 			}
+		} else {
+			nonBillableMs += task.duration;
 		}
 	});
 
@@ -128,10 +129,8 @@ export function getBillableHoursForDay(
 
 	let billableTime = 0;
 	day.tasks.forEach(task => {
-		if (task.duration && task.category && task.project) {
-			if (isTaskBillable(task, projectMap, categoryMap)) {
-				billableTime += task.duration;
-			}
+		if (task.duration && isTaskBillable(task, projectMap, categoryMap)) {
+			billableTime += task.duration;
 		}
 	});
 
@@ -148,10 +147,8 @@ export function getNonBillableHoursForDay(
 
 	let nonBillableTime = 0;
 	day.tasks.forEach(task => {
-		if (task.duration && task.category && task.project) {
-			if (!isTaskBillable(task, projectMap, categoryMap)) {
-				nonBillableTime += task.duration;
-			}
+		if (task.duration && !isTaskBillable(task, projectMap, categoryMap)) {
+			nonBillableTime += task.duration;
 		}
 	});
 

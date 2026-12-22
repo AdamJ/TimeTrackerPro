@@ -216,7 +216,8 @@ export function useReportSummary(): UseReportSummaryReturn {
                 thinkingBudget: 0,
               },
               // Full Report asks Gemini for JSON matching the report schema.
-              // ai-proxy forwards generationConfig as-is, so no proxy change.
+              // ai-proxy validates generationConfig against an allowlist
+              // (temperature, thinkingConfig, responseMimeType, responseSchema).
               ...(isFullReport
                 ? {
                   responseMimeType: "application/json",
