@@ -42,7 +42,7 @@ Timetraked is a React 18 + TypeScript time tracking PWA for freelancers and cons
 | `src/utils/timeUtil.test.ts` | Time formatting utilities, `elapsedMs` zero floor, `isEndBeforeStart` |
 | `src/utils/progressUtils.test.ts` | Archive-over-stored durations, range windows, linked tasks and dangling links, link suggestions, at-risk rule order, day counting, rollups and linked/unplanned totals, deadline sort |
 | `src/pages/Initiatives.test.tsx` | Initiatives page summary cards, labelled progress bar values, risk badge text, detail panel → Edit, New initiative preset from `?project=` and required Project, URL project filter, Table/Timeline toggle grouped by project, `PlanningRedirect`, Unplanned time table, empty state |
-| `src/components/InitiativeDetailDialog.test.tsx` | Detail panel content, unlink, suggested-first link list, Edit/Open Planning visibility, Add task preset |
+| `src/components/InitiativeDetailDialog.test.tsx` | Detail panel content, unlink, suggested-first link list, Edit visibility, Add task preset, scrolls within the viewport as a centered modal |
 | `src/components/PlannedTaskDialog.initiative.test.tsx` | Initiative field: disabled until a project, project-scoped open initiatives, preset, cleared-on-project-change notice, Done kept when current, dangling link |
 | `src/components/NewTaskForm.boardTask.test.tsx` | Start New Task "From board task": open tasks in progress first, start vs resume, no new task created |
 | `src/contexts/TimeTracking.test.tsx` | Full context: day/task/archive management, todos, planned tasks, project CRUD, category CRUD, `discardDay`, `adjustTaskTime` (incl. end-before-start clamp), `endDay` never producing negative durations, `addBackdatedDay`, client archive/restore |
