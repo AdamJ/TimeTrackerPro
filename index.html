@@ -42,14 +42,17 @@
          src-tauri/tauri.conf.json's app.security.csp) at runtime, so no
          Tauri-specific scheme needs to be listed here. (This previously
          allowlisted capacitor://localhost, left over from an earlier
-         Capacitor-based plan; this project ships via Tauri, not Capacitor.) -->
+         Capacitor-based plan; this project ships via Tauri, not Capacitor.)
+         The connect-src loopback entries allow the self-hosted SQL backend's
+         default origin (VITE_SQL_API_URL, see src/services/sqlApiService.ts);
+         a custom VITE_SQL_API_URL on another origin needs its own entry.) -->
     <meta
       http-equiv="Content-Security-Policy"
       content="
         default-src 'self';
         script-src 'self';
         style-src 'self' 'unsafe-inline';
-        connect-src 'self' https://*.supabase.co wss://*.supabase.co;
+        connect-src 'self' https://*.supabase.co wss://*.supabase.co http://localhost:4001 http://127.0.0.1:4001;
         font-src 'self' data:;
         img-src 'self' data: blob:;
         frame-src 'none';

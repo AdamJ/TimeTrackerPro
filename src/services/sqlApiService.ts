@@ -3,6 +3,7 @@ import { TaskCategory } from "@/config/categories";
 import { DataService, CurrentDayData } from "@/services/dataService";
 import { LocalStorageService } from "@/services/localStorageService";
 import { shouldRecoverLocalCurrentDay } from "@/services/currentDayRecovery";
+import { CurrentDayArchivedError } from "@/services/currentDayErrors";
 
 const BASE_URL = (import.meta.env.VITE_SQL_API_URL ?? "http://localhost:4001/api").replace(/\/$/, "");
 const API_TOKEN: string | undefined = import.meta.env.VITE_SQL_API_TOKEN;
@@ -50,6 +51,18 @@ function reviveDay(day: DayRecordWire): DayRecord {
 	};
 }
 
+class SqlApiError extends Error {
+	readonly status: number;
+	readonly body: string;
+
+	constructor(status: number, body: string, statusText: string) {
+		super(`SQL backend request failed (${status}): ${body || statusText}`);
+		this.name = "SqlApiError";
+		this.status = status;
+		this.body = body;
+	}
+}
+
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
 	const response = await fetch(`${BASE_URL}${path}`, {
 		...options,
@@ -62,7 +75,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 
 	if (!response.ok) {
 		const body = await response.text().catch(() => "");
-		throw new Error(`SQL backend request failed (${response.status}): ${body || response.statusText}`);
+		throw new SqlApiError(response.status, body, response.statusText);
 	}
 
 	if (response.status === 204) {
@@ -77,7 +90,23 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 // Supabase/localStorage services against a small REST API instead.
 export class SqlApiService implements DataService {
 	async saveCurrentDay(data: CurrentDayData): Promise<void> {
-		await request("/current-day", { method: "PUT", body: JSON.stringify(data) });
+		try {
+			await request("/current-day", { method: "PUT", body: JSON.stringify(data) });
+		} catch (error) {
+			// Surface the archived-day guard as the shared error type so callers
+			// reconcile with the server instead of treating it as a sync failure.
+			if (error instanceof SqlApiError && error.status === 409) {
+				try {
+					const parsed = JSON.parse(error.body) as { error?: string; archivedTaskIds?: string[] };
+					if (parsed.error === "current-day-archived") {
+						throw new CurrentDayArchivedError(parsed.archivedTaskIds ?? []);
+					}
+				} catch (parseError) {
+					if (parseError instanceof CurrentDayArchivedError) throw parseError;
+				}
+			}
+			throw error;
+		}
 	}
 
 	async getCurrentDay(): Promise<CurrentDayData | null> {

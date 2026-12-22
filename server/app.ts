@@ -9,6 +9,7 @@ import * as plannedTasks from "./repositories/plannedTasks";
 import * as initiatives from "./repositories/initiatives";
 import * as projects from "./repositories/projects";
 import * as todos from "./repositories/todos";
+import { CurrentDayArchivedError } from "./currentDayErrors";
 
 type Handler = (req: Request, res: Response) => Promise<void>;
 
@@ -225,6 +226,10 @@ export function createApp(options: AppOptions = { allowedOrigins: DEFAULT_ALLOWE
 		const status = (err as { status?: number })?.status;
 		if (status && status >= 400 && status < 500) {
 			res.status(status).json({ error: status === 413 ? "Request too large" : "Invalid request body" });
+			return;
+		}
+		if (err instanceof CurrentDayArchivedError) {
+			res.status(409).json({ error: "current-day-archived", archivedTaskIds: err.archivedTaskIds });
 			return;
 		}
 		// Log the detail server-side only; DB errors can name tables and columns.

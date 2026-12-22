@@ -10,6 +10,7 @@
     "dev": "vite",
     "build": "vite build",
     "build:dev": "vite build --mode development",
+    "typecheck": "tsc -b",
     "lint": "eslint .",
     "lint:markdown": "markdownlint-cli2",
     "check:a11y": "eslint -c eslint.a11y.config.js src",
