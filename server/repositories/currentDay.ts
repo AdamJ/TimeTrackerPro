@@ -1,5 +1,6 @@
 import { db } from "../db";
 import type { CurrentDayData } from "../types";
+import { CurrentDayArchivedError } from "../currentDayErrors";
 import { mapTaskRow, taskToRow, type TaskRow } from "./taskMapper";
 
 const SINGLETON_ID = "singleton";
@@ -37,6 +38,18 @@ export async function getCurrentDay(): Promise<CurrentDayData | null> {
 }
 
 export async function saveCurrentDay(data: CurrentDayData): Promise<void> {
+	// Reject before any write if an incoming task id is already archived, so a
+	// stale save changes nothing (same guard as SupabaseService.saveCurrentDay).
+	if (data.tasks.length > 0) {
+		const archived = await db("tasks")
+			.where({ is_current: false })
+			.whereIn("id", data.tasks.map((t) => t.id))
+			.select("id");
+		if (archived.length > 0) {
+			throw new CurrentDayArchivedError(archived.map((r) => r.id));
+		}
+	}
+
 	await db("current_day")
 		.insert({
 			id: SINGLETON_ID,

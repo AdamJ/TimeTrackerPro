@@ -10,12 +10,17 @@ vi.mock("./repositories/projects", () => ({
 vi.mock("./repositories/archivedDays", () => ({}));
 vi.mock("./repositories/categories", () => ({}));
 vi.mock("./repositories/clients", () => ({}));
-vi.mock("./repositories/currentDay", () => ({}));
+vi.mock("./repositories/currentDay", () => ({
+  getCurrentDay: vi.fn(async () => null),
+  saveCurrentDay: vi.fn(async () => undefined)
+}));
 vi.mock("./repositories/plannedTasks", () => ({}));
 vi.mock("./repositories/initiatives", () => ({}));
 vi.mock("./repositories/todos", () => ({}));
 
 import { createApp, parseAllowedOrigins, type AppOptions } from "./app";
+import { CurrentDayArchivedError } from "./currentDayErrors";
+import * as currentDay from "./repositories/currentDay";
 
 let server: Server | undefined;
 
@@ -62,6 +67,18 @@ describe("SQL API access control", () => {
     const foreign = await fetch(`${base}/api/projects`, { headers: { Origin: "https://evil.example" } });
     expect(allowed.headers.get("access-control-allow-origin")).toBe("http://localhost:8080");
     expect(foreign.headers.get("access-control-allow-origin")).toBeNull();
+  });
+});
+
+describe("current-day archived guard", () => {
+  it("returns 409 with the archived task ids when the save carries archived tasks", async () => {
+    vi.mocked(currentDay.saveCurrentDay).mockRejectedValueOnce(
+      new CurrentDayArchivedError(["task-1", "task-2"])
+    );
+    const base = await start({ allowedOrigins: ["http://localhost:8080"] });
+    const res = await fetch(`${base}/api/current-day`, { method: "PUT", body: "{}" });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "current-day-archived", archivedTaskIds: ["task-1", "task-2"] });
   });
 });
 
