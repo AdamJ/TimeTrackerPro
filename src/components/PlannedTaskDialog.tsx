@@ -14,6 +14,10 @@ interface PlannedTaskDialogProps {
   isOpen: boolean;
   onClose: () => void;
   defaultStatus?: PlannedTaskStatus;
+  /** New tasks only: start with this project selected (by id). */
+  defaultProjectId?: string;
+  /** New tasks only: start linked to this initiative (its project is selected too). */
+  defaultInitiativeId?: string;
 }
 
 const STATUS_LABELS: Record<PlannedTaskStatus, string> = {
@@ -29,18 +33,52 @@ export const PlannedTaskDialog: React.FC<PlannedTaskDialogProps> = ({
   isOpen,
   onClose,
   defaultStatus = "todo",
+  defaultProjectId,
+  defaultInitiativeId,
 }) => {
-  const { addPlannedTask, updatePlannedTask, projects } = useTimeTracking();
+  const { addPlannedTask, updatePlannedTask, projects, initiatives } = useTimeTracking();
 
   const titleField = useTaskTitleField();
   const [description, setDescription] = useState("");
   const [status, setStatus] = useState<PlannedTaskStatus>(defaultStatus);
   const [project, setProject] = useState(NO_SELECTION);
   const [category, setCategory] = useState(NO_SELECTION);
+  const [initiative, setInitiative] = useState(NO_SELECTION);
+  const [initiativeNotice, setInitiativeNotice] = useState("");
   const [hasChanges, setHasChanges] = useState(false);
 
   const isEditMode = !!task;
   const { reset: resetTitle } = titleField;
+
+  // A saved link to an initiative that no longer exists reads as no initiative.
+  function originalInitiativeOf(t: PlannedTask): string {
+    return t.initiativeId && initiatives.some((i) => i.id === t.initiativeId)
+      ? t.initiativeId
+      : NO_SELECTION;
+  }
+
+  // Initiatives belong to one project, so the choice follows the project:
+  // only that project's initiatives are offered, and changing the project
+  // clears a link to another project's initiative (announced, not silent).
+  const handleProjectChange = (nextProject: string) => {
+    setProject(nextProject);
+    if (initiative === NO_SELECTION) return;
+    const current = initiatives.find((i) => i.id === initiative);
+    if (!current || current.projectId !== nextProject) {
+      setInitiative(NO_SELECTION);
+      setInitiativeNotice(
+        current ? `Initiative cleared: "${current.name}" belongs to another project.` : ""
+      );
+    }
+  };
+
+  const initiativeOptions = [
+    { value: NO_SELECTION, label: "No initiative" },
+    ...initiatives
+      .filter((i) => i.projectId === project && (i.status !== "done" || i.id === initiative))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((i) => ({ value: i.id, label: i.status === "done" ? `${i.name} (Done)` : i.name })),
+  ];
 
   useEffect(() => {
     if (isOpen) {
@@ -50,16 +88,22 @@ export const PlannedTaskDialog: React.FC<PlannedTaskDialogProps> = ({
         setStatus(task.status);
         setProject(projects.find((p) => p.name === task.project)?.id ?? NO_SELECTION);
         setCategory(task.category ?? NO_SELECTION);
+        setInitiative(originalInitiativeOf(task));
       } else {
+        const presetInitiative = initiatives.find((i) => i.id === defaultInitiativeId);
         resetTitle();
         setDescription("");
         setStatus(defaultStatus);
-        setProject(NO_SELECTION);
+        setProject(presetInitiative?.projectId ?? defaultProjectId ?? NO_SELECTION);
         setCategory(NO_SELECTION);
+        setInitiative(presetInitiative?.id ?? NO_SELECTION);
       }
+      setInitiativeNotice("");
       setHasChanges(false);
     }
-  }, [isOpen, task, projects, defaultStatus, resetTitle]);
+    // originalInitiativeOf only reads `initiatives`, already a dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, task, projects, initiatives, defaultStatus, defaultProjectId, defaultInitiativeId, resetTitle]);
 
   useEffect(() => {
     if (!isOpen || !task) return;
@@ -70,9 +114,12 @@ export const PlannedTaskDialog: React.FC<PlannedTaskDialogProps> = ({
       description !== (task.description ?? "") ||
       status !== task.status ||
       project !== originalProject ||
-      category !== (task.category ?? NO_SELECTION);
+      category !== (task.category ?? NO_SELECTION) ||
+      initiative !== originalInitiativeOf(task);
     setHasChanges(changed);
-  }, [titleField.title, description, status, project, category, task, projects, isOpen]);
+    // originalInitiativeOf only reads `initiatives`, already a dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [titleField.title, description, status, project, category, initiative, task, projects, initiatives, isOpen]);
 
   const handleSave = () => {
     if (!titleField.validate()) return;
@@ -86,6 +133,7 @@ export const PlannedTaskDialog: React.FC<PlannedTaskDialogProps> = ({
       category: category === NO_SELECTION ? undefined : category,
       priority: task?.priority ?? 0,
       linkedTaskId: task?.linkedTaskId,
+      initiativeId: initiative === NO_SELECTION ? undefined : initiative,
     };
 
     if (isEditMode && task) {
@@ -116,7 +164,32 @@ export const PlannedTaskDialog: React.FC<PlannedTaskDialogProps> = ({
         category={category}
         onCategoryChange={setCategory}
         project={project}
-        onProjectChange={setProject}
+        onProjectChange={handleProjectChange}
+        afterProject={
+          <div className="space-y-1">
+            <Label htmlFor="planned-initiative">Initiative</Label>
+            <ResponsiveSelect
+              id="planned-initiative"
+              className="w-full"
+              value={initiative}
+              onValueChange={(v) => {
+                setInitiative(v);
+                setInitiativeNotice("");
+              }}
+              options={initiativeOptions}
+              disabled={project === NO_SELECTION}
+              aria-describedby="planned-initiative-help"
+            />
+            <p id="planned-initiative-help" className="text-xs text-muted-foreground" aria-live="polite">
+              {initiativeNotice ||
+                (project === NO_SELECTION
+                  ? "Choose a project to link this task to one of its initiatives."
+                  : initiativeOptions.length === 1
+                    ? "This project has no open initiatives yet. Add one from its Planning page."
+                    : "Time on this task counts toward the initiative's progress.")}
+            </p>
+          </div>
+        }
       >
         {isEditMode && task && (
           <>

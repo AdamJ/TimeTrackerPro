@@ -25,6 +25,8 @@ interface TaskFormFieldsProps {
   onProjectChange: (value: string) => void;
   /** Extra fields (for example status), shown between the description and the category. */
   children?: React.ReactNode;
+  /** Fields that depend on the project (for example initiative), shown right after it. */
+  afterProject?: React.ReactNode;
 }
 
 /**
@@ -44,6 +46,7 @@ export const TaskFormFields: React.FC<TaskFormFieldsProps> = ({
   project,
   onProjectChange,
   children,
+  afterProject,
 }) => {
   const { projects, categories } = useTimeTracking();
   const titleId = `${idPrefix}-title`;
@@ -167,6 +170,8 @@ export const TaskFormFields: React.FC<TaskFormFieldsProps> = ({
           />
         </div>
       </div>
+
+      {afterProject}
     </div>
   );
 };

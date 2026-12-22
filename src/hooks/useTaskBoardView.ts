@@ -14,7 +14,12 @@ export interface TaskBoardFilters {
   project: string;
   client: string;
   category: string;
+  /** An initiative id, "unlinked", or "all". */
+  initiative: string;
 }
+
+/** Initiative filter value for tasks not linked to any (existing) initiative. */
+export const UNLINKED_INITIATIVE = "unlinked";
 
 const STATUSES: PlannedTaskStatus[] = ["todo", "in_progress", "blocked", "done"];
 
@@ -32,6 +37,7 @@ export const DEFAULT_FILTERS: TaskBoardFilters = {
   project: "all",
   client: "all",
   category: "all",
+  initiative: "all",
 };
 
 const DEFAULT_STATE: TaskBoardViewState = {
@@ -137,7 +143,8 @@ export function useTaskBoardView() {
   const hasActiveFilters =
     state.filters.project !== "all" ||
     state.filters.client !== "all" ||
-    state.filters.category !== "all";
+    state.filters.category !== "all" ||
+    state.filters.initiative !== "all";
 
   return {
     sortBy: state.sortBy,

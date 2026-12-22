@@ -114,7 +114,7 @@ describe("InitiativeTimeline", () => {
     render(<InitiativeTimeline
       initiatives={[make({ id: "a", name: "With summary" })]}
       onSelect={vi.fn()}
-      summaries={{ a: { doneCount: 2, totalCount: 5, msInSpan: 90 * 60 * 1000 } }}
+      summaries={{ a: { doneCount: 2, totalCount: 5, msTotal: 90 * 60 * 1000 } }}
     />);
     expect(screen.getByText(/2 of 5 done · 1h 30m/)).toBeInTheDocument();
   });

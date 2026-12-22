@@ -111,10 +111,16 @@ export async function ensureSchema(db: Knex): Promise<void> {
 			t.string("category_id");
 			t.integer("priority").notNullable().defaultTo(0);
 			t.string("linked_task_id");
+			t.string("initiative_id");
 			t.text("time_entries");
 			t.bigInteger("time_spent").notNullable().defaultTo(0);
 			t.timestamp("created_at").notNullable();
 			t.timestamp("updated_at").notNullable().defaultTo(db.fn.now());
+		});
+	} else if (!(await db.schema.hasColumn("planned_tasks", "initiative_id"))) {
+		// Databases created before planned tasks could link to an initiative.
+		await db.schema.alterTable("planned_tasks", (t) => {
+			t.string("initiative_id");
 		});
 	}
 

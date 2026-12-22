@@ -4,7 +4,9 @@ import {
   buildSessionIndex,
   compareByDeadline,
   daysUntil,
-  getEstimatedInitiativeTasks,
+  getLinkedTasks,
+  getSuggestedInitiativeTasks,
+  resolveTaskInitiative,
   getInitiativeProgress,
   getInitiativeRisk,
   getPlannedTaskSessions,
@@ -114,19 +116,37 @@ describe("getRangeWindow", () => {
   });
 });
 
-describe("getEstimatedInitiativeTasks", () => {
+describe("getLinkedTasks / resolveTaskInitiative", () => {
+  it("returns only tasks linked to the initiative", () => {
+    const tasks = [
+      planned({ id: "a", initiativeId: "i" }),
+      planned({ id: "b", initiativeId: "other" }),
+      planned({ id: "c" }),
+    ];
+    expect(getLinkedTasks(initiative({ id: "i" }), tasks).map((t) => t.id)).toEqual(["a"]);
+  });
+
+  it("reads a link to a deleted initiative as unlinked", () => {
+    const live = initiative({ id: "i" });
+    expect(resolveTaskInitiative(planned({ id: "a", initiativeId: "i" }), [live])).toBe(live);
+    expect(resolveTaskInitiative(planned({ id: "a", initiativeId: "gone" }), [live])).toBeUndefined();
+    expect(resolveTaskInitiative(planned({ id: "a" }), [live])).toBeUndefined();
+  });
+});
+
+describe("getSuggestedInitiativeTasks", () => {
   const index = buildSessionIndex([
     day("d1", [task("in", "2026-12-10T10:00:00", 2, "Website")]),
     day("d2", [task("out", "2026-11-10T10:00:00", 2, "Website")]),
   ]);
 
-  it("matches same-project tasks with a session inside the span", () => {
+  it("suggests unlinked same-project tasks with a session inside the span", () => {
     const tasks = [
       planned({ id: "a", project: "Website", timeEntries: [{ taskId: "in", duration: 0, date: "2026-12-10" }] }),
       planned({ id: "b", project: "Website", timeEntries: [{ taskId: "out", duration: 0, date: "2026-11-10" }] }),
       planned({ id: "c", project: "App", timeEntries: [{ taskId: "in", duration: 0, date: "2026-12-10" }] }),
     ];
-    const result = getEstimatedInitiativeTasks(initiative({ id: "i" }), tasks, projects, index);
+    const result = getSuggestedInitiativeTasks(initiative({ id: "i" }), tasks, projects, index);
     expect(result.map((t) => t.id)).toEqual(["a"]);
   });
 
@@ -135,12 +155,22 @@ describe("getEstimatedInitiativeTasks", () => {
       planned({ id: "new", project: "Website", createdAt: "2026-12-05T12:00:00.000Z" }),
       planned({ id: "old", project: "Website", createdAt: "2026-10-05T12:00:00.000Z" }),
     ];
-    const result = getEstimatedInitiativeTasks(initiative({ id: "i" }), tasks, projects, index);
+    const result = getSuggestedInitiativeTasks(initiative({ id: "i" }), tasks, projects, index);
     expect(result.map((t) => t.id)).toEqual(["new"]);
   });
 
+  it("skips tasks already linked, but not ones linked to a deleted initiative", () => {
+    const i = initiative({ id: "i" });
+    const tasks = [
+      planned({ id: "linked", project: "Website", initiativeId: "i" }),
+      planned({ id: "dangling", project: "Website", initiativeId: "gone" }),
+    ];
+    const result = getSuggestedInitiativeTasks(i, tasks, projects, index, [i]);
+    expect(result.map((t) => t.id)).toEqual(["dangling"]);
+  });
+
   it("returns nothing when the project no longer exists", () => {
-    const result = getEstimatedInitiativeTasks(
+    const result = getSuggestedInitiativeTasks(
       initiative({ id: "i", projectId: "missing" }),
       [planned({ id: "a", project: "Website" })],
       projects,
@@ -199,44 +229,48 @@ describe("getInitiativeProgress / getProgressSummary", () => {
       task("w1", "2026-12-14T10:00:00", 2, "Website"),
       task("w2", "2026-12-15T10:00:00", 1, "Website"),
       task("loose", "2026-12-15T13:00:00", 3, "App"),
+      task("other", "2026-12-16T09:00:00", 1, "Website"),
     ]),
-    day("d0", [task("early", "2026-12-02T10:00:00", 4, "Website")]),
+    day("d0", [task("early", "2026-11-02T10:00:00", 4, "Website")]),
   ]);
   const tasks = [
     planned({
       id: "a",
       project: "Website",
       status: "done",
+      initiativeId: "i",
       timeEntries: [
         { taskId: "w1", duration: 0, date: "2026-12-14" },
-        { taskId: "early", duration: 0, date: "2026-12-02" },
+        { taskId: "early", duration: 0, date: "2026-11-02" },
       ],
     }),
-    planned({ id: "b", project: "Website", timeEntries: [{ taskId: "w2", duration: 0, date: "2026-12-15" }] }),
+    planned({ id: "b", project: "Website", initiativeId: "i", timeEntries: [{ taskId: "w2", duration: 0, date: "2026-12-15" }] }),
+    planned({ id: "c", project: "Website", initiativeId: "j", timeEntries: [{ taskId: "other", duration: 0, date: "2026-12-16" }] }),
   ];
   const week = getRangeWindow("week", new Date(2026, 11, 16));
   const today = new Date(2026, 11, 16);
 
-  it("rolls up counts and hours in range and in the span", () => {
+  it("rolls up linked tasks, hours in range, and all-time hours", () => {
     const row = getInitiativeProgress(initiative({ id: "i" }), tasks, projects, index, week, today);
+    expect(row.tasks.map((t) => t.id)).toEqual(["a", "b"]);
     expect(row.doneCount).toBe(1);
     expect(row.totalCount).toBe(2);
     expect(row.percentDone).toBe(50);
     expect(row.msInRange).toBe(3 * HOUR);
-    expect(row.msInSpan).toBe(7 * HOUR);
+    expect(row.msTotal).toBe(7 * HOUR);
     expect(row.daysRemaining).toBe(15);
     expect(row.project?.name).toBe("Website");
   });
 
-  it("counts linked time once and groups unplanned time by project", () => {
+  it("splits tracked time into linked and unplanned by project", () => {
     const rows = [
       getInitiativeProgress(initiative({ id: "i" }), tasks, projects, index, week, today),
       getInitiativeProgress(initiative({ id: "j" }), tasks, projects, index, week, today),
     ];
     const summary = getProgressSummary(rows, index, week);
-    expect(summary.trackedMs).toBe(6 * HOUR);
-    expect(summary.linkedMs).toBe(3 * HOUR);
-    expect(summary.linkedPercent).toBe(50);
+    expect(summary.trackedMs).toBe(7 * HOUR);
+    expect(summary.linkedMs).toBe(4 * HOUR);
+    expect(summary.linkedPercent).toBe(57);
     expect(summary.unplannedByProject).toEqual([{ project: "App", ms: 3 * HOUR }]);
     expect(summary.activeInitiatives).toBe(2);
   });
@@ -244,9 +278,9 @@ describe("getInitiativeProgress / getProgressSummary", () => {
   it("limits totals to a project when filtered", () => {
     const rows = [getInitiativeProgress(initiative({ id: "i" }), tasks, projects, index, week, today)];
     const summary = getProgressSummary(rows, index, week, "Website");
-    expect(summary.trackedMs).toBe(3 * HOUR);
-    expect(summary.linkedPercent).toBe(100);
-    expect(summary.unplannedByProject).toEqual([]);
+    expect(summary.trackedMs).toBe(4 * HOUR);
+    expect(summary.linkedMs).toBe(3 * HOUR);
+    expect(summary.unplannedByProject).toEqual([{ project: "Website", ms: 1 * HOUR }]);
   });
 });
 

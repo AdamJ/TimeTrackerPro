@@ -35,6 +35,7 @@ describe("useTaskBoardView", () => {
       project: "Acme",
       client: "Globex",
       category: "all",
+      initiative: "all",
     });
     act(() => {
       result.current.setFilters({ project: "all", client: "all" });

@@ -120,26 +120,46 @@ export function getInitiativeWindow(initiative: Initiative): DateWindow {
 }
 
 // ---------------------------------------------------------------------------
-// Initiative association (Phase 1: estimated, no stored link)
+// Initiative association
 // ---------------------------------------------------------------------------
 
+/** Board tasks explicitly linked to an initiative (`PlannedTask.initiativeId`). */
+export function getLinkedTasks(initiative: Initiative, plannedTasks: PlannedTask[]): PlannedTask[] {
+  return plannedTasks.filter((task) => task.initiativeId === initiative.id);
+}
+
 /**
- * Board tasks estimated to belong to an initiative: same project (board tasks
- * store the project by name, initiatives by id), with a tracked session inside
- * the initiative's span, or created inside it when nothing is tracked yet.
- * Overlapping initiatives in one project can both claim a task.
+ * The initiative a task is linked to, or undefined when unlinked or when the
+ * link points at an initiative that no longer exists (deleted on another
+ * device before this one cleaned up the link).
  */
-export function getEstimatedInitiativeTasks(
+export function resolveTaskInitiative(
+  task: PlannedTask,
+  initiatives: Initiative[]
+): Initiative | undefined {
+  if (!task.initiativeId) return undefined;
+  return initiatives.find((i) => i.id === task.initiativeId);
+}
+
+/**
+ * Unlinked board tasks that look like they belong to an initiative: same
+ * project (board tasks store the project by name, initiatives by id), with a
+ * tracked session inside the initiative's span, or created inside it when
+ * nothing is tracked yet. Used only to suggest links, never to count.
+ */
+export function getSuggestedInitiativeTasks(
   initiative: Initiative,
   plannedTasks: PlannedTask[],
   projects: Project[],
-  index: Map<string, TrackedSession>
+  index: Map<string, TrackedSession>,
+  initiatives: Initiative[] = [initiative]
 ): PlannedTask[] {
   const project = projects.find((p) => p.id === initiative.projectId);
   if (!project) return [];
   const window = getInitiativeWindow(initiative);
   return plannedTasks.filter((task) => {
     if (task.project !== project.name) return false;
+    if (resolveTaskInitiative(task, initiatives)) return false;
     const sessions = getPlannedTaskSessions(task, index);
     if (sessions.length > 0) return sessions.some((s) => isInWindow(s.start, window));
     return isInWindow(new Date(task.createdAt), window);
@@ -168,7 +188,7 @@ export interface InitiativeProgress {
   totalCount: number;
   percentDone: number; // 0-100, rounded
   msInRange: number;
-  msInSpan: number;
+  msTotal: number;
   deadline: Date | null;
   daysRemaining: number | null; // negative when overdue
   risk: RiskReason | null;
@@ -217,10 +237,8 @@ export function getInitiativeProgress(
   range: DateWindow,
   today: Date = new Date()
 ): InitiativeProgress {
-  const tasks = getEstimatedInitiativeTasks(initiative, plannedTasks, projects, index);
-  const span = getInitiativeWindow(initiative);
+  const tasks = getLinkedTasks(initiative, plannedTasks);
   const sessions = tasks.flatMap((t) => getPlannedTaskSessions(t, index));
-  const spanSessions = sessions.filter((s) => isInWindow(s.start, span));
   const doneCount = tasks.filter((t) => t.status === "done").length;
   const deadline = resolveInitiativeDeadline(initiative);
   return {
@@ -230,8 +248,8 @@ export function getInitiativeProgress(
     doneCount,
     totalCount: tasks.length,
     percentDone: tasks.length === 0 ? 0 : Math.round((doneCount / tasks.length) * 100),
-    msInRange: sumSessions(spanSessions, range),
-    msInSpan: sumSessions(spanSessions, { start: null, end: null }),
+    msInRange: sumSessions(sessions, range),
+    msTotal: sumSessions(sessions, { start: null, end: null }),
     deadline,
     daysRemaining: deadline ? daysUntil(deadline, today) : null,
     risk: getInitiativeRisk(initiative, tasks, today),
@@ -249,9 +267,8 @@ export interface ProgressSummary {
 
 /**
  * Totals for the dashboard header and the Unplanned time section. "Linked"
- * time is a session that counts toward at least one initiative's hours
- * (inside that initiative's span); each session is counted once even when two
- * initiatives claim it.
+ * time is any session of a board task linked to one of `rows`' initiatives.
+ * A timed task can only belong to one board task, so nothing double counts.
  */
 export function getProgressSummary(
   rows: InitiativeProgress[],
@@ -261,11 +278,8 @@ export function getProgressSummary(
 ): ProgressSummary {
   const linkedIds = new Set<string>();
   rows.forEach((row) => {
-    const span = getInitiativeWindow(row.initiative);
     row.tasks.forEach((task) => {
-      getPlannedTaskSessions(task, index).forEach((s) => {
-        if (isInWindow(s.start, span)) linkedIds.add(s.taskId);
-      });
+      getPlannedTaskSessions(task, index).forEach((s) => linkedIds.add(s.taskId));
     });
   });
 
@@ -308,4 +322,26 @@ export function compareByDeadline(a: InitiativeProgress, b: InitiativeProgress):
     return 1;
   }
   return a.initiative.name.localeCompare(b.initiative.name);
+}
+
+/** "Q2 2027" for a quarter deadline, else a short date. */
+export function formatDeadline(row: InitiativeProgress): string {
+  if (!row.deadline) return "No deadline";
+  const { deadlineType, deadlineQuarter, deadlineYear } = row.initiative;
+  if (deadlineType === "quarter" && deadlineQuarter && deadlineYear) {
+    return `Q${deadlineQuarter} ${deadlineYear}`;
+  }
+  return row.deadline.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+/** "3 days left", "Due today", "2 days overdue", or empty when done or undated. */
+export function formatDaysRemaining(row: InitiativeProgress): string {
+  if (row.daysRemaining === null) return "";
+  if (row.initiative.status === "done") return "";
+  if (row.daysRemaining === 0) return "Due today";
+  if (row.daysRemaining < 0) {
+    const n = Math.abs(row.daysRemaining);
+    return `${n} ${n === 1 ? "day" : "days"} overdue`;
+  }
+  return `${row.daysRemaining} ${row.daysRemaining === 1 ? "day" : "days"} left`;
 }

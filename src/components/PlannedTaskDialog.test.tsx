@@ -8,9 +8,11 @@ const addPlannedTask = vi.fn();
 const updatePlannedTask = vi.fn();
 const projects = [{ id: "p1", name: "Project A", client: "Client X", color: "#000", isBillable: true }];
 const categories = [{ id: "cat1", name: "Development", color: "#0f0", isBillable: true }];
+// Stable reference: the dialog re-initializes when context arrays change.
+const initiatives: never[] = [];
 
 vi.mock("@/hooks/useTimeTracking", () => ({
-  useTimeTracking: () => ({ addPlannedTask, updatePlannedTask, projects, categories }),
+  useTimeTracking: () => ({ addPlannedTask, updatePlannedTask, projects, categories, initiatives }),
 }));
 
 const makeTask = (overrides: Partial<PlannedTask> = {}): PlannedTask => ({

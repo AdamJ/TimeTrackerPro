@@ -2,6 +2,8 @@ import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { PageLayout } from "@/components/PageLayout";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { InitiativeDetailDialog } from "@/components/InitiativeDetailDialog";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress as ProgressBar } from "@/components/ui/progress";
 import { ResponsiveSelect, type ResponsiveSelectOption } from "@/components/ui/responsive-select";
@@ -18,6 +20,8 @@ import { useInitiativeProgress } from "@/hooks/useInitiativeProgress";
 import { formatDuration } from "@/utils/reportUtils";
 import { INITIATIVE_STATUS_LABELS } from "@/utils/initiativeUtils";
 import {
+  formatDaysRemaining,
+  formatDeadline,
   getRangeWindow,
   PROGRESS_RANGE_LABELS,
   RISK_LABELS,
@@ -30,26 +34,6 @@ const ALL_PROJECTS = "all";
 const RANGE_OPTIONS: ResponsiveSelectOption[] = (
   Object.keys(PROGRESS_RANGE_LABELS) as ProgressRange[]
 ).map((value) => ({ value, label: PROGRESS_RANGE_LABELS[value] }));
-
-function formatDeadline(row: InitiativeProgress): string {
-  if (!row.deadline) return "No deadline";
-  const { deadlineType, deadlineQuarter, deadlineYear } = row.initiative;
-  if (deadlineType === "quarter" && deadlineQuarter && deadlineYear) {
-    return `Q${deadlineQuarter} ${deadlineYear}`;
-  }
-  return row.deadline.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-}
-
-function formatDaysRemaining(row: InitiativeProgress): string {
-  if (row.daysRemaining === null) return "";
-  if (row.initiative.status === "done") return "";
-  if (row.daysRemaining === 0) return "Due today";
-  if (row.daysRemaining < 0) {
-    const n = Math.abs(row.daysRemaining);
-    return `${n} ${n === 1 ? "day" : "days"} overdue`;
-  }
-  return `${row.daysRemaining} ${row.daysRemaining === 1 ? "day" : "days"} left`;
-}
 
 const TaskProgress: React.FC<{ row: InitiativeProgress }> = ({ row }) => {
   const label = `${row.initiative.name}: ${row.doneCount} of ${row.totalCount} tasks done`;
@@ -75,17 +59,15 @@ const TaskProgress: React.FC<{ row: InitiativeProgress }> = ({ row }) => {
 const RiskBadge: React.FC<{ row: InitiativeProgress }> = ({ row }) =>
   row.risk ? <Badge variant="destructive">At risk: {RISK_LABELS[row.risk]}</Badge> : null;
 
-const InitiativeName: React.FC<{ row: InitiativeProgress }> = ({ row }) =>
-  row.project ? (
-    <Link
-      to={`/projects/${row.project.id}/planning`}
-      className="font-medium underline-offset-4 hover:underline focus-visible:underline"
-    >
-      {row.initiative.name}
-    </Link>
-  ) : (
-    <span className="font-medium">{row.initiative.name}</span>
-  );
+const InitiativeName: React.FC<{ row: InitiativeProgress; onOpen: (id: string) => void }> = ({ row, onOpen }) => (
+  <Button
+    variant="link"
+    className="h-auto p-0 font-medium text-foreground whitespace-normal text-left"
+    onClick={() => onOpen(row.initiative.id)}
+  >
+    {row.initiative.name}
+  </Button>
+);
 
 const SummaryCard: React.FC<{ label: string; value: string; detail?: string }> = ({
   label,
@@ -102,9 +84,10 @@ const SummaryCard: React.FC<{ label: string; value: string; detail?: string }> =
 );
 
 const Progress: React.FC = () => {
-  const { projects, loading } = useTimeTracking();
+  const { projects, initiatives, loading } = useTimeTracking();
   const [range, setRange] = useState<ProgressRange>("month");
   const [projectId, setProjectId] = useState<string>(ALL_PROJECTS);
+  const [detailId, setDetailId] = useState<string | null>(null);
 
   const rangeWindow = useMemo(() => getRangeWindow(range), [range]);
   const selectedProject = projectId === ALL_PROJECTS ? undefined : projectId;
@@ -171,8 +154,8 @@ const Progress: React.FC = () => {
           <div>
             <h2 id="progress-initiatives-heading" className="text-lg font-semibold">Initiatives</h2>
             <p className="text-sm text-muted-foreground">
-              Estimated from each initiative&apos;s project and dates: board tasks in the same project with time
-              tracked between the start date and deadline.
+              Counts the Task board tasks linked to each initiative. Link a task from its edit form or from the
+              initiative.
             </p>
           </div>
 
@@ -194,7 +177,7 @@ const Progress: React.FC = () => {
                       <TableHead scope="col">Deadline</TableHead>
                       <TableHead scope="col">Tasks</TableHead>
                       <TableHead scope="col" className="text-right">Hours {rangeLabel}</TableHead>
-                      <TableHead scope="col" className="text-right">Hours total</TableHead>
+                      <TableHead scope="col" className="text-right">Hours all time</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -202,7 +185,7 @@ const Progress: React.FC = () => {
                       <TableRow key={row.initiative.id}>
                         <TableCell>
                           <div className="space-y-1">
-                            <InitiativeName row={row} />
+                            <InitiativeName row={row} onOpen={setDetailId} />
                             <div className="text-xs text-muted-foreground">
                               {row.project?.name ?? "Unknown project"}
                             </div>
@@ -216,7 +199,7 @@ const Progress: React.FC = () => {
                         </TableCell>
                         <TableCell><TaskProgress row={row} /></TableCell>
                         <TableCell className="text-right tabular-nums">{formatDuration(row.msInRange)}</TableCell>
-                        <TableCell className="text-right tabular-nums">{formatDuration(row.msInSpan)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{formatDuration(row.msTotal)}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -229,7 +212,7 @@ const Progress: React.FC = () => {
                     <Card>
                       <CardContent className="space-y-3 pt-4">
                         <div className="space-y-1">
-                          <InitiativeName row={row} />
+                          <InitiativeName row={row} onOpen={setDetailId} />
                           <div className="text-xs text-muted-foreground">
                             {row.project?.name ?? "Unknown project"} · {INITIATIVE_STATUS_LABELS[row.initiative.status]}
                           </div>
@@ -250,7 +233,7 @@ const Progress: React.FC = () => {
                             <dd className="tabular-nums">
                               {formatDuration(row.msInRange)} {rangeLabel}
                               <span className="block text-xs text-muted-foreground">
-                                {formatDuration(row.msInSpan)} total
+                                {formatDuration(row.msTotal)} all time
                               </span>
                             </dd>
                           </div>
@@ -299,6 +282,15 @@ const Progress: React.FC = () => {
           </p>
         </section>
       </div>
+
+      <InitiativeDetailDialog
+        initiative={initiatives.find((i) => i.id === detailId) ?? null}
+        open={detailId !== null && initiatives.some((i) => i.id === detailId)}
+        onOpenChange={(open) => {
+          if (!open) setDetailId(null);
+        }}
+        showPlanningLink
+      />
     </PageLayout>
   );
 };

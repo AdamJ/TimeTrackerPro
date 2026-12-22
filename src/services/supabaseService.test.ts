@@ -269,6 +269,70 @@ describe("SupabaseService — upsert-only bulk saves (#215)", () => {
 		});
 	});
 
+	describe("planned task initiative links", () => {
+		const linked = {
+			id: "pt1",
+			title: "Plan it",
+			status: "todo" as const,
+			priority: 0,
+			initiativeId: "init-1",
+			createdAt: "2026-06-01T00:00:00.000Z",
+			updatedAt: "2026-06-01T00:00:00.000Z",
+			timeEntries: [],
+			timeSpent: 0
+		};
+		const missingColumn = {
+			error: { code: "PGRST204", message: "Could not find the 'initiative_id' column of 'planned_tasks' in the schema cache" }
+		};
+
+		beforeEach(() => {
+			(SupabaseService as unknown as { plannedTaskInitiativeColumn: boolean | null }).plannedTaskInitiativeColumn = null;
+		});
+
+		it("saves initiative_id, and null to clear a link", async () => {
+			await service.upsertPlannedTask(linked);
+			expect(builder.upsert).toHaveBeenCalledWith(
+				expect.objectContaining({ id: "pt1", initiative_id: "init-1" }),
+				{ onConflict: "id" }
+			);
+			await service.upsertPlannedTask({ ...linked, initiativeId: undefined });
+			expect(builder.upsert).toHaveBeenLastCalledWith(
+				expect.objectContaining({ initiative_id: null }),
+				{ onConflict: "id" }
+			);
+		});
+
+		it("retries once without the column when the migration hasn't run, then stops sending it", async () => {
+			builder.upsert.mockReturnValueOnce(Promise.resolve(missingColumn) as never);
+			await service.savePlannedTasks([linked]);
+			expect(builder.upsert).toHaveBeenCalledTimes(2);
+			expect(builder.upsert.mock.calls[1][0][0]).not.toHaveProperty("initiative_id");
+
+			await service.upsertPlannedTask(linked);
+			expect(builder.upsert).toHaveBeenCalledTimes(3);
+			expect(builder.upsert.mock.calls[2][0]).not.toHaveProperty("initiative_id");
+		});
+
+		it("still throws other errors", async () => {
+			builder.upsert.mockReturnValueOnce(Promise.resolve({ error: { code: "42501", message: "permission denied" } }) as never);
+			await expect(service.upsertPlannedTask(linked)).rejects.toMatchObject({ code: "42501" });
+			expect(builder.upsert).toHaveBeenCalledTimes(1);
+		});
+
+		it("reads initiative_id back as initiativeId", async () => {
+			builder.order.mockReturnValueOnce(builder).mockReturnValueOnce(Promise.resolve({
+				data: [{
+					id: "pt1", title: "Plan it", description: null, status: "todo", project_name: null,
+					client: null, category_id: null, priority: 0, linked_task_id: null, initiative_id: "init-1",
+					time_entries: [], time_spent: 0, created_at: linked.createdAt, updated_at: linked.updatedAt
+				}],
+				error: null
+			}) as never);
+			const [task] = await service.getPlannedTasks();
+			expect(task.initiativeId).toBe("init-1");
+		});
+	});
+
 	describe("saveInitiatives", () => {
 		it("upserts a stale/partial snapshot without deleting rows missing from it", async () => {
 			const initiatives: Initiative[] = [{

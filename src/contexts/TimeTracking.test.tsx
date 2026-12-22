@@ -1866,6 +1866,62 @@ describe("TimeTrackingContext", () => {
       await waitFor(() => { expect(result.current.initiatives).toHaveLength(0); });
     });
 
+    it("deleting an initiative unlinks its tasks, and Undo links them again", async () => {
+      const { result } = renderHook(() => useTimeTracking(), { wrapper });
+      await waitFor(() => expect(result.current.loading).toBe(false));
+
+      let initiative: Initiative;
+      await act(async () => {
+        initiative = result.current.addInitiative({
+          projectId: "proj-1", name: "Linked", goal: "g", deadlineType: "date", deadlineDate: "2026-11-01"
+        });
+      });
+      await act(async () => {
+        result.current.addPlannedTask({ title: "Linked task", initiativeId: initiative!.id });
+        result.current.addPlannedTask({ title: "Other task" });
+      });
+      await waitFor(() => expect(result.current.plannedTasks).toHaveLength(2));
+
+      await act(async () => { result.current.deleteInitiative(initiative!.id); });
+      await waitFor(() => {
+        expect(result.current.plannedTasks.every(t => !t.initiativeId)).toBe(true);
+      });
+
+      await act(async () => { result.current.restoreDeletedInitiative(initiative!); });
+      await waitFor(() => {
+        const linked = result.current.plannedTasks.find(t => t.title === "Linked task");
+        expect(linked?.initiativeId).toBe(initiative!.id);
+        const other = result.current.plannedTasks.find(t => t.title === "Other task");
+        expect(other?.initiativeId).toBeUndefined();
+      });
+    });
+
+    it("deleteProject unlinks tasks from that project's initiatives", async () => {
+      const { result } = renderHook(() => useTimeTracking(), { wrapper });
+      await waitFor(() => expect(result.current.loading).toBe(false));
+
+      await act(async () => {
+        result.current.addProject({ name: "Temp Project", client: "Acme" });
+      });
+      let projectId: string;
+      await waitFor(() => { projectId = result.current.projects.find(p => p.name === "Temp Project")!.id; });
+      let initiative: Initiative;
+      await act(async () => {
+        initiative = result.current.addInitiative({
+          projectId, name: "Gone", goal: "g", deadlineType: "date", deadlineDate: "2026-11-01"
+        });
+      });
+      await act(async () => {
+        result.current.addPlannedTask({ title: "Linked", project: "Temp Project", initiativeId: initiative!.id });
+      });
+
+      await act(async () => { result.current.deleteProject(projectId); });
+
+      await waitFor(() => {
+        expect(result.current.plannedTasks[0].initiativeId).toBeUndefined();
+      });
+    });
+
     it("still enables todo/planned-task saves even if loading initiatives fails", async () => {
       const { LocalStorageService } = await import("@/services/localStorageService");
       const spy = vi.spyOn(LocalStorageService.prototype, "getInitiatives").mockRejectedValueOnce(new Error("boom"));

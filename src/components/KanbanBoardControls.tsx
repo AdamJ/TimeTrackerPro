@@ -36,6 +36,7 @@ interface KanbanBoardControlsProps {
   projectOptions: FilterOption[];
   clientOptions: FilterOption[];
   categoryOptions: FilterOption[];
+  initiativeOptions: FilterOption[];
   hasActiveFilters: boolean;
   visibleCount: number;
   totalCount: number;
@@ -56,6 +57,7 @@ export const KanbanBoardControls: React.FC<KanbanBoardControlsProps> = ({
   projectOptions,
   clientOptions,
   categoryOptions,
+  initiativeOptions,
   hasActiveFilters,
   visibleCount,
   totalCount,
@@ -93,6 +95,13 @@ export const KanbanBoardControls: React.FC<KanbanBoardControlsProps> = ({
         options={withAll(categoryOptions, "All categories")}
         aria-label="Filter by category"
         className="w-full md:w-[160px]"
+      />
+      <ResponsiveSelect
+        value={filters.initiative}
+        onValueChange={(value) => onFilterChange("initiative", value)}
+        options={withAll(initiativeOptions, "All initiatives")}
+        aria-label="Filter by initiative"
+        className="w-full md:w-[180px]"
       />
       <ResponsiveSelect
         value={doneRange}
