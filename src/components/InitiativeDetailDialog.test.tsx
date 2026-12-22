@@ -92,18 +92,16 @@ describe("InitiativeDetailDialog", () => {
     expect(updatePlannedTask).toHaveBeenCalledWith("c", { initiativeId: "i1" });
   });
 
-  it("shows Edit only when an edit handler is given, and the Planning link only when asked", async () => {
+  it("shows Edit only when an edit handler is given", async () => {
     const user = userEvent.setup();
     const onEdit = vi.fn();
     const { unmount } = renderDialog({ onEdit });
-    expect(screen.queryByRole("link", { name: "Open Planning" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Edit initiative" }));
     expect(onEdit).toHaveBeenCalledWith(launch);
     unmount();
 
-    renderDialog({ showPlanningLink: true });
+    renderDialog();
     expect(screen.queryByRole("button", { name: "Edit initiative" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open Planning" })).toHaveAttribute("href", "/projects/p1/planning");
   });
 
   it("opens a new task form preset to this initiative", async () => {

@@ -190,12 +190,12 @@ const ProjectContent: React.FC = () => {
                     <ItemActions>
                       <Button
                         variant="outline"
-                        aria-label="Project planning"
+                        aria-label={`${project.name} initiatives`}
                         asChild
                       >
-                        <Link to={`/projects/${project.id}/planning`}>
-                          <CalendarRange className="w-4 h-4 mr-1" />
-                          <span className="sr-only sm:not-sr-only">Planning</span>
+                        <Link to={`/initiatives?project=${encodeURIComponent(project.id)}&view=timeline`}>
+                          <CalendarRange className="w-4 h-4 mr-1" aria-hidden="true" />
+                          <span className="sr-only sm:not-sr-only">Initiatives</span>
                         </Link>
                       </Button>
                       <Button

@@ -31,7 +31,8 @@ interface InitiativeDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   mode: "add" | "edit";
-  projectId: string;
+  /** Preselects the project when adding (e.g. the page's project filter). */
+  projectId?: string;
   initiative?: Initiative;
 }
 
@@ -51,13 +52,15 @@ export const InitiativeDialog: React.FC<InitiativeDialogProps> = ({
   projectId,
   initiative,
 }) => {
-  const { addInitiative, updateInitiative, deleteInitiative, restoreDeletedInitiative } = useTimeTracking();
+  const { projects, addInitiative, updateInitiative, deleteInitiative, restoreDeletedInitiative } =
+    useTimeTracking();
   const { confirmDelete } = useUndoableDelete<Initiative>();
 
   const [isSaving, setIsSaving] = React.useState(false);
 
   const initiativeFormSchema = z
     .object({
+      projectId: z.string().trim().min(1, "Choose a project."),
       name: z.string().trim().min(1, "Name is required."),
       goal: z.string().trim(),
       status: z.enum(["not_started", "in_progress", "done", "blocked"]),
@@ -132,6 +135,7 @@ export const InitiativeDialog: React.FC<InitiativeDialogProps> = ({
   const currentYearString = String(today.getFullYear());
 
   const defaultFormValues: InitiativeFormValues = {
+    projectId: projectId ?? "",
     name: "",
     goal: "",
     status: "not_started",
@@ -152,6 +156,7 @@ export const InitiativeDialog: React.FC<InitiativeDialogProps> = ({
     if (!open) return;
     if (mode === "edit" && initiative) {
       form.reset({
+        projectId: initiative.projectId,
         name: initiative.name,
         goal: initiative.goal,
         status: initiative.status,
@@ -169,7 +174,16 @@ export const InitiativeDialog: React.FC<InitiativeDialogProps> = ({
     setIsSaving(false);
     // defaultFormValues is a fresh object literal each render; only `open`/`mode`/`initiative` should retrigger this.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, mode, initiative, form]);
+  }, [open, mode, initiative, projectId, form]);
+
+  // Active projects, plus the initiative's own project if it has since been archived.
+  const projectOptions = React.useMemo(
+    () =>
+      projects
+        .filter((p) => !p.archived || p.id === initiative?.projectId)
+        .map((p) => ({ value: p.id, label: p.name })),
+    [projects, initiative?.projectId]
+  );
 
   const deadlineType = form.watch("deadlineType");
 
@@ -198,7 +212,7 @@ export const InitiativeDialog: React.FC<InitiativeDialogProps> = ({
     try {
       if (mode === "add") {
         addInitiative({
-          projectId,
+          projectId: values.projectId,
           name: values.name,
           goal: values.goal,
           startDate: values.startDate || undefined,
@@ -227,7 +241,7 @@ export const InitiativeDialog: React.FC<InitiativeDialogProps> = ({
         title={mode === "add" ? "Add Initiative" : "Edit Initiative"}
         description={
           mode === "add"
-            ? "Plan an outcome for this project, with a goal and a deadline."
+            ? "Plan an outcome for a project, with a goal and a deadline."
             : "Update this initiative."
         }
         submitLabel={mode === "add" ? "Add Initiative" : "Save Changes"}
@@ -248,6 +262,33 @@ export const InitiativeDialog: React.FC<InitiativeDialogProps> = ({
         }
       >
         <div className="space-y-5">
+          <FormField
+            control={form.control}
+            name="projectId"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>
+                  Project <span className="text-destructive" aria-hidden="true">*</span>
+                </FormLabel>
+                <FormControl>
+                  <ResponsiveSelect
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    options={projectOptions}
+                    placeholder="Choose a project"
+                    disabled={mode === "edit"}
+                  />
+                </FormControl>
+                {mode === "edit" && (
+                  <FormDescription>
+                    An initiative stays with its project, since its linked tasks belong to that project.
+                  </FormDescription>
+                )}
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
           <FormField
             control={form.control}
             name="name"

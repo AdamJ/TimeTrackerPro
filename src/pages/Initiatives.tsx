@@ -1,9 +1,12 @@
-import React, { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import React, { useCallback, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Plus } from "lucide-react";
 import { PageLayout } from "@/components/PageLayout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { InitiativeDetailDialog } from "@/components/InitiativeDetailDialog";
+import { InitiativeDialog } from "@/components/InitiativeDialog";
+import { InitiativeTimeline, type InitiativeRowSummary } from "@/components/InitiativeTimeline";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress as ProgressBar } from "@/components/ui/progress";
 import { ResponsiveSelect, type ResponsiveSelectOption } from "@/components/ui/responsive-select";
@@ -15,6 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import type { Initiative } from "@/contexts/TimeTrackingContext";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
 import { useInitiativeProgress } from "@/hooks/useInitiativeProgress";
 import { formatDuration } from "@/utils/reportUtils";
@@ -30,6 +34,9 @@ import {
 } from "@/utils/progressUtils";
 
 const ALL_PROJECTS = "all";
+
+type InitiativesView = "table" | "timeline";
+const VIEW_LABELS: Record<InitiativesView, string> = { table: "Table", timeline: "Timeline" };
 
 const RANGE_OPTIONS: ResponsiveSelectOption[] = (
   Object.keys(PROGRESS_RANGE_LABELS) as ProgressRange[]
@@ -83,11 +90,62 @@ const SummaryCard: React.FC<{ label: string; value: string; detail?: string }> =
   </Card>
 );
 
-const Progress: React.FC = () => {
+/**
+ * The home for planning initiatives: create, review, and edit them across every
+ * project. Project and view live in the URL (?project=&view=) so the old
+ * per-project Planning address can redirect here.
+ */
+const Initiatives: React.FC = () => {
   const { projects, initiatives, loading } = useTimeTracking();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [range, setRange] = useState<ProgressRange>("month");
-  const [projectId, setProjectId] = useState<string>(ALL_PROJECTS);
+  // By id, so the panel shows the initiative's latest saved state after an edit.
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<Initiative | null>(null);
+
+  const requestedProject = searchParams.get("project");
+  const projectId =
+    requestedProject && projects.some((p) => p.id === requestedProject) ? requestedProject : ALL_PROJECTS;
+  const view: InitiativesView = searchParams.get("view") === "timeline" ? "timeline" : "table";
+
+  const updateParams = useCallback(
+    (key: "project" | "view", value: string, fallback: string) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (value === fallback) next.delete(key);
+          else next.set(key, value);
+          return next;
+        },
+        { replace: true }
+      );
+    },
+    [setSearchParams]
+  );
+  const setProjectId = (value: string) => updateParams("project", value, ALL_PROJECTS);
+  const setView = (value: InitiativesView) => updateParams("view", value, "table");
+
+  const openAdd = useCallback(() => {
+    setEditing(null);
+    setFormOpen(true);
+  }, []);
+
+  const openEdit = useCallback((initiative: Initiative) => {
+    setDetailId(null);
+    setEditing(initiative);
+    setFormOpen(true);
+  }, []);
+
+  const pageActions = useMemo(
+    () => (
+      <Button onClick={openAdd} size="sm">
+        <Plus className="w-4 h-4 sm:mr-1" aria-hidden="true" />
+        <span className="sr-only sm:not-sr-only">New initiative</span>
+      </Button>
+    ),
+    [openAdd]
+  );
 
   const rangeWindow = useMemo(() => getRangeWindow(range), [range]);
   const selectedProject = projectId === ALL_PROJECTS ? undefined : projectId;
@@ -105,6 +163,29 @@ const Progress: React.FC = () => {
 
   const rangeLabel = PROGRESS_RANGE_LABELS[range].toLowerCase();
 
+  const summaries = useMemo(
+    () =>
+      Object.fromEntries(
+        rows.map((row) => [
+          row.initiative.id,
+          { doneCount: row.doneCount, totalCount: row.totalCount, msTotal: row.msTotal },
+        ])
+      ) as Record<string, InitiativeRowSummary>,
+    [rows]
+  );
+
+  // One timeline per project, in project order, so "All projects" stays readable.
+  const timelineGroups = useMemo(
+    () =>
+      projects
+        .map((project) => ({
+          project,
+          initiatives: rows.filter((r) => r.initiative.projectId === project.id).map((r) => r.initiative),
+        }))
+        .filter((group) => group.initiatives.length > 0),
+    [projects, rows]
+  );
+
   if (loading) {
     return (
       <div className="flex items-center justify-center py-16">
@@ -114,7 +195,7 @@ const Progress: React.FC = () => {
   }
 
   return (
-    <PageLayout title="Progress">
+    <PageLayout title="Initiatives" actions={pageActions}>
       <div className="max-w-7xl mx-auto px-4 py-4 md:p-6 space-y-6">
         <div className="grid grid-cols-2 gap-2 md:flex md:items-center">
           <ResponsiveSelect
@@ -131,6 +212,20 @@ const Progress: React.FC = () => {
             aria-label="Filter by project"
             className="w-full md:w-[200px]"
           />
+          <div role="group" aria-label="View" className="col-span-2 flex gap-2 md:col-span-1">
+            {(Object.keys(VIEW_LABELS) as InitiativesView[]).map((v) => (
+              <Button
+                key={v}
+                type="button"
+                size="sm"
+                variant={view === v ? "default" : "outline"}
+                aria-pressed={view === v}
+                onClick={() => setView(v)}
+              >
+                {VIEW_LABELS[v]}
+              </Button>
+            ))}
+          </div>
           <p className="col-span-2 text-sm text-muted-foreground md:col-span-1" aria-live="polite">
             {rows.length} {rows.length === 1 ? "initiative" : "initiatives"}
           </p>
@@ -161,11 +256,27 @@ const Progress: React.FC = () => {
 
           {rows.length === 0 ? (
             <Card>
-              <CardContent className="py-8 text-center text-muted-foreground">
-                No initiatives yet. Add one from a project&apos;s{" "}
-                <Link to="/projectlist" className="underline underline-offset-4">Planning</Link> page.
+              <CardContent className="flex flex-col items-center gap-3 py-8 text-center text-muted-foreground">
+                <p>No initiatives yet. Plan an outcome for a project to start tracking progress toward it.</p>
+                <Button onClick={openAdd}>
+                  <Plus className="w-4 h-4 mr-1" aria-hidden="true" />
+                  New initiative
+                </Button>
               </CardContent>
             </Card>
+          ) : view === "timeline" ? (
+            <div className="space-y-6">
+              {timelineGroups.map(({ project, initiatives: groupInitiatives }) => (
+                <section key={project.id} aria-label={`${project.name} timeline`} className="space-y-2">
+                  {projectId === ALL_PROJECTS && <h3 className="text-base font-semibold">{project.name}</h3>}
+                  <InitiativeTimeline
+                    initiatives={groupInitiatives}
+                    onSelect={(initiative) => setDetailId(initiative.id)}
+                    summaries={summaries}
+                  />
+                </section>
+              ))}
+            </div>
           ) : (
             <>
               <div className="hidden md:block rounded-md border">
@@ -289,10 +400,21 @@ const Progress: React.FC = () => {
         onOpenChange={(open) => {
           if (!open) setDetailId(null);
         }}
-        showPlanningLink
+        onEdit={openEdit}
+      />
+
+      <InitiativeDialog
+        open={formOpen}
+        onOpenChange={(open) => {
+          setFormOpen(open);
+          if (!open) setEditing(null);
+        }}
+        mode={editing ? "edit" : "add"}
+        projectId={editing?.projectId ?? (projectId === ALL_PROJECTS ? undefined : projectId)}
+        initiative={editing ?? undefined}
       />
     </PageLayout>
   );
 };
 
-export default Progress;
+export default Initiatives;

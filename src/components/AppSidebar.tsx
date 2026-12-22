@@ -62,8 +62,8 @@ const navItems = {
           icon: Kanban
         },
         {
-          title: "Progress",
-          to: "/progress",
+          title: "Initiatives",
+          to: "/initiatives",
           icon: Target
         }
       ]
