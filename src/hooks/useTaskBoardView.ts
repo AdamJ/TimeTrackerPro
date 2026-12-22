@@ -8,6 +8,8 @@ const SORT_OPTIONS: TaskSortOption[] = ["title", "newest", "oldest"];
 /** How far back completed tasks stay on the board; older ones are hidden, not deleted. */
 export type DoneRange = "hide" | "7d" | "30d" | "all";
 
+export const DEFAULT_DONE_RANGE: DoneRange = "30d";
+
 const DONE_RANGES: DoneRange[] = ["hide", "7d", "30d", "all"];
 
 /** Sections inside each status column: none, or one per initiative. */
@@ -57,7 +59,7 @@ const DEFAULT_STATE: TaskBoardViewState = {
   sortBy: "oldest",
   filters: DEFAULT_FILTERS,
   activeStatus: "todo",
-  doneRange: "30d",
+  doneRange: DEFAULT_DONE_RANGE,
   groupBy: "none",
 };
 
