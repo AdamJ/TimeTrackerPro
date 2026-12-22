@@ -31,6 +31,21 @@ const makeTask = (overrides: Partial<PlannedTask> = {}): PlannedTask => ({
   ...overrides,
 }) as PlannedTask;
 
+describe("PlannedTaskDialog (client)", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("keeps a client that differs from the project's when the project isn't changed", async () => {
+    const user = userEvent.setup();
+    render(<PlannedTaskDialog task={makeTask({ client: "New Client" })} isOpen onClose={vi.fn()} />);
+    await user.type(screen.getByLabelText(/task title/i), "!");
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    expect(updatePlannedTask).toHaveBeenCalledWith(
+      "t1",
+      expect.objectContaining({ title: "Existing task!", project: "Project A", client: "New Client" }),
+    );
+  });
+});
+
 describe("PlannedTaskDialog (create)", () => {
   beforeEach(() => vi.clearAllMocks());
 

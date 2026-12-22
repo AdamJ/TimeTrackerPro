@@ -142,6 +142,11 @@ export interface PlannedTask {
   updatedAt: string;                    // ISO string
 }
 
+export interface PlannedTaskChange {
+  id: string;
+  updates: Partial<Pick<PlannedTask, "status" | "project" | "client" | "category" | "initiativeId">>;
+}
+
 export interface TimeEntry {
   id: string;
   date: string;
@@ -268,6 +273,8 @@ interface TimeTrackingContextType {
   /** `status` defaults to "todo"; the Task board passes the column the task was added from. */
   addPlannedTask: (data: Omit<PlannedTask, "id" | "createdAt" | "updatedAt" | "status" | "timeEntries" | "timeSpent" | "priority"> & { status?: PlannedTaskStatus; priority?: number }) => void;
   updatePlannedTask: (id: string, updates: Partial<PlannedTask>) => void;
+  /** Bulk edit: applies each change, saves in one batch, and returns the changed tasks as they were before. */
+  updatePlannedTasks: (changes: PlannedTaskChange[]) => PlannedTask[];
   deletePlannedTask: (id: string) => void;
   restoreDeletedPlannedTask: (task: PlannedTask) => void;
   movePlannedTask: (id: string, status: PlannedTaskStatus) => void;
@@ -1471,7 +1478,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     if (changed.length === 0) return [];
     plannedTasksRef.current = next;
     setPlannedTasks(next);
-    if (plannedLoadedRef.current) void dataServiceRef.current?.savePlannedTasks(changed);
+    if (plannedLoadedRef.current) void dataServiceRef.current?.upsertPlannedTasks(changed);
     return changed.map(t => t.id);
   }, []);
 
@@ -1669,7 +1676,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     if (changed.length === 0) return;
     plannedTasksRef.current = next;
     setPlannedTasks(next);
-    if (plannedLoadedRef.current) void dataServiceRef.current?.savePlannedTasks(changed);
+    if (plannedLoadedRef.current) void dataServiceRef.current?.upsertPlannedTasks(changed);
   }, []);
 
   // Archive management functions
@@ -2139,39 +2146,73 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     if (relinked.length === 0) return;
     plannedTasksRef.current = nextTasks;
     setPlannedTasks(nextTasks);
-    if (plannedLoadedRef.current) void dataServiceRef.current?.savePlannedTasks(relinked);
+    if (plannedLoadedRef.current) void dataServiceRef.current?.upsertPlannedTasks(relinked);
   }, []);
+
+  // Ends the running timed task if it belongs to one of these planned tasks.
+  // Called before marking them done.
+  const endActiveTaskFor = useCallback((plannedIds: string[]) => {
+    const activeTask = latestStateRef.current.currentTask;
+    if (!activeTask) return;
+    const idSet = new Set(plannedIds);
+    const isLinked = plannedTasksRef.current.some(
+      t => idSet.has(t.id) && t.timeEntries.some(e => e.taskId === activeTask.id)
+    );
+    if (!isLinked) return;
+    const endTime = new Date();
+    const duration = elapsedMs(activeTask.startTime, endTime);
+    const endedTask = { ...activeTask, endTime, duration };
+    const updatedTasks = latestStateRef.current.tasks.map(t =>
+      t.id === activeTask.id ? endedTask : t
+    );
+    setTasks(updatedTasks);
+    setCurrentTask(null);
+    setHasUnsavedChanges(true);
+    if (dataServiceRef.current) {
+      void dataServiceRef.current.saveCurrentDay({
+        isDayStarted: latestStateRef.current.isDayStarted,
+        dayStartTime: latestStateRef.current.dayStartTime,
+        currentTask: null,
+        tasks: updatedTasks
+      });
+    }
+    accumulatePlannedTaskTime(activeTask.id, duration);
+  }, [accumulatePlannedTaskTime]);
+
+  // Tasks the change would leave as they are are skipped, so they are neither
+  // saved nor given a new updatedAt.
+  const updatePlannedTasks = useCallback((changes: PlannedTaskChange[]): PlannedTask[] => {
+    const updatesById = new Map(changes.map(c => [c.id, c.updates]));
+    const isChanged = (t: PlannedTask) => {
+      const updates = updatesById.get(t.id);
+      return !!updates && (Object.keys(updates) as (keyof PlannedTaskChange["updates"])[])
+        .some(key => updates[key] !== t[key]);
+    };
+    const previous = plannedTasksRef.current.filter(isChanged);
+    if (previous.length === 0) return [];
+
+    endActiveTaskFor(
+      previous.filter(t => updatesById.get(t.id)?.status === "done").map(t => t.id)
+    );
+
+    const now = new Date().toISOString();
+    const changed: PlannedTask[] = [];
+    const next = plannedTasksRef.current.map(t => {
+      if (!isChanged(t)) return t;
+      const updated: PlannedTask = { ...t, ...updatesById.get(t.id), updatedAt: now };
+      changed.push(updated);
+      return updated;
+    });
+    plannedTasksRef.current = next;
+    setPlannedTasks(next);
+    if (plannedLoadedRef.current) void dataServiceRef.current?.upsertPlannedTasks(changed);
+    return previous;
+  }, [endActiveTaskFor]);
 
   const movePlannedTask = useCallback((id: string, status: PlannedTaskStatus) => {
     const now = new Date().toISOString();
     // If marking done and the active timed task is linked to this planned task, end it first.
-    if (status === "done") {
-      const activeTask = latestStateRef.current.currentTask;
-      if (activeTask) {
-        const plannedTask = plannedTasksRef.current.find(t => t.id === id);
-        const isLinked = plannedTask?.timeEntries.some(e => e.taskId === activeTask.id);
-        if (isLinked) {
-          const endTime = new Date();
-          const duration = elapsedMs(activeTask.startTime, endTime);
-          const endedTask = { ...activeTask, endTime, duration };
-          const updatedTasks = latestStateRef.current.tasks.map(t =>
-            t.id === activeTask.id ? endedTask : t
-          );
-          setTasks(updatedTasks);
-          setCurrentTask(null);
-          setHasUnsavedChanges(true);
-          if (dataServiceRef.current) {
-            void dataServiceRef.current.saveCurrentDay({
-              isDayStarted: latestStateRef.current.isDayStarted,
-              dayStartTime: latestStateRef.current.dayStartTime,
-              currentTask: null,
-              tasks: updatedTasks
-            });
-          }
-          accumulatePlannedTaskTime(activeTask.id, duration);
-        }
-      }
-    }
+    if (status === "done") endActiveTaskFor([id]);
     const next = plannedTasksRef.current.map(t => t.id === id ? { ...t, status, updatedAt: now } : t);
     plannedTasksRef.current = next;
     setPlannedTasks(next);
@@ -2179,7 +2220,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
       const updated = next.find(t => t.id === id);
       if (updated) void dataServiceRef.current?.upsertPlannedTask(updated);
     }
-  }, [accumulatePlannedTaskTime]);
+  }, [endActiveTaskFor]);
 
   // Shared by pull/add/start-day-and-pull. `day` is explicit so a freshly
   // started day (not yet reflected in state) is persisted correctly.
@@ -2323,6 +2364,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     plannedTasks,
     addPlannedTask,
     updatePlannedTask,
+    updatePlannedTasks,
     deletePlannedTask,
     restoreDeletedPlannedTask,
     movePlannedTask,
@@ -2400,6 +2442,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     plannedTasks,
     addPlannedTask,
     updatePlannedTask,
+    updatePlannedTasks,
     deletePlannedTask,
     restoreDeletedPlannedTask,
     movePlannedTask,

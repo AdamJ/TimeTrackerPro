@@ -48,7 +48,11 @@ export interface DataService {
 	deleteTodo: (id: string) => Promise<void>;
 
 	// Planned tasks operations
+	// `tasks` is the whole board: some backends treat rows missing from it as deleted.
+	// To save only what changed, use upsertPlannedTasks.
 	savePlannedTasks: (tasks: PlannedTask[]) => Promise<void>;
+	// Saves just these tasks and leaves the rest of the board alone.
+	upsertPlannedTasks: (tasks: PlannedTask[]) => Promise<void>;
 	getPlannedTasks: () => Promise<PlannedTask[]>;
 	upsertPlannedTask: (task: PlannedTask) => Promise<void>;
 	deletePlannedTask: (id: string) => Promise<void>;

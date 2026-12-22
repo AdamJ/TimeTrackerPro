@@ -948,6 +948,11 @@ export class SupabaseService implements DataService {
 		await this.upsertPlannedTaskRows(tasks.map((t) => this.plannedTaskToRow(t, user.id)));
 	}
 
+	// savePlannedTasks is already upsert-only here: one call for the whole batch.
+	async upsertPlannedTasks(tasks: PlannedTask[]): Promise<void> {
+		await this.savePlannedTasks(tasks);
+	}
+
 	async upsertPlannedTask(task: PlannedTask): Promise<void> {
 		const user = await this.requireUser();
 		await this.upsertPlannedTaskRows(this.plannedTaskToRow(task, user.id));

@@ -18,6 +18,19 @@ export async function upsertPlannedTask(task: PlannedTask): Promise<void> {
 	}
 }
 
+export async function upsertPlannedTasks(tasks: PlannedTask[]): Promise<void> {
+	if (tasks.length === 0) return;
+	try {
+		const current = await getPlannedTasks();
+		const incoming = new Map(tasks.map(t => [t.id, t]));
+		const merged = current.map(t => incoming.get(t.id) ?? t);
+		const existingIds = new Set(current.map(t => t.id));
+		await savePlannedTasks([...merged, ...tasks.filter(t => !existingIds.has(t.id))]);
+	} catch (error) {
+		console.warn("Failed to upsert planned tasks in localStorage:", error);
+	}
+}
+
 export async function deletePlannedTask(id: string): Promise<void> {
 	try {
 		const current = await getPlannedTasks();

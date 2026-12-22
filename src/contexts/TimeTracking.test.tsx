@@ -861,6 +861,74 @@ describe("TimeTrackingContext", () => {
     });
   });
 
+  describe("Planned task batches", () => {
+    const savedTasks = () =>
+      JSON.parse(localStorage.getItem("timetracker_planned_tasks") ?? "{}").data as PlannedTask[];
+
+    const setup = async () => {
+      const { result } = renderHook(() => useTimeTracking(), { wrapper });
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      for (const title of ["One", "Two", "Three"]) {
+        await act(async () => {
+          result.current.addPlannedTask({ title, project: "P", client: "Old" });
+        });
+      }
+      await waitFor(() => expect(savedTasks()).toHaveLength(3));
+      return result;
+    };
+
+    it("updatePlannedTasks changes only the given tasks, skips no-ops, and keeps the rest saved", async () => {
+      const result = await setup();
+      const [one, two, three] = result.current.plannedTasks;
+      let previous: PlannedTask[] = [];
+      await act(async () => {
+        previous = result.current.updatePlannedTasks([
+          { id: one.id, updates: { client: "New" } },
+          { id: two.id, updates: { client: "Old" } }
+        ]);
+      });
+      expect(previous).toEqual([one]);
+      expect(result.current.plannedTasks.map(t => t.client)).toEqual(["New", "Old", "Old"]);
+      expect(result.current.plannedTasks[1]).toBe(two);
+      await waitFor(() => expect(savedTasks().map(t => t.client)).toEqual(["New", "Old", "Old"]));
+
+      await act(async () => {
+        result.current.updatePlannedTasks([{ id: one.id, updates: { client: previous[0].client } }]);
+      });
+      await waitFor(() => expect(savedTasks().map(t => t.id)).toEqual([one.id, two.id, three.id]));
+      expect(savedTasks()[0].client).toBe("Old");
+    });
+
+    it("updatePlannedTasks ends the running timer of a task it marks done", async () => {
+      const result = await setup();
+      const id = result.current.plannedTasks[0].id;
+      await act(async () => { result.current.startDay(new Date()); });
+      await act(async () => { result.current.pullPlannedTaskToDay(id); });
+      expect(result.current.currentTask).not.toBeNull();
+      await act(async () => {
+        result.current.updatePlannedTasks([{ id, updates: { status: "done" } }]);
+      });
+      expect(result.current.currentTask).toBeNull();
+      expect(result.current.plannedTasks[0].status).toBe("done");
+    });
+
+    it("deleting an initiative does not remove unlinked tasks from guest storage", async () => {
+      const result = await setup();
+      let initiativeId = "";
+      await act(async () => {
+        initiativeId = result.current.addInitiative({
+          projectId: "p", name: "Launch", goal: "", deadlineType: "date", deadlineDate: "2030-01-01"
+        }).id;
+      });
+      await act(async () => {
+        result.current.updatePlannedTask(result.current.plannedTasks[0].id, { initiativeId });
+      });
+      await act(async () => { result.current.deleteInitiative(initiativeId); });
+      await waitFor(() => expect(savedTasks()[0].initiativeId).toBeUndefined());
+      expect(savedTasks().map(t => t.title)).toEqual(["One", "Two", "Three"]);
+    });
+  });
+
   describe("Planned Tasks", () => {
     it("adds a planned task with status todo", async () => {
       const { result } = renderHook(() => useTimeTracking(), { wrapper });
