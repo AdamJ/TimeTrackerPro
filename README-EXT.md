@@ -12,8 +12,7 @@ For the main overview, see [README.md](README.md).
   - [Keyboard Shortcuts](#keyboard-shortcuts)
   - [Using Timetraked on a Phone](#using-timetraked-on-a-phone)
   - [Project Management](#project-management)
-  - [Project Planning](#project-planning)
-  - [Progress](#progress)
+  - [Initiatives](#initiatives)
   - [Client Management](#client-management)
   - [Category Management](#category-management)
   - [Data Export & Import](#data-export--import)
@@ -136,18 +135,22 @@ The sidebar footer contains two key elements:
 
 Projects enable automatic revenue calculation, per-client invoice exports, and archive filtering.
 
-### Project Planning
+### Initiatives
 
-Each project has its own Planning view (the "Planning" link on its project card) for tracking goals and timelines, separate from day-to-day task tracking.
+**Initiatives** (under Planning in the sidebar, or the command palette) is where you plan outcomes for your projects and see the work on your Task board add up toward them. Each project card's **Initiatives** link opens this page filtered to that project.
 
-1. Click **New Initiative** and enter a name, an optional goal, an optional start date, and a deadline — either a specific date or a calendar quarter (shown on the timeline as that quarter's last day). The deadline pickers open pre-filled with today's date (specific date) or the current year (quarter), and the start date is left blank. The deadline can't fall before the start date. Leaving the start date blank uses the date the initiative was created; setting one lets you log past or future-dated work.
+1. Click **New initiative** and choose a **Project** (pre-filled when the page is filtered to one), then enter a name, an optional goal, an optional start date, and a deadline: either a specific date or a calendar quarter (shown on the timeline as that quarter's last day). The deadline pickers open pre-filled with today's date (specific date) or the current year (quarter), and the start date is left blank. The deadline can't fall before the start date. Leaving the start date blank uses the date the initiative was created; setting one lets you log past or future-dated work.
 2. Status (Not started / In progress / Done / Blocked) is set manually; new initiatives start as Not started and the status field is editable once an initiative exists.
-3. The timeline groups initiatives into collapsible, status-grouped swimlanes on a six-month, month-scale window with a "Today" line, styled after GitHub Projects' Roadmap view. Each bar spans from the initiative's start date (or its creation date, if none was set) to its deadline.
-4. Click an initiative's row to edit it, or delete it from the edit dialog (undoable, like other deletes in the app).
+3. Initiatives belong to one project, which can't be changed after creation because their linked tasks belong to that project. Deleting a project deletes its initiatives too, and unlinks their tasks.
 
-Initiatives are scoped to one project. Deleting a project deletes its initiatives too, and unlinks their tasks.
+The page has a **Table** and a **Timeline** view, and filters for a range (this week, this month, this quarter, or all time) and a project. The project and view are part of the page address, so you can bookmark a project's timeline.
 
-Click an initiative's row to open its details: goal, deadline, risk, task progress, hours, and the Task board tasks linked to it, grouped by status. From there you can unlink a task, **Add task** (a new board task already linked), link existing open tasks from the same project (tasks you worked on during the initiative's dates are marked "Suggested" and listed first), or **Edit initiative**. Each row on the timeline also shows how many linked tasks are done and the hours tracked on them.
+- Summary cards show the time tracked in the range, the share of it on tasks linked to an initiative, active initiatives, and initiatives at risk.
+- **Table** lists each initiative with its project, status, deadline and days left, linked tasks done out of total, hours in the range, and hours all time. An **At risk** badge names the reason: past its deadline, has a blocked task, or due within 14 days with under half its tasks done. Done initiatives are never at risk. Phones show stacked cards.
+- **Timeline** groups initiatives into collapsible, status-grouped swimlanes on a six-month, month-scale window with a "Today" line. Each bar spans from the initiative's start date (or its creation date) to its deadline, and each row shows how many linked tasks are done and the hours tracked on them. With **All projects** selected there is one timeline per project.
+- **Unplanned time** lists tracked time not linked to any initiative, grouped by project.
+
+Select an initiative's name (or its timeline row) to open its details: goal, deadline, risk, task progress, hours, and the Task board tasks linked to it, grouped by status. From there you can unlink a task, **Add task** (a new board task already linked), link existing open tasks from the same project (tasks you worked on during the initiative's dates are marked "Suggested" and listed first), or **Edit initiative**, where you can also delete it (undoable, like other deletes in the app).
 
 #### Linking tasks to initiatives
 
@@ -157,15 +160,6 @@ Click an initiative's row to open its details: goal, deadline, risk, task progre
 - Deleting an initiative unlinks its tasks; **Undo** links them again.
 
 Cloud sync of links needs the `planned_tasks.initiative_id` column: run `supabase/migrations/20261222_planned_task_initiative.sql` on existing Supabase projects. Until then the board keeps syncing without links.
-
-### Progress
-
-**Progress** (under Planning in the sidebar) is the cross-project view of initiatives and the work on your Task board.
-
-- Choose a range (this week, this month, this quarter, or all time) and, optionally, one project.
-- Summary cards show the time tracked in that range, the share of it on tasks linked to an initiative, active initiatives, and initiatives at risk.
-- Each initiative shows its project, status, deadline and days left, linked tasks done out of total, hours in the range, and hours all time. An **At risk** badge names the reason: past its deadline, has a blocked task, or due within 14 days with under half its tasks done. Done initiatives are never at risk. Select an initiative's name to open its details.
-- **Unplanned time** lists tracked time not linked to any initiative, grouped by project.
 
 Hours come from your archived days, so editing a past day's times updates them everywhere, including the board task's Time Spent. The **Full Report** on the Weekly Report page also uses your linked initiatives: work is grouped under initiative names and the report adds a "Time by initiative" section.
 
@@ -545,8 +539,7 @@ src/
 │   ├── Index.tsx                 # Dashboard (start/end day, stats)
 │   ├── NotFound.tsx              # 404 page
 │   ├── ProjectList.tsx           # Project management
-│   ├── ProjectPlanning.tsx       # Per-project Initiative timeline ("Planning" link on a project card)
-│   ├── Progress.tsx              # Cross-project initiative progress, hours, and risk dashboard
+│   ├── Initiatives.tsx           # Initiatives: create/edit, progress table, timeline, risk, unplanned time
 │   ├── Report.tsx                # AI weekly summary
 │   ├── Settings.tsx              # App settings
 │   └── TaskList.tsx              # Active task list and NewTaskForm

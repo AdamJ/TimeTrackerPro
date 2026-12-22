@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import { Link2, Link2Off, Pencil, Plus } from "lucide-react";
 import {
   Dialog,
@@ -41,23 +40,20 @@ interface InitiativeDetailDialogProps {
   initiative: Initiative | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Shown as "Edit initiative" when given (the Planning page). */
+  /** Shown as "Edit initiative" when given. */
   onEdit?: (initiative: Initiative) => void;
-  /** Shown as a link to the project's Planning page when true (the Progress page). */
-  showPlanningLink?: boolean;
 }
 
 /**
  * One place that defines what an initiative looks like: progress, hours, the
  * board tasks linked to it, and linking or unlinking tasks from its project.
- * Used by the Planning timeline and the Progress page.
+ * Opened from the Initiatives page (table, cards, and timeline).
  */
 export const InitiativeDetailDialog: React.FC<InitiativeDetailDialogProps> = ({
   initiative,
   open,
   onOpenChange,
   onEdit,
-  showPlanningLink = false,
 }) => {
   const { plannedTasks, projects, initiatives, archivedDays, tasks, updatePlannedTask } = useTimeTracking();
   const [addOpen, setAddOpen] = useState(false);
@@ -217,11 +213,6 @@ export const InitiativeDetailDialog: React.FC<InitiativeDetailDialogProps> = ({
           </div>
 
           <DialogFooter className="gap-2">
-            {showPlanningLink && row.project && (
-              <Button variant="outline" asChild>
-                <Link to={`/projects/${row.project.id}/planning`}>Open Planning</Link>
-              </Button>
-            )}
             {onEdit && (
               <Button variant="outline" onClick={() => onEdit(initiative)}>
                 <Pencil className="w-4 h-4 mr-1" aria-hidden="true" />

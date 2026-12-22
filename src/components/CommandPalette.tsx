@@ -36,7 +36,7 @@ interface CommandPaletteProps {
 const destinations = [
   { title: "Dashboard", to: "/", icon: LayoutDashboardIcon },
   { title: "Tasks", to: "/tasks", icon: Kanban },
-  { title: "Progress", to: "/progress", icon: Target },
+  { title: "Initiatives", to: "/initiatives", icon: Target },
   { title: "Projects", to: "/projectlist", icon: FolderOpen },
   { title: "Categories", to: "/categories", icon: Tag },
   { title: "Clients", to: "/clients", icon: Users },

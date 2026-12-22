@@ -7,9 +7,12 @@ const addInitiativeMock = vi.fn((_data?: unknown) => ({ id: "new-id" }));
 const updateInitiativeMock = vi.fn();
 const deleteInitiativeMock = vi.fn();
 const restoreDeletedInitiativeMock = vi.fn();
+// Stable reference: the form's project options are memoized on it.
+const PROJECTS = [{ id: "proj-1", name: "Website", client: "Acme" }];
 
 vi.mock("@/hooks/useTimeTracking", () => ({
   useTimeTracking: () => ({
+    projects: PROJECTS,
     addInitiative: addInitiativeMock,
     updateInitiative: updateInitiativeMock,
     deleteInitiative: deleteInitiativeMock,
