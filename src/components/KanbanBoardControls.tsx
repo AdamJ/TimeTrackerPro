@@ -1,12 +1,15 @@
-import React from "react";
+import React, { useRef } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   ResponsiveSelect,
   ResponsiveSelectOption,
 } from "@/components/ui/responsive-select";
-import { SquareKanban, Table2, X, type LucideIcon } from "lucide-react";
-import { cn } from "@/lib/util";
+import { ListFilter, SlidersHorizontal, SquareKanban, Table2, X, type LucideIcon } from "lucide-react";
+import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
+  DEFAULT_DONE_RANGE,
   DoneRange,
   TaskBoardFilters,
   TaskGroupBy,
@@ -21,15 +24,15 @@ const SORT_OPTIONS: ResponsiveSelectOption[] = [
 ];
 
 const DONE_RANGE_OPTIONS: ResponsiveSelectOption[] = [
-  { value: "7d", label: "Done: last 7 days" },
-  { value: "30d", label: "Done: last 30 days" },
-  { value: "all", label: "Done: all" },
-  { value: "hide", label: "Done: hidden" },
+  { value: "7d", label: "Last 7 days" },
+  { value: "30d", label: "Last 30 days" },
+  { value: "all", label: "All" },
+  { value: "hide", label: "Hidden" },
 ];
 
 const GROUP_BY_OPTIONS: ResponsiveSelectOption[] = [
-  { value: "none", label: "No grouping" },
-  { value: "initiative", label: "Group by initiative" },
+  { value: "none", label: "None" },
+  { value: "initiative", label: "Initiative" },
 ];
 
 export interface FilterOption {
@@ -53,7 +56,6 @@ interface KanbanBoardControlsProps {
   clientOptions: FilterOption[];
   categoryOptions: FilterOption[];
   initiativeOptions: FilterOption[];
-  hasActiveFilters: boolean;
   visibleCount: number;
   totalCount: number;
   onSortChange: (value: TaskSortOption) => void;
@@ -78,7 +80,6 @@ export const KanbanBoardControls: React.FC<KanbanBoardControlsProps> = ({
   clientOptions,
   categoryOptions,
   initiativeOptions,
-  hasActiveFilters,
   visibleCount,
   totalCount,
   onSortChange,
@@ -87,90 +88,159 @@ export const KanbanBoardControls: React.FC<KanbanBoardControlsProps> = ({
   onFilterChange,
   onClearFilters,
 }) => {
+  const fields: { key: keyof TaskBoardFilters; name: string; all: string; options: FilterOption[] }[] = [
+    { key: "project", name: "Project", all: "All projects", options: projectOptions },
+    { key: "client", name: "Client", all: "All clients", options: clientOptions },
+    { key: "category", name: "Category", all: "All categories", options: categoryOptions },
+    { key: "initiative", name: "Initiative", all: "All initiatives", options: initiativeOptions },
+  ];
+  const chips = fields
+    .filter((f) => filters[f.key] !== "all")
+    .map((f) => ({
+      key: f.key as string,
+      text: `${f.name}: ${f.options.find((o) => o.value === filters[f.key])?.label ?? filters[f.key]}`,
+      remove: () => onFilterChange(f.key, "all"),
+    }));
+  if (doneRange !== DEFAULT_DONE_RANGE) {
+    chips.push({
+      key: "done",
+      text: `Done: ${String(DONE_RANGE_OPTIONS.find((o) => o.value === doneRange)?.label).toLowerCase()}`,
+      remove: () => onDoneRangeChange(DEFAULT_DONE_RANGE),
+    });
+  }
+
+  // Removing a filter also removes the button that did it, so focus moves to
+  // something that stays instead of being lost.
+  const filterButtonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const clearAll = () => {
+    onClearFilters();
+    onDoneRangeChange(DEFAULT_DONE_RANGE);
+    panelRef.current?.focus();
+  };
+
   return (
-    <div className="mb-4 space-y-2">
-      <div role="group" aria-label="Filters" className="grid grid-cols-2 items-center gap-2 md:flex md:flex-wrap">
-        <ResponsiveSelect
-          value={filters.project}
-          onValueChange={(value) => onFilterChange("project", value)}
-          options={withAll(projectOptions, "All projects")}
-          aria-label="Filter by project"
-          className="w-full md:w-[160px]"
-        />
-        <ResponsiveSelect
-          value={filters.client}
-          onValueChange={(value) => onFilterChange("client", value)}
-          options={withAll(clientOptions, "All clients")}
-          aria-label="Filter by client"
-          className="w-full md:w-[160px]"
-        />
-        <ResponsiveSelect
-          value={filters.category}
-          onValueChange={(value) => onFilterChange("category", value)}
-          options={withAll(categoryOptions, "All categories")}
-          aria-label="Filter by category"
-          className="w-full md:w-[160px]"
-        />
-        <ResponsiveSelect
-          value={filters.initiative}
-          onValueChange={(value) => onFilterChange("initiative", value)}
-          options={withAll(initiativeOptions, "All initiatives")}
-          aria-label="Filter by initiative"
-          className="w-full md:w-[180px]"
-        />
-        <ResponsiveSelect
-          value={doneRange}
-          onValueChange={(value) => onDoneRangeChange(value as DoneRange)}
-          options={DONE_RANGE_OPTIONS}
-          aria-label="Show completed tasks"
-          className="col-span-2 w-full md:w-[180px]"
-        />
+    <div className="mb-4 flex flex-wrap items-center gap-2">
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button ref={filterButtonRef} type="button" variant="outline" size="sm">
+            <ListFilter className="h-4 w-4" aria-hidden="true" />
+            Filter
+            {/* Phones have no room for the chips, so the count says filters are on. */}
+            {chips.length > 0 && (
+              <Badge variant="secondary" className="tabular-nums">
+                {chips.length}
+                <span className="sr-only"> active</span>
+              </Badge>
+            )}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)] p-4" aria-label="Filter tasks">
+          <div ref={panelRef} tabIndex={-1} className="flex flex-col gap-3 outline-hidden">
+            {fields.map((f) => (
+              <div key={f.key} className="space-y-1">
+                <Label htmlFor={`filter-${f.key}`}>{f.name}</Label>
+                <ResponsiveSelect
+                  id={`filter-${f.key}`}
+                  value={filters[f.key]}
+                  onValueChange={(value) => onFilterChange(f.key, value)}
+                  options={withAll(f.options, f.all)}
+                  className="w-full"
+                />
+              </div>
+            ))}
+            <div className="space-y-1">
+              <Label htmlFor="filter-done">Completed tasks</Label>
+              <ResponsiveSelect
+                id="filter-done"
+                value={doneRange}
+                onValueChange={(value) => onDoneRangeChange(value as DoneRange)}
+                options={DONE_RANGE_OPTIONS}
+                className="w-full"
+              />
+            </div>
+            <div className="flex min-h-9 items-center justify-between gap-2 pointer-coarse:min-h-11">
+              <p className="text-muted-foreground">
+                Showing {visibleCount} of {totalCount}
+              </p>
+              {chips.length > 0 && (
+                <Button type="button" variant="ghost" size="sm" onClick={clearAll}>
+                  Clear all
+                </Button>
+              )}
+            </div>
+          </div>
+        </PopoverContent>
+      </Popover>
+      <p className="sr-only" aria-live="polite">
+        {chips.length > 0 && `Showing ${visibleCount} of ${totalCount} tasks`}
+      </p>
+      <div className="hidden flex-1 flex-wrap items-center gap-2 md:flex">
+        {chips.map((chip) => (
+          <Button
+            key={chip.key}
+            type="button"
+            variant="secondary"
+            size="sm"
+            aria-label={`Remove filter ${chip.text}`}
+            onClick={() => {
+              chip.remove();
+              filterButtonRef.current?.focus();
+            }}
+          >
+            <span className="max-w-48 truncate">{chip.text}</span>
+            <X className="h-3 w-3" aria-hidden="true" />
+          </Button>
+        ))}
       </div>
-      <div role="group" aria-label="View options" className="grid grid-cols-2 items-center gap-2 md:flex md:flex-wrap">
-        <ResponsiveSelect
-          value={sortBy}
-          onValueChange={(value) => onSortChange(value as TaskSortOption)}
-          options={SORT_OPTIONS}
-          aria-label="Sort tasks by"
-          className={cn("w-full md:w-[160px]", viewMode === "table" && "col-span-2")}
-        />
-        {viewMode === "board" && (
-          <ResponsiveSelect
-            value={groupBy}
-            onValueChange={(value) => onGroupByChange(value as TaskGroupBy)}
-            options={GROUP_BY_OPTIONS}
-            aria-label="Group tasks"
-            className="w-full md:w-[180px]"
-          />
-        )}
-        <div role="group" aria-label="View" className="col-span-2 flex gap-2">
+      <div className="ml-auto flex items-center gap-2">
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button type="button" variant="ghost" size="sm">
+              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+              Display
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-64 gap-3 p-4" aria-label="Display options">
+            <div className="space-y-1">
+              <Label htmlFor="display-sort">Sort by</Label>
+              <ResponsiveSelect
+                id="display-sort"
+                value={sortBy}
+                onValueChange={(value) => onSortChange(value as TaskSortOption)}
+                options={SORT_OPTIONS}
+                className="w-full"
+              />
+            </div>
+            {viewMode === "board" && (
+              <div className="space-y-1">
+                <Label htmlFor="display-group">Group by</Label>
+                <ResponsiveSelect
+                  id="display-group"
+                  value={groupBy}
+                  onValueChange={(value) => onGroupByChange(value as TaskGroupBy)}
+                  options={GROUP_BY_OPTIONS}
+                  className="w-full"
+                />
+              </div>
+            )}
+          </PopoverContent>
+        </Popover>
+        <div role="group" aria-label="View" className="flex gap-1">
           {VIEWS.map(({ mode, label, icon: Icon }) => (
             <Button
               key={mode}
               type="button"
               size="sm"
-              variant={viewMode === mode ? "default" : "outline"}
+              variant={viewMode === mode ? "secondary" : "ghost"}
               aria-pressed={viewMode === mode}
-              className="flex-1 md:flex-none"
               onClick={() => onViewModeChange(mode)}
             >
               <Icon className="h-4 w-4" aria-hidden="true" />
-              {label}
+              <span className="sr-only sm:not-sr-only">{label}</span>
             </Button>
           ))}
         </div>
-        {/* Last, so it doesn't move the other controls when a filter turns it on. */}
-        {hasActiveFilters && (
-          <>
-            <span className="text-sm text-muted-foreground md:ml-auto" aria-live="polite">
-              Showing {visibleCount} of {totalCount}
-            </span>
-            <Button variant="ghost" size="sm" onClick={onClearFilters}>
-              <X className="w-3 h-3 mr-1" />
-              Clear filters
-            </Button>
-          </>
-        )}
       </div>
     </div>
   );

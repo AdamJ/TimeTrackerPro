@@ -251,7 +251,6 @@ export const KanbanBoard: React.FC = () => {
       clientOptions={clientOptions}
       categoryOptions={categoryOptions}
       initiativeOptions={initiativeOptions}
-      hasActiveFilters={hasActiveFilters}
       visibleCount={visibleTasks.length}
       totalCount={plannedTasks.length}
       onSortChange={setSortBy}

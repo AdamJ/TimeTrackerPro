@@ -79,6 +79,12 @@ const makeTask = (overrides: Partial<PlannedTask>): PlannedTask => ({
   ...overrides,
 }) as PlannedTask;
 
+// The filters and display options sit behind buttons on the bar.
+const openPanel = (name: RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+const openFilters = () => openPanel(/^Filter/);
+const filterField = (label: string) =>
+  within(screen.getByRole("dialog", { name: "Filter tasks" })).getByLabelText(label);
+
 const savedFilters = () => JSON.parse(localStorage.getItem(STORAGE_KEY)!).filters;
 
 describe("KanbanBoard", () => {
@@ -110,7 +116,9 @@ describe("KanbanBoard", () => {
       expect(within(table).getByRole("row", { name: /Alpha.*To Do.*Acme.*Old Co \(archived\)/ })).toBeInTheDocument();
       expect(within(table).getByRole("row", { name: /Beta.*Blocked/ })).toBeInTheDocument();
       expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).viewMode).toBe("table");
-      expect(screen.queryByLabelText("Group tasks")).not.toBeInTheDocument();
+      openPanel(/^Display/);
+      expect(screen.getByLabelText("Sort by")).toBeInTheDocument();
+      expect(screen.queryByLabelText("Group by")).not.toBeInTheDocument();
     });
 
     it("keeps old Done tasks out until they are shown", async () => {
@@ -142,7 +150,8 @@ describe("KanbanBoard", () => {
     it("drops tasks hidden by a filter from the bulk edit", async () => {
       const user = await setup(true);
       await user.click(screen.getByRole("checkbox", { name: "Select all listed tasks" }));
-      await user.selectOptions(screen.getByLabelText("Filter by client"), "Old Co");
+      openFilters();
+      await user.selectOptions(filterField("Client"), "Old Co");
       expect(screen.getByText("2 of 2 selected")).toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: "Edit selected" }));
       const dialog = screen.getByRole("dialog", { name: "Edit 2 tasks" });
@@ -156,10 +165,44 @@ describe("KanbanBoard", () => {
     });
   });
 
+  describe("filter bar", () => {
+    beforeEach(() => {
+      plannedTasks = [
+        makeTask({ id: "a", title: "Alpha", project: "Acme", client: "Old Co" }),
+        makeTask({ id: "b", title: "Beta", project: "Acme", client: "Acme Co" }),
+      ];
+    });
+
+    it("counts active filters on the Filter button, and shows no count without any", async () => {
+      const user = userEvent.setup();
+      render(<KanbanBoard />);
+      expect(screen.getByRole("button", { name: "Filter" })).toBeInTheDocument();
+      openFilters();
+      await user.selectOptions(filterField("Client"), "Old Co");
+      await user.selectOptions(filterField("Completed tasks"), "all");
+      expect(screen.getByRole("button", { name: "Filter 2 active" })).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Clear all" }));
+      expect(screen.getByRole("button", { name: "Filter" })).toBeInTheDocument();
+      expect(filterField("Completed tasks")).toHaveValue("30d");
+      expect(savedFilters().client).toBe("all");
+    });
+
+    it("removes one filter from its chip and keeps focus on the bar", async () => {
+      const user = userEvent.setup();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ filters: { project: "Acme", client: "Old Co" } }));
+      render(<KanbanBoard />);
+      await user.click(screen.getByRole("button", { name: "Remove filter Client: Old Co (archived)" }));
+      expect(savedFilters()).toMatchObject({ project: "Acme", client: "all" });
+      expect(screen.getByRole("button", { name: "Filter 1 active" })).toHaveFocus();
+    });
+  });
+
   it("labels category filter options by category name, not id", () => {
     plannedTasks = [makeTask({ category: "design" })];
     render(<KanbanBoard />);
-    const select = screen.getByLabelText("Filter by category");
+    openFilters();
+    const select = filterField("Category");
     const option = Array.from(select.querySelectorAll("option")).find((o) => o.value === "design");
     expect(option).toHaveTextContent("Design");
   });
@@ -173,7 +216,8 @@ describe("KanbanBoard", () => {
       makeTask({ id: "d", title: "Elsewhere", project: "Other", initiativeId: "i-other" }),
     ];
     render(<KanbanBoard />);
-    const select = screen.getByLabelText("Filter by initiative");
+    openFilters();
+    const select = filterField("Initiative");
     const labels = () => Array.from(select.querySelectorAll("option")).map((o) => o.textContent);
     expect(labels()).toEqual(["All initiatives", "Unlinked", "Launch", "Other work"]);
 
@@ -186,7 +230,7 @@ describe("KanbanBoard", () => {
     expect(screen.getByText("Linked")).toBeInTheDocument();
     expect(screen.queryByText("Loose")).not.toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText("Filter by project"), "Other");
+    await user.selectOptions(filterField("Project"), "Other");
     expect(labels()).toEqual(["All initiatives", "Other work"]);
     await waitFor(() => expect(savedFilters().initiative).toBe("all"));
   });
@@ -200,7 +244,8 @@ describe("KanbanBoard", () => {
       makeTask({ id: "d", title: "Dangling", project: "Acme", initiativeId: "deleted" }),
     ];
     render(<KanbanBoard />);
-    await user.selectOptions(screen.getByLabelText("Group tasks"), "initiative");
+    openPanel(/^Display/);
+    await user.selectOptions(screen.getByLabelText("Group by"), "initiative");
     const todo = screen.getByRole("region", { name: "To Do" });
     expect(within(todo).getAllByRole("heading").map((h) => h.textContent)).toEqual([
       "Launch: Launch task",
@@ -243,7 +288,7 @@ describe("KanbanBoard", () => {
     isMobile = false;
     render(<KanbanBoard />);
     expect(screen.getByText("No tasks match the current filters.")).toBeInTheDocument();
-    expect(screen.getByText("Showing 0 of 2")).toBeInTheDocument();
+    expect(screen.getByText("Showing 0 of 2 tasks")).toBeInTheDocument();
     expect(screen.getAllByText("No matching tasks")).toHaveLength(4);
   });
 
@@ -369,7 +414,8 @@ describe("KanbanBoard", () => {
       isMobile = true;
       const user = userEvent.setup();
       render(<KanbanBoard />);
-      await user.selectOptions(screen.getByLabelText("Show completed tasks"), "hide");
+      openFilters();
+      await user.selectOptions(filterField("Completed tasks"), "hide");
       expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).doneRange).toBe("hide");
       expect(screen.getByRole("tab", { name: /Done\s*0/ })).toBeInTheDocument();
     });
