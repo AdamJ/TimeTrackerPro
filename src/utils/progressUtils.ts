@@ -6,6 +6,7 @@ import type {
   Task,
 } from "@/contexts/TimeTrackingContext";
 import {
+  isClosedInitiativeStatus,
   parseLocalDate,
   resolveInitiativeDeadline,
   resolveInitiativeStart,
@@ -63,6 +64,31 @@ export function getPlannedTaskSessions(
   });
 }
 
+export interface WeeklyHours {
+  /** Local Sunday the week starts on, matching the Report page's weeks. */
+  weekStart: Date;
+  ms: number;
+}
+
+/** Tracked time on the given board tasks per week, newest week first, weeks with no time left out. */
+export function getWeeklyHours(
+  plannedTasks: PlannedTask[],
+  index: Map<string, TrackedSession>
+): WeeklyHours[] {
+  const byWeek = new Map<number, number>();
+  for (const task of plannedTasks) {
+    for (const session of getPlannedTaskSessions(task, index)) {
+      if (session.duration <= 0) continue;
+      const d = session.start;
+      const key = new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay()).getTime();
+      byWeek.set(key, (byWeek.get(key) ?? 0) + session.duration);
+    }
+  }
+  return [...byWeek.entries()]
+    .sort((a, b) => b[0] - a[0])
+    .map(([key, ms]) => ({ weekStart: new Date(key), ms }));
+}
+
 // ---------------------------------------------------------------------------
 // Date ranges
 // ---------------------------------------------------------------------------
@@ -117,6 +143,71 @@ export function getInitiativeWindow(initiative: Initiative): DateWindow {
       ? new Date(deadline.getFullYear(), deadline.getMonth(), deadline.getDate(), 23, 59, 59, 999)
       : null,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Timeline timeframes
+// ---------------------------------------------------------------------------
+
+export type TimelineTimeframe = "quarter" | "six_months" | "year" | "all";
+
+export const TIMELINE_TIMEFRAME_LABELS: Record<TimelineTimeframe, string> = {
+  quarter: "This quarter",
+  six_months: "6 months",
+  year: "This year",
+  all: "All dates",
+};
+
+export const DEFAULT_TIMELINE_TIMEFRAME: TimelineTimeframe = "six_months";
+
+export interface TimelineWindow {
+  start: Date;
+  end: Date;
+}
+
+/**
+ * The span the timeline draws, always whole months. "6 months" is last month
+ * through four months ahead (the original fixed view); "All dates" fits every
+ * given initiative and today.
+ */
+export function getTimelineWindow(
+  timeframe: TimelineTimeframe,
+  initiatives: Initiative[] = [],
+  today: Date = new Date()
+): TimelineWindow {
+  const y = today.getFullYear();
+  const m = today.getMonth();
+  if (timeframe === "quarter") {
+    const q = Math.floor(m / 3);
+    return { start: new Date(y, q * 3, 1), end: new Date(y, q * 3 + 3, 0, 23, 59, 59, 999) };
+  }
+  if (timeframe === "year") {
+    return { start: new Date(y, 0, 1), end: new Date(y, 12, 0, 23, 59, 59, 999) };
+  }
+  if (timeframe === "all") {
+    let min = today.getTime();
+    let max = today.getTime();
+    for (const initiative of initiatives) {
+      const span = getInitiativeWindow(initiative);
+      if (span.start) min = Math.min(min, span.start.getTime());
+      max = Math.max(max, (span.end ?? span.start ?? today).getTime());
+    }
+    const first = new Date(min);
+    const last = new Date(max);
+    return {
+      start: new Date(first.getFullYear(), first.getMonth(), 1),
+      end: new Date(last.getFullYear(), last.getMonth() + 1, 0, 23, 59, 59, 999),
+    };
+  }
+  return { start: new Date(y, m - 1, 1), end: new Date(y, m + 5, 0, 23, 59, 59, 999) };
+}
+
+/** Whether any part of the initiative's span falls inside the timeline window. */
+export function overlapsTimelineWindow(initiative: Initiative, window: TimelineWindow): boolean {
+  const span = getInitiativeWindow(initiative);
+  const start = span.start ?? window.start;
+  const end = span.end ?? start;
+  return start.getTime() <= window.end.getTime() && end.getTime() >= window.start.getTime();
 }
 
 // ---------------------------------------------------------------------------
@@ -204,7 +295,7 @@ export function daysUntil(deadline: Date, today: Date = new Date()): number {
 }
 
 /**
- * At risk when not Done and: past its deadline, or any linked task is Blocked,
+ * At risk when not Done, Cancelled, or On hold and: past its deadline, or any linked task is Blocked,
  * or the deadline is within AT_RISK_DAYS with fewer than half its tasks done.
  * The first matching reason wins, in that order.
  */
@@ -213,7 +304,8 @@ export function getInitiativeRisk(
   tasks: PlannedTask[],
   today: Date = new Date()
 ): RiskReason | null {
-  if (initiative.status === "done") return null;
+  // Closed work can't slip, and On hold is a deliberate pause.
+  if (isClosedInitiativeStatus(initiative.status) || initiative.status === "on_hold") return null;
   const deadline = resolveInitiativeDeadline(initiative);
   const days = deadline ? daysUntil(deadline, today) : null;
   if (days !== null && days < 0) return "overdue";
@@ -302,7 +394,7 @@ export function getProgressSummary(
     trackedMs,
     linkedMs,
     linkedPercent: trackedMs === 0 ? 0 : Math.round((linkedMs / trackedMs) * 100),
-    activeInitiatives: rows.filter((r) => r.initiative.status !== "done").length,
+    activeInitiatives: rows.filter((r) => !isClosedInitiativeStatus(r.initiative.status)).length,
     atRiskInitiatives: rows.filter((r) => r.risk !== null).length,
     unplannedByProject: [...unplanned.entries()]
       .filter(([, ms]) => ms > 0)
@@ -337,7 +429,7 @@ export function formatDeadline(row: InitiativeProgress): string {
 /** "3 days left", "Due today", "2 days overdue", or empty when done or undated. */
 export function formatDaysRemaining(row: InitiativeProgress): string {
   if (row.daysRemaining === null) return "";
-  if (row.initiative.status === "done") return "";
+  if (isClosedInitiativeStatus(row.initiative.status)) return "";
   if (row.daysRemaining === 0) return "Due today";
   if (row.daysRemaining < 0) {
     const n = Math.abs(row.daysRemaining);

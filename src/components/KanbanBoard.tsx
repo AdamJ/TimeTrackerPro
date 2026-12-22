@@ -9,7 +9,7 @@ import {
   useTaskBoardView,
 } from "@/hooks/useTaskBoardView";
 import { resolveTaskInitiative } from "@/utils/progressUtils";
-import { KanbanColumn } from "@/components/KanbanColumn";
+import { KanbanColumn, type KanbanTaskGroup } from "@/components/KanbanColumn";
 import {
   FilterOption,
   KanbanBoardControls,
@@ -76,6 +76,29 @@ function sortTasks(tasks: PlannedTask[], sortBy: TaskSortOption) {
   }
 }
 
+const NO_INITIATIVE_KEY = "none";
+
+/**
+ * Sections for one column, one per initiative (by name), then tasks with no
+ * initiative last. Each section keeps the column's sort order.
+ */
+function groupByInitiative(tasks: PlannedTask[], initiatives: Initiative[]): KanbanTaskGroup[] {
+  const groups = new Map<string, KanbanTaskGroup>();
+  for (const task of tasks) {
+    const initiative = resolveTaskInitiative(task, initiatives);
+    const key = initiative?.id ?? NO_INITIATIVE_KEY;
+    if (!groups.has(key)) {
+      groups.set(key, { key, label: initiative?.name ?? "No initiative", tasks: [] });
+    }
+    groups.get(key)!.tasks.push(task);
+  }
+  return [...groups.values()].sort((a, b) => {
+    if (a.key === NO_INITIATIVE_KEY) return 1;
+    if (b.key === NO_INITIATIVE_KEY) return -1;
+    return a.label.localeCompare(b.label);
+  });
+}
+
 export const KanbanBoard: React.FC = () => {
   const { plannedTasks, categories, initiatives, projects, loading, isDayStarted, isDayStale } =
     useTimeTracking();
@@ -85,6 +108,8 @@ export const KanbanBoard: React.FC = () => {
     filters,
     activeStatus,
     doneRange,
+    groupBy,
+    setGroupBy,
     setActiveStatus,
     hasActiveFilters,
     setSortBy,
@@ -178,6 +203,8 @@ export const KanbanBoard: React.FC = () => {
 
   const tasksByStatus = (status: PlannedTaskStatus) =>
     sortTasks(visibleTasks.filter((t) => t.status === status), sortBy);
+  const groupsByStatus = (status: PlannedTaskStatus) =>
+    groupBy === "initiative" ? groupByInitiative(tasksByStatus(status), initiatives) : undefined;
 
   // Phones show one status column at a time (remembered across visits); a
   // horizontal swipe on the column steps to the neighbouring status.
@@ -210,6 +237,7 @@ export const KanbanBoard: React.FC = () => {
     <KanbanBoardControls
       sortBy={sortBy}
       doneRange={doneRange}
+      groupBy={groupBy}
       filters={filters}
       projectOptions={projectOptions}
       clientOptions={clientOptions}
@@ -220,6 +248,7 @@ export const KanbanBoard: React.FC = () => {
       totalCount={plannedTasks.length}
       onSortChange={setSortBy}
       onDoneRangeChange={setDoneRange}
+      onGroupByChange={setGroupBy}
       onFilterChange={setFilter}
       onClearFilters={clearFilters}
     />
@@ -288,6 +317,7 @@ export const KanbanBoard: React.FC = () => {
                 emptyMessage={emptyMessage}
                 hiddenCount={status === "done" ? hiddenDoneCount : 0}
                 onShowAll={() => setDoneRange("all")}
+                groups={groupsByStatus(status)}
               />
             </TabsContent>
           ))}
@@ -312,6 +342,7 @@ export const KanbanBoard: React.FC = () => {
             emptyMessage={emptyMessage}
             hiddenCount={status === "done" ? hiddenDoneCount : 0}
             onShowAll={() => setDoneRange("all")}
+            groups={groupsByStatus(status)}
           />
         ))}
       </div>

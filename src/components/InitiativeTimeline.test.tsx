@@ -123,4 +123,18 @@ describe("InitiativeTimeline", () => {
     render(<InitiativeTimeline initiatives={[make({ id: "a", name: "No summary" })]} onSelect={vi.fn()} summaries={{}} />);
     expect(screen.queryByText(/of .* done/)).not.toBeInTheDocument();
   });
+
+  it("draws a given window with year labels across a year boundary and no Today line outside it", () => {
+    const { container } = render(
+      <InitiativeTimeline
+        initiatives={[make({})]}
+        onSelect={vi.fn()}
+        timelineWindow={{ start: new Date(2030, 10, 1), end: new Date(2031, 1, 28) }}
+      />
+    );
+    expect(screen.getByText("Nov 2030")).toBeInTheDocument();
+    expect(screen.getByText("Dec")).toBeInTheDocument();
+    expect(screen.getByText("Jan 2031")).toBeInTheDocument();
+    expect(container.querySelector(".bg-red-9")).toBeNull();
+  });
 });

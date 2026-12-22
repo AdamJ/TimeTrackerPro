@@ -8,6 +8,7 @@ import { X } from "lucide-react";
 import {
   DoneRange,
   TaskBoardFilters,
+  TaskGroupBy,
   TaskSortOption,
 } from "@/hooks/useTaskBoardView";
 
@@ -24,6 +25,11 @@ const DONE_RANGE_OPTIONS: ResponsiveSelectOption[] = [
   { value: "hide", label: "Done: hidden" },
 ];
 
+const GROUP_BY_OPTIONS: ResponsiveSelectOption[] = [
+  { value: "none", label: "No grouping" },
+  { value: "initiative", label: "Group by initiative" },
+];
+
 export interface FilterOption {
   value: string;
   label: string;
@@ -32,6 +38,7 @@ export interface FilterOption {
 interface KanbanBoardControlsProps {
   sortBy: TaskSortOption;
   doneRange: DoneRange;
+  groupBy: TaskGroupBy;
   filters: TaskBoardFilters;
   projectOptions: FilterOption[];
   clientOptions: FilterOption[];
@@ -42,6 +49,7 @@ interface KanbanBoardControlsProps {
   totalCount: number;
   onSortChange: (value: TaskSortOption) => void;
   onDoneRangeChange: (value: DoneRange) => void;
+  onGroupByChange: (value: TaskGroupBy) => void;
   onFilterChange: (key: keyof TaskBoardFilters, value: string) => void;
   onClearFilters: () => void;
 }
@@ -53,6 +61,7 @@ function withAll(options: FilterOption[], allLabel: string): ResponsiveSelectOpt
 export const KanbanBoardControls: React.FC<KanbanBoardControlsProps> = ({
   sortBy,
   doneRange,
+  groupBy,
   filters,
   projectOptions,
   clientOptions,
@@ -63,6 +72,7 @@ export const KanbanBoardControls: React.FC<KanbanBoardControlsProps> = ({
   totalCount,
   onSortChange,
   onDoneRangeChange,
+  onGroupByChange,
   onFilterChange,
   onClearFilters,
 }) => {
@@ -108,6 +118,13 @@ export const KanbanBoardControls: React.FC<KanbanBoardControlsProps> = ({
         onValueChange={(value) => onDoneRangeChange(value as DoneRange)}
         options={DONE_RANGE_OPTIONS}
         aria-label="Show completed tasks"
+        className="w-full md:w-[180px]"
+      />
+      <ResponsiveSelect
+        value={groupBy}
+        onValueChange={(value) => onGroupByChange(value as TaskGroupBy)}
+        options={GROUP_BY_OPTIONS}
+        aria-label="Group tasks"
         className="w-full md:w-[180px]"
       />
       {hasActiveFilters && (

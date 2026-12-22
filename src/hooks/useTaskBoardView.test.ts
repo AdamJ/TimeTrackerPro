@@ -80,4 +80,14 @@ describe("useTaskBoardView", () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ sortBy: "title" }));
     expect(renderHook(() => useTaskBoardView()).result.current.doneRange).toBe("30d");
   });
+
+  it("doesn't group by default, remembers grouping by initiative, and ignores an invalid saved value", () => {
+    const { result } = renderHook(() => useTaskBoardView());
+    expect(result.current.groupBy).toBe("none");
+    act(() => result.current.setGroupBy("initiative"));
+    expect(renderHook(() => useTaskBoardView()).result.current.groupBy).toBe("initiative");
+    expect(result.current.hasActiveFilters).toBe(false);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ groupBy: "client" }));
+    expect(renderHook(() => useTaskBoardView()).result.current.groupBy).toBe("none");
+  });
 });

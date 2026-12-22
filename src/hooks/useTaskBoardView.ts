@@ -10,6 +10,11 @@ export type DoneRange = "hide" | "7d" | "30d" | "all";
 
 const DONE_RANGES: DoneRange[] = ["hide", "7d", "30d", "all"];
 
+/** Sections inside each status column: none, or one per initiative. */
+export type TaskGroupBy = "none" | "initiative";
+
+const GROUP_BY_OPTIONS: TaskGroupBy[] = ["none", "initiative"];
+
 export interface TaskBoardFilters {
   project: string;
   client: string;
@@ -29,6 +34,7 @@ export interface TaskBoardViewState {
   /** Status tab shown on phones, where the board is one column at a time. */
   activeStatus: PlannedTaskStatus;
   doneRange: DoneRange;
+  groupBy: TaskGroupBy;
 }
 
 const STORAGE_KEY = "timetracker_task_board_view";
@@ -45,6 +51,7 @@ const DEFAULT_STATE: TaskBoardViewState = {
   filters: DEFAULT_FILTERS,
   activeStatus: "todo",
   doneRange: "30d",
+  groupBy: "none",
 };
 
 // Older saves may hold the removed "priority" sort; nothing ever set a
@@ -67,6 +74,12 @@ function readDoneRange(value: unknown): DoneRange {
     : DEFAULT_STATE.doneRange;
 }
 
+function readGroupBy(value: unknown): TaskGroupBy {
+  return GROUP_BY_OPTIONS.includes(value as TaskGroupBy)
+    ? (value as TaskGroupBy)
+    : DEFAULT_STATE.groupBy;
+}
+
 function readState(): TaskBoardViewState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -77,6 +90,7 @@ function readState(): TaskBoardViewState {
       filters: { ...DEFAULT_FILTERS, ...parsed.filters },
       activeStatus: readActiveStatus(parsed.activeStatus),
       doneRange: readDoneRange(parsed.doneRange),
+      groupBy: readGroupBy(parsed.groupBy),
     };
   } catch {
     return DEFAULT_STATE;
@@ -124,6 +138,11 @@ export function useTaskBoardView() {
     [update],
   );
 
+  const setGroupBy = useCallback(
+    (groupBy: TaskGroupBy) => update((prev) => ({ ...prev, groupBy })),
+    [update],
+  );
+
   const setFilters = useCallback(
     (changes: Partial<TaskBoardFilters>) =>
       update((prev) => ({ ...prev, filters: { ...prev.filters, ...changes } })),
@@ -151,10 +170,12 @@ export function useTaskBoardView() {
     filters: state.filters,
     activeStatus: state.activeStatus,
     doneRange: state.doneRange,
+    groupBy: state.groupBy,
     hasActiveFilters,
     setSortBy,
     setActiveStatus,
     setDoneRange,
+    setGroupBy,
     setFilter,
     setFilters,
     clearFilters,

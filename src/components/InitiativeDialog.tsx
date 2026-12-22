@@ -39,8 +39,10 @@ interface InitiativeDialogProps {
 const STATUS_OPTIONS: { value: InitiativeStatus; label: string }[] = [
   { value: "not_started", label: "Not started" },
   { value: "in_progress", label: "In progress" },
-  { value: "done", label: "Done" },
+  { value: "on_hold", label: "On hold" },
   { value: "blocked", label: "Blocked" },
+  { value: "done", label: "Done" },
+  { value: "cancelled", label: "Cancelled" },
 ];
 
 const QUARTER_OPTIONS = [1, 2, 3, 4].map((q) => ({ value: String(q), label: `Q${q}` }));
@@ -63,7 +65,7 @@ export const InitiativeDialog: React.FC<InitiativeDialogProps> = ({
       projectId: z.string().trim().min(1, "Choose a project."),
       name: z.string().trim().min(1, "Name is required."),
       goal: z.string().trim(),
-      status: z.enum(["not_started", "in_progress", "done", "blocked"]),
+      status: z.enum(["not_started", "in_progress", "on_hold", "blocked", "done", "cancelled"]),
       startDate: z.string().trim(),
       deadlineType: z.enum(["date", "quarter"]),
       deadlineDate: z.string().trim(),

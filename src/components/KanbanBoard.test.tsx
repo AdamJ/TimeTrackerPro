@@ -36,15 +36,21 @@ vi.mock("@/components/KanbanColumn", () => ({
     emptyMessage,
     hiddenCount = 0,
     onShowAll,
+    groups,
   }: {
     title: string;
     tasks: PlannedTask[];
     emptyMessage: string;
     hiddenCount?: number;
     onShowAll?: () => void;
+    groups?: { key: string; label: string; tasks: PlannedTask[] }[];
   }) => (
     <section aria-label={title}>
-      {tasks.length === 0 ? emptyMessage : tasks.map((t) => <p key={t.id}>{t.title}</p>)}
+      {groups
+        ? groups.map((g) => <h3 key={g.key}>{g.label}: {g.tasks.map((t) => t.title).join(", ")}</h3>)
+        : tasks.length === 0
+          ? emptyMessage
+          : tasks.map((t) => <p key={t.id}>{t.title}</p>)}
       {hiddenCount > 0 && (
         <button onClick={onShowAll}>{hiddenCount} older hidden, show all</button>
       )}
@@ -109,6 +115,25 @@ describe("KanbanBoard", () => {
     await user.selectOptions(screen.getByLabelText("Filter by project"), "Other");
     expect(labels()).toEqual(["All initiatives", "Other work"]);
     await waitFor(() => expect(savedFilters().initiative).toBe("all"));
+  });
+
+  it("groups each column by initiative, by name, with unlinked tasks last", async () => {
+    const user = userEvent.setup();
+    plannedTasks = [
+      makeTask({ id: "a", title: "Loose", project: "Acme" }),
+      makeTask({ id: "b", title: "Other task", project: "Other", initiativeId: "i-other" }),
+      makeTask({ id: "c", title: "Launch task", project: "Acme", initiativeId: "i-launch" }),
+      makeTask({ id: "d", title: "Dangling", project: "Acme", initiativeId: "deleted" }),
+    ];
+    render(<KanbanBoard />);
+    await user.selectOptions(screen.getByLabelText("Group tasks"), "initiative");
+    const todo = screen.getByRole("region", { name: "To Do" });
+    expect(within(todo).getAllByRole("heading").map((h) => h.textContent)).toEqual([
+      "Launch: Launch task",
+      "Other work: Other task",
+      "No initiative: Loose, Dangling",
+    ]);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).groupBy).toBe("initiative");
   });
 
   it("resets a saved filter that no longer matches any task", async () => {

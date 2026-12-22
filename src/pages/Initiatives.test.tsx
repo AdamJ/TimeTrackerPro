@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import Initiatives from "@/pages/Initiatives";
 import { PlanningRedirect } from "@/components/PlanningRedirect";
@@ -191,5 +191,29 @@ describe("Initiatives page", () => {
     renderPage();
     expect(screen.getByText(/no initiatives yet/i)).toBeInTheDocument();
     expect(screen.getByText("0 initiatives")).toBeInTheDocument();
+  });
+
+  it("filters the timeline by timeframe and offers to show every date", () => {
+    renderPage("/initiatives?view=timeline&timeframe=quarter");
+    // Launch site starts Dec 1, so it falls in this quarter (mocked today is Dec 16, 2026).
+    expect(screen.getByLabelText("Timeline timeframe")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Website timeline" })).toBeInTheDocument();
+    cleanup();
+
+    state = {
+      ...state,
+      initiatives: [{ ...initiatives[0], startDate: "2027-05-01", deadlineDate: "2027-08-31" }],
+    };
+    renderPage("/initiatives?view=timeline&timeframe=quarter");
+    expect(screen.queryByRole("region", { name: "Website timeline" })).not.toBeInTheDocument();
+    expect(screen.getByText(/1 initiative falls outside this quarter/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show all dates" }));
+    expect(screen.getByTestId("location")).toHaveTextContent("timeframe=all");
+    expect(screen.getByRole("region", { name: "Website timeline" })).toBeInTheDocument();
+  });
+
+  it("hides the timeframe control in the table view", () => {
+    renderPage();
+    expect(screen.queryByLabelText("Timeline timeframe")).not.toBeInTheDocument();
   });
 });

@@ -91,7 +91,7 @@ export interface Client {
   contactWebsite?: string;
 }
 
-export type InitiativeStatus = "not_started" | "in_progress" | "done" | "blocked";
+export type InitiativeStatus = "not_started" | "in_progress" | "on_hold" | "blocked" | "done" | "cancelled";
 export type InitiativeDeadlineType = "date" | "quarter";
 
 export interface Initiative {

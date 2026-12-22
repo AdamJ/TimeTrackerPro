@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link2, Link2Off, Pencil, Plus } from "lucide-react";
 import {
   Dialog,
@@ -11,6 +11,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress as ProgressBar } from "@/components/ui/progress";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PlannedTaskDialog } from "@/components/PlannedTaskDialog";
 import type { Initiative, PlannedTask, PlannedTaskStatus } from "@/contexts/TimeTrackingContext";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
@@ -21,11 +22,18 @@ import {
   formatDaysRemaining,
   formatDeadline,
   getInitiativeProgress,
+  getLinkedTasks,
+  getWeeklyHours,
   getPlannedTaskSessions,
   getSuggestedInitiativeTasks,
   resolveTaskInitiative,
   RISK_LABELS,
 } from "@/utils/progressUtils";
+
+const WEEKS_SHOWN = 8;
+
+const formatWeekOf = (date: Date) =>
+  date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 const STATUS_ORDER: PlannedTaskStatus[] = ["in_progress", "todo", "blocked", "done"];
 const TASK_STATUS_LABELS: Record<PlannedTaskStatus, string> = {
@@ -58,6 +66,8 @@ export const InitiativeDetailDialog: React.FC<InitiativeDetailDialogProps> = ({
   const { plannedTasks, projects, initiatives, archivedDays, tasks, updatePlannedTask } = useTimeTracking();
   const [addOpen, setAddOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
+  const [showAllWeeks, setShowAllWeeks] = useState(false);
+  useEffect(() => setShowAllWeeks(false), [initiative?.id]);
 
   const index = useMemo(() => buildSessionIndex(archivedDays, tasks), [archivedDays, tasks]);
 
@@ -75,11 +85,14 @@ export const InitiativeDetailDialog: React.FC<InitiativeDetailDialogProps> = ({
         !resolveTaskInitiative(t, initiatives) &&
         t.status !== "done"
     );
-    return { row, suggested, otherUnlinked };
+    const weeks = getWeeklyHours(getLinkedTasks(initiative, plannedTasks), index);
+    return { row, suggested, otherUnlinked, weeks };
   }, [initiative, plannedTasks, projects, initiatives, index]);
 
   if (!initiative || !details) return null;
-  const { row, suggested, otherUnlinked } = details;
+  const { row, suggested, otherUnlinked, weeks } = details;
+  const shownWeeks = showAllWeeks ? weeks : weeks.slice(0, WEEKS_SHOWN);
+  const maxWeekMs = Math.max(0, ...weeks.map((w) => w.ms));
 
   const taskHours = (task: PlannedTask) =>
     getPlannedTaskSessions(task, index).reduce((sum, s) => sum + s.duration, 0);
@@ -134,6 +147,53 @@ export const InitiativeDetailDialog: React.FC<InitiativeDetailDialogProps> = ({
                 aria-valuetext={`${row.percentDone}%`}
                 className="h-2"
               />
+            </section>
+
+            <section aria-labelledby="initiative-weeks-heading" className="space-y-2">
+              <h3 id="initiative-weeks-heading" className="text-sm font-semibold">Hours by week</h3>
+              {weeks.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No time tracked on linked tasks yet.</p>
+              ) : (
+                <>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead scope="col">Week of</TableHead>
+                        <TableHead scope="col" className="text-right">Hours</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {shownWeeks.map(({ weekStart, ms }) => (
+                        <TableRow key={weekStart.getTime()}>
+                          <TableCell className="py-1.5">{formatWeekOf(weekStart)}</TableCell>
+                          <TableCell className="py-1.5">
+                            <div className="flex items-center justify-end gap-2">
+                              <div className="hidden h-2 w-24 rounded-full bg-muted sm:block" aria-hidden="true">
+                                <div
+                                  className="h-2 rounded-full bg-primary"
+                                  style={{ width: `${maxWeekMs ? (ms / maxWeekMs) * 100 : 0}%` }}
+                                />
+                              </div>
+                              <span className="w-16 text-right tabular-nums">{formatDuration(ms)}</span>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                  {weeks.length > WEEKS_SHOWN && (
+                    <Button
+                      variant="link"
+                      size="sm"
+                      className="h-auto p-0"
+                      aria-expanded={showAllWeeks}
+                      onClick={() => setShowAllWeeks((v) => !v)}
+                    >
+                      {showAllWeeks ? "Show recent weeks only" : `Show all ${weeks.length} weeks`}
+                    </Button>
+                  )}
+                </>
+              )}
             </section>
 
             <section aria-labelledby="initiative-tasks-heading" className="space-y-2">
