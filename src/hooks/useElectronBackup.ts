@@ -25,9 +25,9 @@ function notifyBackupFailure(error?: string): void {
 
 // No-ops entirely when window.electronAPI is absent (web/PWA builds).
 export function useElectronBackup() {
-	const quitFlushRef = useRef<() => void | Promise<void>>();
+	const quitFlushRef = useRef<(() => void | Promise<void>) | undefined>(undefined);
 	const pendingSnapshotRef = useRef<unknown>(null);
-	const debounceTimerRef = useRef<ReturnType<typeof setTimeout>>();
+	const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 	// Set by clearDiskBackups(): until resumeBackups() is called (after the
 	// app reloads in guest mode), no snapshot is written, so data still held in
 	// memory from the signed-out account can't be backed up again.

@@ -68,7 +68,9 @@ vi.mock("@/lib/supabase", () => ({
 }));
 
 vi.mock("@/services/localStorageService", () => ({
-	LocalStorageService: vi.fn().mockImplementation(() => localServiceMocks)
+	LocalStorageService: vi.fn().mockImplementation(function () {
+		return localServiceMocks;
+	})
 }));
 
 import { SupabaseService } from "./supabaseService";

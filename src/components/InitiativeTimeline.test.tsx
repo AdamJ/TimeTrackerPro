@@ -70,7 +70,9 @@ describe("InitiativeTimeline", () => {
     // but the bar track only starts after the w-48 (12rem) name column.
     const { container } = render(<InitiativeTimeline initiatives={[make({})]} onSelect={vi.fn()} />);
     const todayLine = container.querySelector('[aria-hidden="true"]') as HTMLElement;
-    expect(todayLine.style.left).toContain("12rem");
+    // jsdom simplifies the nested calc() to "calc(<percent> + <rem>)".
+    const [, percent, rem] = todayLine.style.left.match(/^calc\(([\d.]+)% \+ ([\d.]+)rem\)$/) ?? [];
+    expect(Number(rem)).toBeCloseTo(12 * (1 - Number(percent) / 100), 3);
   });
 
   it("renders a month-scale header spanning the timeline window", () => {

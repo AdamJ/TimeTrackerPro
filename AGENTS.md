@@ -1,9 +1,9 @@
 # AGENTS.md - AI Assistant Codebase Guide
 
-**Last Updated:** 2026-11-18
+**Last Updated:** 2026-12-23
 **Version:** 2.8.0
 
-Timetraked is a React 18 + TypeScript time tracking PWA for freelancers and consultants, with dual storage (localStorage guest mode and optional Supabase cloud sync).
+Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and consultants, with dual storage (localStorage guest mode and optional Supabase cloud sync).
 
 ---
 
@@ -144,8 +144,8 @@ After implementing changes, run lint and tests before considering a task complet
 
 | Layer        | Technology                                                                                                                         |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| UI Framework | React 18 + TypeScript 5.9                                                                                                          |
-| Build        | Vite 6 + SWC                                                                                                                       |
+| UI Framework | React 19 + TypeScript 5.9                                                                                                          |
+| Build        | Vite 8 + SWC                                                                                                                       |
 | Routing      | React Router 6                                                                                                                     |
 | Styling      | Tailwind CSS 4 + Radix UI + shadcn/ui; `cn()` uses tailwind-merge 3 (needed for `w-(--var)`)                                       |
 | Icons        | Radix Icons (primary), Lucide (fallback)                                                                                           |
@@ -161,7 +161,7 @@ After implementing changes, run lint and tests before considering a task complet
 ⚠️ **These are hard project requirements enforced by the linter. Violating them causes build failures.**
 
 - **PNPM**: Use `pnpm` for package management — never `npm` or `yarn`
-- **Pinned dependencies, 30-day release age**: every direct dependency in `package.json` is an exact version (no `^`/`~`), and `saveExact: true` in `pnpm-workspace.yaml` keeps `pnpm add` pinning, so `pnpm update` leaves direct dependencies alone. `minimumReleaseAge: 43200` (30 days, in minutes) also makes pnpm refuse to resolve any release younger than that, direct or transitive, including during `pnpm update` and `pnpm add`. Bump one on purpose with `pnpm add <pkg>@<version>` and commit the lockfile. `minimumReleaseAgeExclude` lists exact versions that were already locked when the policy was added (the four security-floor overrides among them); delete each entry once that release is 30 days old, and never add one just to get an install through. `pnpm update` can still move transitive dependencies in the lockfile (to releases at least 30 days old), and `pnpm update --latest` rewrites the pins, so review any lockfile diff before committing
+- **Pinned dependencies, 30-day release age**: every direct dependency in `package.json` is an exact version (no `^`/`~`), and `saveExact: true` in `pnpm-workspace.yaml` keeps `pnpm add` pinning, so `pnpm update` leaves direct dependencies alone. `minimumReleaseAge: 43200` (30 days, in minutes) also makes pnpm refuse to resolve any release younger than that, direct or transitive, including during `pnpm update` and `pnpm add`. Bump one on purpose with `pnpm add <pkg>@<version>` and commit the lockfile. There is no exclusion list; do not add one just to get an install through. `pnpm update` can still move transitive dependencies in the lockfile (to releases at least 30 days old), and `pnpm update --latest` rewrites the pins, so review any lockfile diff before committing
 - **Indentation**: Spaces (not tabs), width = 2
 - **Quotes**: Always double quotes (`""`) — never single quotes (`''`)
 - **Imports**: Always use `@/` alias — never relative paths like `../../`
