@@ -16,6 +16,8 @@ interface TaskFormFieldsProps {
   idPrefix: string;
   titleField: TaskTitleField;
   titlePlaceholder: string;
+  /** Focus the title when the fields appear (on by default). */
+  autoFocusTitle?: boolean;
   description: string;
   onDescriptionChange: (value: string) => void;
   descriptionPlaceholder: string;
@@ -38,6 +40,7 @@ export const TaskFormFields: React.FC<TaskFormFieldsProps> = ({
   idPrefix,
   titleField,
   titlePlaceholder,
+  autoFocusTitle = true,
   description,
   onDescriptionChange,
   descriptionPlaceholder,
@@ -72,7 +75,7 @@ export const TaskFormFields: React.FC<TaskFormFieldsProps> = ({
           required
           aria-invalid={!!titleField.error}
           aria-describedby={titleField.error ? titleErrorId : undefined}
-          autoFocus
+          autoFocus={autoFocusTitle}
         />
         {titleField.error && (
           <p id={titleErrorId} className="text-sm text-destructive" role="alert">

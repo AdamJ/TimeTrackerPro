@@ -164,7 +164,7 @@ Select an initiative's name (or its timeline row) to open its details: goal, dea
 
 - In a Task board task's form, pick a **Project**, then an **Initiative** from that project's open initiatives. Changing the project clears a link to another project's initiative (the form tells you).
 - Linked cards show the initiative as a badge. The board's **Initiative** filter shows one initiative's tasks, or **Unlinked** to find loose ones. **Group by** Initiative in the **Display** menu splits each status column into sections, one per initiative, with tasks that have none last. The choice is remembered on that device.
-- On the Dashboard, **Start New Task** has an optional **From board task** picker, so time you start there counts toward that task and its initiative.
+- On the Dashboard, **Start New Task** has an optional **From board task** picker, so time you start there counts toward that task and its initiative. On phones the form then opens without the keyboard, so the picker is visible first.
 - Deleting an initiative unlinks its tasks; **Undo** links them again.
 
 Cloud sync of links needs the `planned_tasks.initiative_id` column: run `supabase/migrations/20261222_planned_task_initiative.sql` on existing Supabase projects. Until then the board keeps syncing without links.
