@@ -46,7 +46,7 @@ const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   DialogContentProps
 >(({ className, children, fullScreenOnMobile = true, style, ...props }, ref) => {
-  const { isFullScreen, style: fullScreenStyle } = useFullScreenPanel(fullScreenOnMobile)
+  const { isFullScreen, style: fullScreenStyle, panelProps } = useFullScreenPanel(fullScreenOnMobile)
 
   return (
     <DialogPortal>
@@ -58,6 +58,7 @@ const DialogContent = React.forwardRef<
           className
         )}
         style={{ ...fullScreenStyle, ...style }}
+        {...panelProps}
         {...props}
       >
         <FullScreenContext.Provider value={isFullScreen}>
@@ -100,6 +101,7 @@ const DialogFooter = ({
   const fullScreen = React.useContext(FullScreenContext)
   return (
     <div
+      data-pinned-footer={fullScreen ? "" : undefined}
       className={cn(
         "flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2",
         fullScreen && PINNED_FOOTER_CLASSES,
