@@ -25,6 +25,8 @@ interface FormDialogProps {
   secondaryAction?: React.ReactNode;
   /** Called when the form is submitted (Enter in a field, or the submit button). */
   onSubmit: () => void | Promise<void>;
+  /** Put focus on the dialog itself instead of a field, so phones open the form without the keyboard. */
+  openWithoutFieldFocus?: boolean;
   children: React.ReactNode;
 }
 
@@ -44,6 +46,7 @@ export const FormDialog: React.FC<FormDialogProps> = ({
   submittingLabel = "Saving...",
   secondaryAction,
   onSubmit,
+  openWithoutFieldFocus = false,
   children,
 }) => {
   const handleSubmit = (e: React.FormEvent) => {
@@ -51,9 +54,17 @@ export const FormDialog: React.FC<FormDialogProps> = ({
     void onSubmit();
   };
 
+  const focusDialog = (e: Event) => {
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).focus();
+  };
+
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="md:max-h-[90dvh] md:max-w-xl md:overflow-y-auto">
+      <DialogContent
+        className="md:max-h-[90dvh] md:max-w-xl md:overflow-y-auto"
+        onOpenAutoFocus={openWithoutFieldFocus ? focusDialog : undefined}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
