@@ -144,7 +144,7 @@ After implementing changes, run lint and tests before considering a task complet
 
 | Layer        | Technology                                                                                                                         |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| UI Framework | React 19 + TypeScript 5.9                                                                                                          |
+| UI Framework | React 19 + TypeScript 6.0                                                                                                          |
 | Build        | Vite 8 + SWC                                                                                                                       |
 | Routing      | React Router 6                                                                                                                     |
 | Styling      | Tailwind CSS 4 + Radix UI + shadcn/ui; `cn()` uses tailwind-merge 3 (needed for `w-(--var)`)                                       |
