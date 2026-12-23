@@ -22,6 +22,11 @@ export type TaskViewMode = "board" | "table";
 
 const VIEW_MODES: TaskViewMode[] = ["board", "table"];
 
+/** Badges a board card can show. */
+export type CardBadge = "category" | "project" | "initiative" | "client" | "time";
+
+const CARD_BADGES: CardBadge[] = ["category", "project", "initiative", "client", "time"];
+
 export interface TaskBoardFilters {
   project: string;
   client: string;
@@ -43,6 +48,8 @@ export interface TaskBoardViewState {
   activeStatus: PlannedTaskStatus;
   doneRange: DoneRange;
   groupBy: TaskGroupBy;
+  /** Badges left off the cards. Stored as the hidden ones so a badge added later shows by default. */
+  hiddenBadges: CardBadge[];
 }
 
 const STORAGE_KEY = "timetracker_task_board_view";
@@ -61,6 +68,7 @@ const DEFAULT_STATE: TaskBoardViewState = {
   activeStatus: "todo",
   doneRange: DEFAULT_DONE_RANGE,
   groupBy: "none",
+  hiddenBadges: [],
 };
 
 // Older saves may hold the removed "priority" sort; nothing ever set a
@@ -89,6 +97,12 @@ function readGroupBy(value: unknown): TaskGroupBy {
     : DEFAULT_STATE.groupBy;
 }
 
+function readHiddenBadges(value: unknown): CardBadge[] {
+  return Array.isArray(value)
+    ? CARD_BADGES.filter((badge) => value.includes(badge))
+    : DEFAULT_STATE.hiddenBadges;
+}
+
 function readViewMode(value: unknown): TaskViewMode {
   return VIEW_MODES.includes(value as TaskViewMode)
     ? (value as TaskViewMode)
@@ -107,6 +121,7 @@ function readState(): TaskBoardViewState {
       activeStatus: readActiveStatus(parsed.activeStatus),
       doneRange: readDoneRange(parsed.doneRange),
       groupBy: readGroupBy(parsed.groupBy),
+      hiddenBadges: readHiddenBadges(parsed.hiddenBadges),
     };
   } catch {
     return DEFAULT_STATE;
@@ -164,6 +179,15 @@ export function useTaskBoardView() {
     [update],
   );
 
+  const setBadgeVisible = useCallback(
+    (badge: CardBadge, visible: boolean) =>
+      update((prev) => {
+        const others = prev.hiddenBadges.filter((b) => b !== badge);
+        return { ...prev, hiddenBadges: visible ? others : [...others, badge] };
+      }),
+    [update],
+  );
+
   const setFilters = useCallback(
     (changes: Partial<TaskBoardFilters>) =>
       update((prev) => ({ ...prev, filters: { ...prev.filters, ...changes } })),
@@ -193,12 +217,14 @@ export function useTaskBoardView() {
     activeStatus: state.activeStatus,
     doneRange: state.doneRange,
     groupBy: state.groupBy,
+    hiddenBadges: state.hiddenBadges,
     hasActiveFilters,
     setViewMode,
     setSortBy,
     setActiveStatus,
     setDoneRange,
     setGroupBy,
+    setBadgeVisible,
     setFilter,
     setFilters,
     clearFilters,

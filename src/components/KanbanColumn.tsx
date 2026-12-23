@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { PlannedTask, PlannedTaskStatus } from "@/contexts/TimeTrackingContext";
+import type { CardBadge } from "@/hooks/useTaskBoardView";
 import { PlannedTaskCard } from "@/components/PlannedTaskCard";
 import { PlannedTaskDialog } from "@/components/PlannedTaskDialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,6 +26,8 @@ interface KanbanColumnProps {
   onShowAll?: () => void;
   /** When given, cards are shown in these labelled sections instead of one list. */
   groups?: KanbanTaskGroup[];
+  /** Badges the user chose to leave off the cards. */
+  hiddenBadges?: CardBadge[];
 }
 
 const COLUMN_BADGE_COLORS: Record<PlannedTaskStatus, string> = {
@@ -51,10 +54,17 @@ export const KanbanColumn: React.FC<KanbanColumnProps> = ({
   hiddenCount = 0,
   onShowAll,
   groups,
+  hiddenBadges,
 }) => {
   const renderCards = (list: PlannedTask[]) =>
     list.map((task) => (
-      <PlannedTaskCard key={task.id} task={task} isDayStarted={isDayStarted} isDayStale={isDayStale} />
+      <PlannedTaskCard
+        key={task.id}
+        task={task}
+        isDayStarted={isDayStarted}
+        isDayStale={isDayStale}
+        hiddenBadges={hiddenBadges}
+      />
     ));
 
   const [showAddSheet, setShowAddSheet] = useState(false);

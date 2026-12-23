@@ -91,6 +91,22 @@ describe("useTaskBoardView", () => {
     expect(renderHook(() => useTaskBoardView()).result.current.doneRange).toBe("30d");
   });
 
+  it("shows every badge by default, remembers hidden ones, and drops unknown saved values", () => {
+    const { result } = renderHook(() => useTaskBoardView());
+    expect(result.current.hiddenBadges).toEqual([]);
+    act(() => {
+      result.current.setBadgeVisible("client", false);
+      result.current.setBadgeVisible("time", false);
+      result.current.setBadgeVisible("client", true);
+    });
+    expect(renderHook(() => useTaskBoardView()).result.current.hiddenBadges).toEqual(["time"]);
+    expect(result.current.hasActiveFilters).toBe(false);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ hiddenBadges: ["priority", "project"] }));
+    expect(renderHook(() => useTaskBoardView()).result.current.hiddenBadges).toEqual(["project"]);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ hiddenBadges: "project" }));
+    expect(renderHook(() => useTaskBoardView()).result.current.hiddenBadges).toEqual([]);
+  });
+
   it("doesn't group by default, remembers grouping by initiative, and ignores an invalid saved value", () => {
     const { result } = renderHook(() => useTaskBoardView());
     expect(result.current.groupBy).toBe("none");

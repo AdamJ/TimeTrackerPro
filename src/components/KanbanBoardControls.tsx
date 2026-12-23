@@ -1,6 +1,7 @@
 import React, { useRef } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   ResponsiveSelect,
   ResponsiveSelectOption,
@@ -9,6 +10,7 @@ import { ArrowUpDown, ListFilter, SlidersHorizontal, SquareKanban, Table2, X, ty
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
+  CardBadge,
   DEFAULT_DONE_RANGE,
   DoneRange,
   TaskBoardFilters,
@@ -35,6 +37,14 @@ const GROUP_BY_OPTIONS: ResponsiveSelectOption[] = [
   { value: "initiative", label: "Initiative" },
 ];
 
+const BADGE_OPTIONS: { value: CardBadge; label: string }[] = [
+  { value: "category", label: "Category" },
+  { value: "project", label: "Project" },
+  { value: "initiative", label: "Initiative" },
+  { value: "client", label: "Client" },
+  { value: "time", label: "Time tracked" },
+];
+
 export interface FilterOption {
   value: string;
   label: string;
@@ -51,6 +61,7 @@ interface KanbanBoardControlsProps {
   sortBy: TaskSortOption;
   doneRange: DoneRange;
   groupBy: TaskGroupBy;
+  hiddenBadges: CardBadge[];
   filters: TaskBoardFilters;
   projectOptions: FilterOption[];
   clientOptions: FilterOption[];
@@ -61,6 +72,7 @@ interface KanbanBoardControlsProps {
   onSortChange: (value: TaskSortOption) => void;
   onDoneRangeChange: (value: DoneRange) => void;
   onGroupByChange: (value: TaskGroupBy) => void;
+  onBadgeVisibleChange: (badge: CardBadge, visible: boolean) => void;
   onFilterChange: (key: keyof TaskBoardFilters, value: string) => void;
   onClearFilters: () => void;
 }
@@ -75,6 +87,7 @@ export const KanbanBoardControls: React.FC<KanbanBoardControlsProps> = ({
   sortBy,
   doneRange,
   groupBy,
+  hiddenBadges,
   filters,
   projectOptions,
   clientOptions,
@@ -85,6 +98,7 @@ export const KanbanBoardControls: React.FC<KanbanBoardControlsProps> = ({
   onSortChange,
   onDoneRangeChange,
   onGroupByChange,
+  onBadgeVisibleChange,
   onFilterChange,
   onClearFilters,
 }) => {
@@ -217,16 +231,38 @@ export const KanbanBoardControls: React.FC<KanbanBoardControlsProps> = ({
               />
             </div>
             {viewMode === "board" && (
-              <div className="space-y-1">
-                <Label htmlFor="display-group">Group by</Label>
-                <ResponsiveSelect
-                  id="display-group"
-                  value={groupBy}
-                  onValueChange={(value) => onGroupByChange(value as TaskGroupBy)}
-                  options={GROUP_BY_OPTIONS}
-                  className="w-full"
-                />
-              </div>
+              <>
+                <div className="space-y-1">
+                  <Label htmlFor="display-group">Group by</Label>
+                  <ResponsiveSelect
+                    id="display-group"
+                    value={groupBy}
+                    onValueChange={(value) => onGroupByChange(value as TaskGroupBy)}
+                    options={GROUP_BY_OPTIONS}
+                    className="w-full"
+                  />
+                </div>
+                <div role="group" aria-labelledby="display-badges" className="space-y-1">
+                  <p id="display-badges" className="font-medium">
+                    Show on cards
+                  </p>
+                  {BADGE_OPTIONS.map(({ value, label }) => (
+                    <div key={value} className="flex items-center gap-2">
+                      <Checkbox
+                        id={`display-badge-${value}`}
+                        checked={!hiddenBadges.includes(value)}
+                        onCheckedChange={(checked) => onBadgeVisibleChange(value, checked === true)}
+                      />
+                      <Label
+                        htmlFor={`display-badge-${value}`}
+                        className="flex min-h-8 flex-1 items-center font-normal pointer-coarse:min-h-11"
+                      >
+                        {label}
+                      </Label>
+                    </div>
+                  ))}
+                </div>
+              </>
             )}
           </PopoverContent>
         </Popover>

@@ -128,3 +128,47 @@ describe("PlannedTaskCard initiative badge", () => {
     expect(screen.queryByTitle(/^Initiative:/)).not.toBeInTheDocument();
   });
 });
+
+describe("PlannedTaskCard hidden badges", () => {
+  beforeEach(() => {
+    tasks = [];
+    categories = [{ id: "design", name: "Design", color: "#1e40af" }];
+    initiatives = [{ id: "i1", name: "Launch site", projectId: "p1" }];
+  });
+
+  const task = makeTask({
+    category: "design",
+    project: "Acme",
+    client: "Acme Co",
+    initiativeId: "i1",
+    timeSpent: 3_600_000,
+  });
+  const badgeTexts = ["Design", "Acme", "Launch site", "Acme Co", "1h"];
+  const shownBadges = () => badgeTexts.filter((text) => screen.queryByText(text));
+
+  it("shows every badge unless told otherwise", () => {
+    renderCard(task, false);
+    expect(shownBadges()).toEqual(badgeTexts);
+  });
+
+  it("leaves off only the hidden badges", () => {
+    render(
+      <PlannedTaskCard task={task} isDayStarted={false} isDayStale={false} hiddenBadges={["project", "client"]} />,
+    );
+    expect(shownBadges()).toEqual(["Design", "Launch site", "1h"]);
+  });
+
+  it("keeps the title and Start button when every badge is hidden", () => {
+    render(
+      <PlannedTaskCard
+        task={task}
+        isDayStarted={false}
+        isDayStale={false}
+        hiddenBadges={["category", "project", "initiative", "client", "time"]}
+      />,
+    );
+    expect(shownBadges()).toEqual([]);
+    expect(screen.getByRole("button", { name: "Write spec" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start Write spec" })).toBeInTheDocument();
+  });
+});
