@@ -113,6 +113,8 @@ export const KanbanBoard: React.FC = () => {
     doneRange,
     groupBy,
     setGroupBy,
+    hiddenBadges,
+    setBadgeVisible,
     setActiveStatus,
     hasActiveFilters,
     setSortBy,
@@ -246,6 +248,7 @@ export const KanbanBoard: React.FC = () => {
       sortBy={sortBy}
       doneRange={doneRange}
       groupBy={groupBy}
+      hiddenBadges={hiddenBadges}
       filters={filters}
       projectOptions={projectOptions}
       clientOptions={clientOptions}
@@ -256,6 +259,7 @@ export const KanbanBoard: React.FC = () => {
       onSortChange={setSortBy}
       onDoneRangeChange={setDoneRange}
       onGroupByChange={setGroupBy}
+      onBadgeVisibleChange={setBadgeVisible}
       onFilterChange={setFilter}
       onClearFilters={clearFilters}
     />
@@ -340,6 +344,7 @@ export const KanbanBoard: React.FC = () => {
                 hiddenCount={status === "done" ? hiddenDoneCount : 0}
                 onShowAll={() => setDoneRange("all")}
                 groups={groupsByStatus(status)}
+                hiddenBadges={hiddenBadges}
               />
             </TabsContent>
           ))}
@@ -365,6 +370,7 @@ export const KanbanBoard: React.FC = () => {
             hiddenCount={status === "done" ? hiddenDoneCount : 0}
             onShowAll={() => setDoneRange("all")}
             groups={groupsByStatus(status)}
+            hiddenBadges={hiddenBadges}
           />
         ))}
       </div>

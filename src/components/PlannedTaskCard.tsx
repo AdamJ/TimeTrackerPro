@@ -2,6 +2,7 @@ import React, { useRef, useState } from "react";
 import { PlannedTask, PlannedTaskStatus } from "@/contexts/TimeTrackingContext";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
 import { resolveTaskInitiative } from "@/utils/progressUtils";
+import type { CardBadge } from "@/hooks/useTaskBoardView";
 import { useLongPress } from "@/hooks/useLongPress";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -40,7 +41,12 @@ interface PlannedTaskCardProps {
   task: PlannedTask;
   isDayStarted: boolean;
   isDayStale: boolean;
+  /** Badges to leave off the card. */
+  hiddenBadges?: CardBadge[];
 }
+
+// Shared so the default keeps one identity and React.memo still works.
+const NO_HIDDEN_BADGES: CardBadge[] = [];
 
 const OTHER_STATUSES = (current: PlannedTaskStatus): PlannedTaskStatus[] =>
   (["todo", "in_progress", "done", "blocked"] as PlannedTaskStatus[]).filter(
@@ -60,6 +66,7 @@ const PlannedTaskCardComponent: React.FC<PlannedTaskCardProps> = ({
   task,
   isDayStarted,
   isDayStale,
+  hiddenBadges = NO_HIDDEN_BADGES,
 }) => {
   const {
     categories,
@@ -87,6 +94,13 @@ const PlannedTaskCardComponent: React.FC<PlannedTaskCardProps> = ({
 
   const initiative = resolveTaskInitiative(task, initiatives);
   const category = categories.find((c) => c.id === task.category);
+  const isShown = (badge: CardBadge) => !hiddenBadges.includes(badge);
+  const showCategory = !!category && isShown("category");
+  const showProject = !!task.project && isShown("project");
+  const showInitiative = !!initiative && isShown("initiative");
+  const showClient = !!task.client && isShown("client");
+  const showTime = task.timeSpent > 0 && isShown("time");
+  const hasBadges = showCategory || showProject || showInitiative || showClient || showTime;
   const canPull = isDayStarted && !isDayStale && task.status !== "done" && task.status !== "in_progress";
   const canAddToDay = isDayStarted && !isDayStale && task.status === "in_progress";
   // No day running and no ended-but-unposted day waiting: start one from here.
@@ -136,59 +150,61 @@ const PlannedTaskCardComponent: React.FC<PlannedTaskCardProps> = ({
                       </div>
                     )}
 
-                    <div className="flex flex-wrap gap-1 mt-2">
-                      {category && (
-                        <Badge
-                          variant="outline"
-                          className="border-transparent"
-                          style={{
-                            backgroundColor: category.color,
-                            color: getReadableTextColor(category.color),
-                          }}
-                        >
-                          <Tag className="w-2.5 h-2.5 inline mr-0.5" />
-                          {category.name}
-                        </Badge>
-                      )}
-                      {task.project && (
-                        <Badge
-                          variant="outline"
-                          className="border-mauve-7 text-mauve-11"
-                        >
-                          <Briefcase className="w-2.5 h-2.5 inline mr-0.5" />
-                          {task.project}
-                        </Badge>
-                      )}
-                      {initiative && (
-                        <Badge
-                          variant="outline"
-                          className="border-mauve-7 text-mauve-11 max-w-full"
-                          title={`Initiative: ${initiative.name}`}
-                        >
-                          <Target className="w-2.5 h-2.5 inline mr-0.5 shrink-0" aria-hidden="true" />
-                          <span className="sr-only">Initiative: </span>
-                          <span className="truncate">{initiative.name}</span>
-                        </Badge>
-                      )}
-                      {task.client && (
-                        <Badge
-                          variant="outline"
-                          className="bg-cyan-3 text-cyan-11 border-cyan-6"
-                        >
-                          <Users className="w-2.5 h-2.5 inline mr-0.5" />
-                          {task.client}
-                        </Badge>
-                      )}
-                      {task.timeSpent > 0 && (
-                        <Badge
-                          variant="outline"
-                          className="bg-violet-3 text-violet-11 border-violet-6"
-                        >
-                          <Clock className="w-2.5 h-2.5 inline mr-0.5" />
-                          {formatDuration(task.timeSpent)}
-                        </Badge>
-                      )}
-                    </div>
+                    {hasBadges && (
+                      <div className="flex flex-wrap gap-1 mt-2">
+                        {showCategory && (
+                          <Badge
+                            variant="outline"
+                            className="border-transparent"
+                            style={{
+                              backgroundColor: category.color,
+                              color: getReadableTextColor(category.color),
+                            }}
+                          >
+                            <Tag className="w-2.5 h-2.5 inline mr-0.5" />
+                            {category.name}
+                          </Badge>
+                        )}
+                        {showProject && (
+                          <Badge
+                            variant="outline"
+                            className="border-mauve-7 text-mauve-11"
+                          >
+                            <Briefcase className="w-2.5 h-2.5 inline mr-0.5" />
+                            {task.project}
+                          </Badge>
+                        )}
+                        {showInitiative && (
+                          <Badge
+                            variant="outline"
+                            className="border-mauve-7 text-mauve-11 max-w-full"
+                            title={`Initiative: ${initiative.name}`}
+                          >
+                            <Target className="w-2.5 h-2.5 inline mr-0.5 shrink-0" aria-hidden="true" />
+                            <span className="sr-only">Initiative: </span>
+                            <span className="truncate">{initiative.name}</span>
+                          </Badge>
+                        )}
+                        {showClient && (
+                          <Badge
+                            variant="outline"
+                            className="bg-cyan-3 text-cyan-11 border-cyan-6"
+                          >
+                            <Users className="w-2.5 h-2.5 inline mr-0.5" />
+                            {task.client}
+                          </Badge>
+                        )}
+                        {showTime && (
+                          <Badge
+                            variant="outline"
+                            className="bg-violet-3 text-violet-11 border-violet-6"
+                          >
+                            <Clock className="w-2.5 h-2.5 inline mr-0.5" />
+                            {formatDuration(task.timeSpent)}
+                          </Badge>
+                        )}
+                      </div>
+                    )}
 
                     {quickAction && (
                       <Button

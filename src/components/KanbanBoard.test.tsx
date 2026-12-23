@@ -44,6 +44,7 @@ vi.mock("@/components/KanbanColumn", () => ({
     hiddenCount = 0,
     onShowAll,
     groups,
+    hiddenBadges = [],
   }: {
     title: string;
     tasks: PlannedTask[];
@@ -51,8 +52,9 @@ vi.mock("@/components/KanbanColumn", () => ({
     hiddenCount?: number;
     onShowAll?: () => void;
     groups?: { key: string; label: string; tasks: PlannedTask[] }[];
+    hiddenBadges?: string[];
   }) => (
-    <section aria-label={title}>
+    <section aria-label={title} data-hidden-badges={hiddenBadges.join(",")}>
       {groups
         ? groups.map((g) => <h3 key={g.key}>{g.label}: {g.tasks.map((t) => t.title).join(", ")}</h3>)
         : tasks.length === 0
@@ -254,6 +256,25 @@ describe("KanbanBoard", () => {
       "No initiative: Loose, Dangling",
     ]);
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).groupBy).toBe("initiative");
+  });
+
+  it("chooses the card badges from the Display menu, on the board only", async () => {
+    const user = userEvent.setup();
+    isMobile = false;
+    render(<KanbanBoard />);
+    await user.click(screen.getByRole("button", { name: "Display" }));
+    const group = screen.getByRole("group", { name: "Show on cards" });
+    expect(within(group).getAllByRole("checkbox", { checked: true })).toHaveLength(5);
+    await user.click(within(group).getByLabelText("Client"));
+    expect(within(group).getByRole("checkbox", { name: "Client" })).not.toBeChecked();
+    await user.keyboard("{Escape}");
+    for (const name of ["To Do", "In Progress", "Blocked", "Done"]) {
+      expect(screen.getByRole("region", { name })).toHaveAttribute("data-hidden-badges", "client");
+    }
+
+    await user.click(screen.getByRole("button", { name: "Table" }));
+    await user.click(screen.getByRole("button", { name: "Sort" }));
+    expect(screen.queryByRole("group", { name: "Show on cards" })).not.toBeInTheDocument();
   });
 
   it("resets a saved filter that no longer matches any task", async () => {
