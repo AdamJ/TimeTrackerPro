@@ -45,7 +45,7 @@ const AlertDialogContent = React.forwardRef<
     fullScreenOnMobile?: boolean
   }
 >(({ className, size = "default", fullScreenOnMobile = true, style, children, ...props }, ref) => {
-  const { isFullScreen, style: fullScreenStyle } = useFullScreenPanel(fullScreenOnMobile)
+  const { isFullScreen, style: fullScreenStyle, panelProps } = useFullScreenPanel(fullScreenOnMobile)
 
   return (
     <AlertDialogPortal>
@@ -58,6 +58,7 @@ const AlertDialogContent = React.forwardRef<
           className
         )}
         style={{ ...fullScreenStyle, ...style }}
+        {...panelProps}
         {...props}
       >
         <FullScreenContext.Provider value={isFullScreen}>
@@ -90,6 +91,7 @@ const AlertDialogFooter = ({
   const fullScreen = React.useContext(FullScreenContext)
   return (
     <div
+      data-pinned-footer={fullScreen ? "" : undefined}
       className={cn(
         "flex flex-col-reverse gap-2 group-data-[size=sm]/alert-dialog-content:grid group-data-[size=sm]/alert-dialog-content:grid-cols-2 sm:flex-row sm:justify-end",
         fullScreen && PINNED_FOOTER_CLASSES,

@@ -4,6 +4,7 @@ import { ResponsiveSelect } from "@/components/ui/responsive-select";
 import { resolveTaskInitiative } from "@/utils/progressUtils";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
 import { useTaskTitleField } from "@/hooks/useTaskTitleField";
 import { FormDialog } from "@/components/FormDialog";
@@ -59,6 +60,10 @@ export const NewTaskForm: React.FC<NewTaskFormProps> = ({
         ),
     [plannedTasks]
   );
+  // On a phone, focusing the title opens the keyboard, which scrolls the board
+  // task picker above it out of sight before it can be noticed.
+  const isMobile = useIsMobile();
+  const showPickerFirst = isMobile && boardTasks.length > 0;
   const boardTask = boardTasks.find((t) => t.id === boardTaskId);
   const boardTaskInitiative = boardTask ? resolveTaskInitiative(boardTask, initiatives) : undefined;
 
@@ -121,6 +126,7 @@ export const NewTaskForm: React.FC<NewTaskFormProps> = ({
         description="Start the timer on a new task now."
         submitLabel="Start Task"
         onSubmit={handleSubmit}
+        openWithoutFieldFocus={showPickerFirst}
       >
         {boardTasks.length > 0 && (
           <div className="space-y-1 mb-4">
@@ -173,6 +179,7 @@ export const NewTaskForm: React.FC<NewTaskFormProps> = ({
             idPrefix="new-task"
             titleField={titleField}
             titlePlaceholder="What are you working on?"
+            autoFocusTitle={!showPickerFirst}
             description={description}
             onDescriptionChange={setDescription}
             descriptionPlaceholder="Optional details, links, checklist items..."

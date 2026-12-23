@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "react";
+import { revealField } from "@/components/ui/full-screen-panel";
 
 export const TASK_TITLE_REQUIRED_MESSAGE = "Task title is required.";
 
@@ -21,6 +22,8 @@ export function useTaskTitleField(initial = "") {
     setTouched(true);
     if (title.trim()) return true;
     ref.current?.focus();
+    // Already focused but scrolled out of view: focus() alone would not bring it back.
+    revealField(ref.current);
     return false;
   }, [title]);
 
