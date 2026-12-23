@@ -158,6 +158,9 @@ export const ArchiveEditDialog: React.FC<ArchiveEditDialogProps> = ({
     defaultValues: { date: "", startTime: "", endTime: "", notes: "" },
   });
   const { isDirty: dayFormIsDirty } = dayForm.formState;
+  // Reading `errors` subscribes this component to it, so an error raised while
+  // the summary editor is collapsed is still there when the editor mounts.
+  void dayForm.formState.errors;
 
   const [tasks, setTasks] = useState<Task[]>([]);
 

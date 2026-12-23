@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from "vitest";
 import { render } from "@testing-library/react";
 import { act } from "react";
 import { BackgroundTimerNotifier } from "./BackgroundTimerNotifier";
@@ -24,7 +24,7 @@ function setHidden(hidden: boolean) {
 
 describe("BackgroundTimerNotifier", () => {
 	let originalTitle: string;
-	let notificationSpy: ReturnType<typeof vi.fn>;
+	let notificationSpy: Mock<(title: string, options?: NotificationOptions) => void>;
 
 	beforeEach(() => {
 		vi.useRealTimers();

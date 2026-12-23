@@ -129,7 +129,7 @@ Certain transitive dependencies are pinned as direct `devDependencies` to enforc
 
 | Package | Pinned version | CVE / reason |
 |---|---|---|
-| `hono` | `4.12.25` | CORS credential reflection, path traversal, Lambda header issues |
+| `hono` | `4.13.21` | CORS credential reflection, path traversal, Lambda header issues |
 | `form-data` | `4.0.6` | CRLF injection via unescaped multipart field names |
 
 ### Build Tool Security
@@ -138,8 +138,8 @@ Major version upgrades performed to resolve known CVEs in dev toolchain (dev-onl
 
 | Package | From | To | Severity |
 |---|---|---|---|
-| `vitest` | 1.6.1 | 3.2.6 | Critical — arbitrary file read/execute via UI server |
-| `vite` | 5.4.21 | 6.4.3 | High — `server.fs.deny` bypass on Windows |
+| `vitest` | 1.6.1 | 5.1.1 | Critical — arbitrary file read/execute via UI server; `tinypool` remote code execution |
+| `vite` | 5.4.21 | 8.3.8 | Critical — remote code execution on a network-exposed dev server (GHSA-p4f5-76q4-ffq7) |
 | `react-router-dom` | ^6.30.3 | ^6.30.4 | Medium — open redirect via protocol-relative URL |
 
 ### pnpm Build Script Allowlist

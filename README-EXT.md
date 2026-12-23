@@ -375,8 +375,8 @@ See [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md) and [docs/SECURITY.md](docs
 
 | Category     | Technology                                  |
 | ------------ | ------------------------------------------- |
-| UI Framework | React 18 + TypeScript 5.9                   |
-| Build        | Vite 6 + SWC                                |
+| UI Framework | React 19 + TypeScript 5.9                   |
+| Build        | Vite 8 + SWC                                |
 | Routing      | React Router 6                              |
 | Styling      | Tailwind CSS 4 + Radix UI + shadcn/ui       |
 | Icons        | Radix Icons (primary), Lucide (fallback)    |

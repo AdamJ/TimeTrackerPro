@@ -147,8 +147,8 @@ export const KanbanBoardControls: React.FC<KanbanBoardControlsProps> = ({
             {/* Phones have no room for the chips, so the count says filters are on. */}
             {chips.length > 0 && (
               <Badge variant="secondary" className="tabular-nums">
-                {chips.length}
-                <span className="sr-only"> active</span>
+                {chips.length}{" "}
+                <span className="sr-only">active</span>
               </Badge>
             )}
           </Button>
