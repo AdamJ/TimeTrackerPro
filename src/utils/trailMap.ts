@@ -66,6 +66,27 @@ export const FORM_PHONE_MAP: TrailMapShape = {
   route: [p(378, 136), p(320, 150), p(345, 96), p(288, 74)],
 };
 
+/** The same hills behind the running task in the sidebar, and above the phone tab bar. */
+export const NAV_MAP: TrailMapShape = {
+  width: 216,
+  height: 120,
+  peak: p(168, 74),
+  step: 10,
+  bands: 9,
+  flatShare: 0.6,
+  route: [p(206, 14), p(196, 50), p(140, 34), p(168, 76)],
+};
+
+export const NAV_BAR_MAP: TrailMapShape = {
+  width: 390,
+  height: 58,
+  peak: p(312, 24),
+  step: 14,
+  bands: 8,
+  flatShare: 0.55,
+  route: [p(410, 52), p(370, 60), p(350, 20), p(312, 26)],
+};
+
 const CONTOUR_POINTS = 40;
 
 /** One closed contour line around the peak, smoothed through its points. */

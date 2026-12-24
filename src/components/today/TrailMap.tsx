@@ -3,6 +3,8 @@ import {
   DESKTOP_MAP,
   FORM_MAP,
   FORM_PHONE_MAP,
+  NAV_BAR_MAP,
+  NAV_MAP,
   PHONE_MAP,
   contourBands,
   placeTrailStops,
@@ -85,4 +87,9 @@ export const NextStopMap: React.FC<TrailMapProps> = (props) => (
     <MapDrawing map={FORM_MAP} size="wide" next {...props} />
     <MapDrawing map={FORM_PHONE_MAP} size="narrow" next {...props} />
   </>
+);
+
+/** A small crop of the same trail for the running task in the navigation. */
+export const NavMap: React.FC<TrailMapProps & { placement: "sidebar" | "bar" }> = ({ placement, ...props }) => (
+  <MapDrawing map={placement === "sidebar" ? NAV_MAP : NAV_BAR_MAP} size="wide" {...props} />
 );

@@ -60,7 +60,7 @@ For the main overview, see [README.md](README.md).
 - Manage projects and rates via **Archive → Projects**.
 - Customize categories on the **Categories** page.
 - Export data via **Archive → Export**.
-- Print your current day's tasks via the Print button in the sidebar footer (web/PWA and Tauri desktop).
+- Print your current day's tasks with your browser's print command.
 
 **Morning:**
 
@@ -119,16 +119,16 @@ The layout adapts below the `md` breakpoint (768px):
 
 - **Task Board** — shows one status column at a time. Pick To Do, In Progress, Blocked, or Done from the tab bar (each shows a live count), or swipe left or right on the column. The last tab you used is remembered on that device. The **Filter** button (with a count of active filters) and the **Display** menu (sort, grouping, and which badges the cards show) sit under the tabs. In the table view that menu is named **Sort**.
 - **Forms and dialogs** — every form, confirmation, and alert opens full screen, sized to the visible area so the on-screen keyboard never covers the fields, with Cancel and the main action side by side at the bottom of the screen. The field you are typing in scrolls clear of the buttons, even on very short screens such as a foldable's outer display. On larger screens they are the usual centered dialogs.
-- **Navigation** — a compact bottom bar for Home, Tasks, Archive, and Settings (plus Report when signed in). Everything else is in the sidebar, opened from the menu button in the header; close it with its Close button, by tapping outside it, or by choosing a page.
+- **Navigation** — a tab bar for Dashboard, Tasks, Initiatives, and Archive. **More** opens everything else: Weekly Report (signed in), Search, Settings, Support, save status, and your account. While a task is being timed, it shows above the tabs on every page but the Dashboard; tap it to go back there.
 - **Touch targets** — on touch devices (including tablets) buttons and fields are at least 44×44 px; with a mouse they keep their compact size at any window width.
-- **Safe areas** — the bottom bar, sidebar, sheets, and dialogs keep clear of the notch, status bar, and home indicator when installed as a PWA.
+- **Safe areas** — the tab bar, sheets, and dialogs keep clear of the notch, status bar, and home indicator when installed as a PWA.
 
 ### Sidebar Footer
 
-The sidebar footer contains two key elements:
+Above Settings and Support, the task being timed shows with its time on every page but the Dashboard; select it to go back there. Below them:
 
-- **Sync Status** — shows sync state (connected/syncing/unsaved) with a refresh button. In guest mode or when changes are saved, it shows a checkmark; when unsaved changes exist, it shows a warning icon and prompts to save. Clicking triggers a manual sync to Supabase.
-- **Print** — triggers `window.print()` for quick printing of the current day's tasks and summary.
+- **Save status** — signed in, it shows saved, saving, or unsaved changes, and pressing it saves now. In guest mode it says the data is saved on this device.
+- **Account** — sign in, or your email with Sign Out.
 
 ### Project Management
 
@@ -145,7 +145,7 @@ Projects enable automatic revenue calculation, per-client invoice exports, and a
 
 ### Initiatives
 
-**Initiatives** (under Planning in the sidebar, or the command palette) is where you plan outcomes for your projects and see the work on your Task board add up toward them. Each project card's **Initiatives** link opens this page filtered to that project.
+**Initiatives** (in the navigation, or the command palette) is where you plan outcomes for your projects and see the work on your Task board add up toward them. Each project card's **Initiatives** link opens this page filtered to that project.
 
 1. Click **New initiative** and choose a **Project** (pre-filled when the page is filtered to one), then enter a name, an optional goal, an optional start date, and a deadline: either a specific date or a calendar quarter (shown on the timeline as that quarter's last day). The deadline pickers open pre-filled with today's date (specific date) or the current year (quarter), and the start date is left blank. The deadline can't fall before the start date. Leaving the start date blank uses the date the initiative was created; setting one lets you log past or future-dated work.
 2. Status (Not started / In progress / On hold / Blocked / Done / Cancelled) is set manually; new initiatives start as Not started and the status field is editable once an initiative exists. **On hold** is a deliberate pause and **Blocked** means waiting on something else. **Cancelled** is for dropped work: like Done, it no longer counts as active, is never flagged at risk, and isn't offered when linking new tasks, but its history stays.
@@ -265,13 +265,13 @@ Browser print shortcuts (Cmd/Ctrl+P) produce the same document, and the saved PD
 
 **Offline Capability:** All features work without internet; data syncs automatically when the connection is restored.
 
-**Mobile Optimized:** Compact bottom navigation, 44×44 px minimum touch targets on touch devices (keyed to `pointer: coarse`, so tablets are included), safe-area support for notched devices, full-screen forms and dialogs that stay above the on-screen keyboard, a one-column Task Board with swipeable tabs, responsive layout, and a native OS picker (instead of an in-page popover) for dropdowns like category/project/client selection. See [Using Timetraked on a Phone](#using-timetraked-on-a-phone).
+**Mobile Optimized:** Bottom tab bar, 44×44 px minimum touch targets on touch devices (keyed to `pointer: coarse`, so tablets are included), safe-area support for notched devices, full-screen forms and dialogs that stay above the on-screen keyboard, a one-column Task Board with swipeable tabs, responsive layout, and a native OS picker (instead of an in-page popover) for dropdowns like category/project/client selection. See [Using Timetraked on a Phone](#using-timetraked-on-a-phone).
 
 **Seamless Updates:** New versions install automatically with a refresh prompt; no data is lost.
 
 **Native-Like Experience:** Standalone window, app icon, splash screen on launch.
 
-**Sidebar Footer:** Floating sidebar variant with icon-only collapse; footer contains Sync Status (refresh button with state indicators) and Print button for quick printing.
+**Sidebar Footer:** Collapses to icons; the footer holds the running task, Settings, Support, save status, and account.
 
 ---
 
@@ -431,7 +431,7 @@ Every create/edit form uses the `FormDialog` shell: a modal dialog around a `noV
 - Touch-target minimums key off the input device, not the viewport: `@media (pointer: coarse)` in `public/pwa.css` and Tailwind's `pointer-coarse:` variant in components.
 - `public/pwa.css` is unlayered, so its rules beat Tailwind utilities (a mobile `textarea { min-height }` overrides `min-h-*`); size textareas with `rows`.
 - A button that hides its text on small screens keeps an accessible name with `<span className="sr-only sm:not-sr-only">` (never `hidden sm:block`).
-- Fixed or overlay UI uses `env(safe-area-inset-*)` and sits above the bottom nav with `bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))]`.
+- Fixed or overlay UI uses `env(safe-area-inset-*)` and sits above the bottom nav with `bottom-[calc(var(--mobile-nav-clearance)+env(safe-area-inset-bottom,0px))]`.
 - `cn()` relies on `tailwind-merge` v3, which understands Tailwind 4 syntax such as `w-(--var)`.
 
 ### Data Flow
@@ -469,7 +469,7 @@ Precache:      App shell (HTML, CSS, JS, icons)
 src/
 ├── components/
 │   ├── ui/                       # Base components (50+ files, including adaptive-dialog, kbd, command, full-screen-panel)
-│   ├── AppSidebar.tsx            # Collapsible sidebar nav (replaces top Navigation)
+│   ├── AppSidebar.tsx            # Navigation from `md` up
 │   ├── ArchiveEditDialog.tsx
 │   ├── ArchiveFilter.tsx
 │   ├── ArchiveItem.tsx
@@ -493,7 +493,8 @@ src/
 │   ├── KanbanColumn.tsx
 │   ├── KeyboardShortcutsDialog.tsx # "?" help dialog listing shortcuts (uses ui/kbd)
 │   ├── MarkdownDisplay.tsx
-│   ├── MobileNav.tsx
+│   ├── MobileNav.tsx             # Phone tab bar and its More panel
+│   ├── navigation/               # Shared nav rows, page list, running task link
 │   ├── Navigation.tsx
 │   ├── NewTaskForm.tsx
 │   ├── PageLayout.tsx             # Delegates title/badge/actions to PageTitleContext
@@ -692,7 +693,7 @@ import { MyFeature } from "@/components/MyFeature";
 const MyPage = lazy(() => import("./pages/MyPage"));
 // 3. Add route
 <Route path="/mypage" element={<MyPage />} />
-// 4. Add navigation link in AppSidebar.tsx
+// 4. Add navigation link in components/navigation/navItems.ts
 ```
 
 **New context method:**

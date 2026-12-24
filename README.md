@@ -31,7 +31,7 @@ A Progressive Web App (PWA) for time tracking built with React, TypeScript, and 
 - **Self-Hosted SQL Backend** — optionally run against your own PostgreSQL or MySQL database instead of Supabase or local storage (see [docs/SQL_BACKEND.md](docs/SQL_BACKEND.md))
 - **Project Planning View** — set a goal, status, optional start date, and deadline (date or quarter) for initiatives scoped to a project, visualized as a Roadmap-style timeline
 - **Initiatives** — plan initiatives for any project from one page, with a table or roadmap timeline view filtered by timeframe, and hours by week per initiative; group the Task board by initiative; link board tasks to them, then see each initiative's task progress, hours, deadline, and risk, how much tracked time counts toward an initiative, and where the rest went; the Full Report groups work by your initiatives too
-- **Mobile-First Interface** — every form and dialog goes full screen on phones and stays above the on-screen keyboard, the Task Board shows one status column at a time with swipeable tabs, the bottom navigation and sidebar respect notches and home indicators (and the sidebar can always be closed), and buttons and fields get 44px touch targets on touch devices
+- **Mobile-First Interface** — every form and dialog goes full screen on phones and stays above the on-screen keyboard, the Task Board shows one status column at a time with swipeable tabs, the bottom tab bar respects notches and home indicators, and buttons and fields get 44px touch targets on touch devices
 - **PWA** — installable on desktop/mobile
 
 ---
@@ -151,7 +151,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the full history of changes.
 - **Backdated entry creation** — "Add Past Entry" button on Archive page opens a multi-step dialog to log tasks for any past date
 - **Kanban planning board** — drag-and-drop task planning view (`KanbanBoard`, `KanbanColumn`, `PlannedTaskCard`); start the day (and a task) straight from the board with each card's one-click Start/Resume button, or pick a planned task from the Dashboard's empty-day card (`PlannedTaskPicker`); sort and filter controls (by date or title, and by project/client/category) apply across all columns and persist to `localStorage`; on phones the board shows one column at a time with swipeable tabs; a **Table** view (`TaskTable`) lists every task with multi-select and bulk edit of project, client, status, and category
 - Persistent report summaries saved to localStorage; markdown preview/export in the report output panel
-- `AppSidebar` collapsible sidebar navigation with live session timer; `PageTitleContext` decouples page header state from layout
+- `AppSidebar` collapsible sidebar (a tab bar on phones) with the running task on every page but the Dashboard; `PageTitleContext` decouples page header state from layout
 
 ---
 

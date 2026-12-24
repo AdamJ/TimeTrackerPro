@@ -21,14 +21,10 @@ import { MobileNav } from "@/components/MobileNav";
 import { AppSidebar } from "@/components/AppSidebar";
 import { CommandPalette } from "@/components/CommandPalette";
 import { KeyboardShortcutsDialog } from "@/components/KeyboardShortcutsDialog";
-import { Button } from "@/components/ui/button";
-import { Keyboard, Search } from "lucide-react";
 import {
   SidebarInset,
   SidebarProvider,
-  SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { Separator } from "./components/ui/separator";
 import { toast } from "@/hooks/use-toast";
 
 // Lazy load pages for code splitting
@@ -64,7 +60,7 @@ const AppShell = () => {
   const [showCommandPalette, setShowCommandPalette] = useState(false);
   const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
 
-  const openCommandPalette = () => setShowCommandPalette(true);
+  const openCommandPalette = useCallback(() => setShowCommandPalette(true), []);
   const openShortcutsHelp = () => setShowShortcutsHelp(true);
 
   const handleSave = useCallback(async () => {
@@ -96,7 +92,7 @@ const AppShell = () => {
 
   return (
     <SidebarProvider
-      style={{ "--sidebar-width": "19rem" } as React.CSSProperties}
+      style={{ "--sidebar-width": "15.5rem", "--sidebar-width-icon": "4.5rem" } as React.CSSProperties}
     >
       <a
         href="#main-content"
@@ -104,41 +100,13 @@ const AppShell = () => {
       >
         Skip to content
       </a>
-      <AppSidebar />
-      <SidebarInset>
-        <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 px-4 py-1">
-          <SidebarTrigger className="-ml-1" />
-          <Separator
-            orientation="vertical"
-            className="mx-2 hidden data-[orientation=vertical]:h-4 md:block"
-          />
-          <h1 className="min-w-0 text-base font-medium">{title}</h1>
+      <AppSidebar onOpenSearch={openCommandPalette} />
+      {/* min-w-0 lets wide tables scroll inside the page. Without it they widen the page and push the More tab off the screen. */}
+      <SidebarInset className="min-w-0">
+        <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3 pb-1 md:px-6 md:pt-5">
+          <h1 data-slot="page-title">{title}</h1>
           {badge}
           <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="hidden size-7 md:inline-flex"
-              onClick={openCommandPalette}
-              aria-label="Command palette"
-              title="Command palette (Cmd/Ctrl+K)"
-              >
-              <Search className="size-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="hidden size-7 md:inline-flex"
-              onClick={openShortcutsHelp}
-              aria-label="Keyboard shortcuts"
-              title="Keyboard shortcuts (?)"
-              >
-              <Keyboard className="size-4" />
-            </Button>
-            <Separator
-              orientation="vertical"
-              className="mx-2 hidden data-[orientation=vertical]:h-4 md:block"
-            />
             {actions}
           </div>
         </header>
@@ -166,10 +134,12 @@ const AppShell = () => {
           </Routes>
         </main>
       </SidebarInset>
+      <MobileNav onOpenSearch={openCommandPalette} />
       <CommandPalette
         open={showCommandPalette}
         onOpenChange={setShowCommandPalette}
         onSave={handleSave}
+        onOpenShortcutsHelp={openShortcutsHelp}
       />
       <KeyboardShortcutsDialog open={showShortcutsHelp} onOpenChange={setShowShortcutsHelp} />
     </SidebarProvider>
@@ -187,7 +157,6 @@ const App = () => (
             <BrowserRouter>
               <Suspense fallback={<PageLoader />}>
                 <AppShell />
-                <MobileNav />
               </Suspense>
             </BrowserRouter>
             <InstallPrompt />

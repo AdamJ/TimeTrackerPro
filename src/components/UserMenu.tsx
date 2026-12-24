@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
-import { UserLock, LogOut, UserCircle, LockOpenIcon, ChevronsUpDown } from 'lucide-react';
+import { UserLock, LogOut, UserCircle, ChevronsUpDown } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,7 +10,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from './ui/sidebar';
+import { useSidebar } from '@/components/ui/sidebar';
+import { NavButton } from '@/components/navigation/NavRow';
 import { SignOutDialog } from '@/components/SignOutDialog';
 import { toast } from '@/hooks/use-toast';
 
@@ -37,39 +38,25 @@ export const UserMenu: React.FC<UserMenuProps> = ({ onSignInClick }) => {
 
   if (!isAuthenticated) {
     return (
-      <SidebarMenuItem>
-        <SidebarMenuButton
-          onClick={onSignInClick}
-          className="hover:cursor-pointer"
-        >
-          <UserLock className="h-4 w-4" />
-          <span className="d-none">Sign In</span>
-        </SidebarMenuButton>
-      </SidebarMenuItem>
+      <li>
+        <NavButton icon={<UserLock aria-hidden="true" />} label="Sign In" onClick={onSignInClick} />
+      </li>
     );
   }
 
   return (
-    <SidebarMenuItem>
+    <li>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <SidebarMenuButton
-            size="lg"
-            className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-          >
-            <UserCircle className="size-4" />
-            <div className="grid flex-1 text-left text-sm leading-tight">
-              <span className="truncate font-medium">{user?.email}</span>
-              {/* <span className="truncate text-xs text-muted-foreground">
-                {user.email}
-              </span> */}
-            </div>
-            <ChevronsUpDown className="ml-auto size-4" />
-          </SidebarMenuButton>
+          <NavButton
+            icon={<UserCircle aria-hidden="true" />}
+            label={user?.email}
+            trailing={<ChevronsUpDown aria-hidden="true" data-slot="nav-row-trailing" />}
+          />
         </DropdownMenuTrigger>
         <DropdownMenuContent
-          className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
-          side={isMobile ? "bottom" : "right"}
+          className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg max-md:z-[70]"
+          side={isMobile ? "top" : "right"}
           align="end"
           sideOffset={4}
         >
@@ -95,6 +82,6 @@ export const UserMenu: React.FC<UserMenuProps> = ({ onSignInClick }) => {
         </DropdownMenuContent>
       </DropdownMenu>
       <SignOutDialog open={confirmOpen} onOpenChange={setConfirmOpen} onSignOut={handleSignOut} />
-    </SidebarMenuItem>
+    </li>
   );
 };
