@@ -300,24 +300,22 @@ export const KanbanBoard: React.FC = () => {
         value={activeStatus}
         onValueChange={(value) => setActiveStatus(value as PlannedTaskStatus)}
       >
+        {controls}
         <TabsList
           aria-label="Task status"
-          className="mb-4 grid h-auto w-full grid-cols-4"
+          className="mb-4 grid h-auto w-full grid-cols-[1fr_1.25fr_1fr_1fr] gap-[3px] rounded-(--button-radius) border bg-transparent p-0.5"
         >
           {COLUMNS.map(({ status, title }) => (
             <TabsTrigger
               key={status}
               value={status}
-              className="flex-col gap-0.5 whitespace-normal px-1 text-center text-xs leading-tight"
+              className="min-h-13 flex-col whitespace-normal rounded-[9px] px-1 py-1 text-center text-sm font-semibold leading-tight data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=active]:shadow-none"
             >
               <span>{title}</span>
-              <span className="tabular-nums text-muted-foreground">
-                {tasksByStatus(status).length}
-              </span>
+              <span className="font-medium tabular-nums">{tasksByStatus(status).length}</span>
             </TabsTrigger>
           ))}
         </TabsList>
-        {controls}
         {filteredOutBanner}
         {/* pan-y hands horizontal gestures to the swipe handlers; the min height
             keeps a near-empty column easy to swipe. */}
@@ -334,18 +332,20 @@ export const KanbanBoard: React.FC = () => {
                 slideDirection === -1 && "slide-in-from-left-8",
               )}
             >
-              <KanbanColumn
-                status={status}
-                title={title}
-                tasks={tasksByStatus(status)}
-                isDayStarted={isDayStarted}
-                isDayStale={isDayStale}
-                emptyMessage={emptyMessage}
-                hiddenCount={status === "done" ? hiddenDoneCount : 0}
-                onShowAll={() => setDoneRange("all")}
-                groups={groupsByStatus(status)}
-                hiddenBadges={hiddenBadges}
-              />
+              <div data-slot="task-sheet">
+                <KanbanColumn
+                  status={status}
+                  title={title}
+                  tasks={tasksByStatus(status)}
+                  isDayStarted={isDayStarted}
+                  isDayStale={isDayStale}
+                  emptyMessage={emptyMessage}
+                  hiddenCount={status === "done" ? hiddenDoneCount : 0}
+                  onShowAll={() => setDoneRange("all")}
+                  groups={groupsByStatus(status)}
+                  hiddenBadges={hiddenBadges}
+                />
+              </div>
             </TabsContent>
           ))}
         </div>
@@ -357,22 +357,24 @@ export const KanbanBoard: React.FC = () => {
     <>
       {controls}
       {filteredOutBanner}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {COLUMNS.map(({ status, title }) => (
-          <KanbanColumn
-            key={status}
-            status={status}
-            title={title}
-            tasks={tasksByStatus(status)}
-            isDayStarted={isDayStarted}
-            isDayStale={isDayStale}
-            emptyMessage={emptyMessage}
-            hiddenCount={status === "done" ? hiddenDoneCount : 0}
-            onShowAll={() => setDoneRange("all")}
-            groups={groupsByStatus(status)}
-            hiddenBadges={hiddenBadges}
-          />
-        ))}
+      <div data-slot="task-sheet">
+        <div data-slot="board-columns">
+          {COLUMNS.map(({ status, title }) => (
+            <KanbanColumn
+              key={status}
+              status={status}
+              title={title}
+              tasks={tasksByStatus(status)}
+              isDayStarted={isDayStarted}
+              isDayStale={isDayStale}
+              emptyMessage={emptyMessage}
+              hiddenCount={status === "done" ? hiddenDoneCount : 0}
+              onShowAll={() => setDoneRange("all")}
+              groups={groupsByStatus(status)}
+              hiddenBadges={hiddenBadges}
+            />
+          ))}
+        </div>
       </div>
     </>
   );

@@ -6,6 +6,7 @@ import { BriefcaseIcon } from "lucide-react";
 const mockSetTitle = vi.fn();
 const mockSetActions = vi.fn();
 const mockSetBadge = vi.fn();
+const mockSetDescription = vi.fn();
 
 vi.mock("@/hooks/usePageTitle", () => ({
   usePageTitle: () => ({
@@ -15,6 +16,8 @@ vi.mock("@/hooks/usePageTitle", () => ({
     setTitle: mockSetTitle,
     setActions: mockSetActions,
     setBadge: mockSetBadge,
+    description: null,
+    setDescription: mockSetDescription,
   }),
 }));
 
@@ -23,6 +26,7 @@ describe("PageLayout", () => {
     mockSetTitle.mockClear();
     mockSetActions.mockClear();
     mockSetBadge.mockClear();
+    mockSetDescription.mockClear();
   });
 
   it("renders children", () => {
@@ -39,6 +43,11 @@ describe("PageLayout", () => {
     const btn = <button>Add</button>;
     render(<PageLayout title="Projects" actions={btn}><p>x</p></PageLayout>);
     expect(mockSetActions).toHaveBeenCalledWith(btn);
+  });
+
+  it("calls setDescription with the line under the title on mount", () => {
+    render(<PageLayout title="Tasks" description="2 open"><p>x</p></PageLayout>);
+    expect(mockSetDescription).toHaveBeenCalledWith("2 open");
   });
 
   it("accepts icon prop without error", () => {

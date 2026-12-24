@@ -7,6 +7,7 @@ import {
 	DialogDescription,
 	DialogFooter,
 } from "@/components/ui/dialog";
+import { ReturnFocus } from "@/components/ReturnFocus";
 import { Button } from "@/components/ui/button";
 
 interface DeleteConfirmationDialogProps {
@@ -22,6 +23,7 @@ export const DeleteConfirmationDialog: React.FC<
 	return (
 		<Dialog open={isOpen} onOpenChange={onClose}>
 			<DialogContent>
+				<ReturnFocus />
 				<DialogHeader>
 					<DialogTitle>Delete Task</DialogTitle>
 					<DialogDescription>

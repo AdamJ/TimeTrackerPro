@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **New look for the Tasks page.** The board and the table are each one ruled sheet instead of cards inside tinted columns. Every status has a sign with its own shape, the task you're timing is highlighted and says **Timing now** (it no longer offers Resume), and categories show as painted markers. The number of open and in-progress tasks sits under the page title. Table rows get the same More menu as cards, project and client share a column, and the selection bar turns dark with an **Edit N tasks** button. The board shows two columns on tablets and four when there is room; phones keep one status at a time, with the tabs now directly above the list. To adjust the look, change the tokens at the top of `src/styles/tasks.css`
+  — `src/styles/tasks.css` (new), `src/components/{PlannedTaskActions,StatusSign}.tsx` (new), `src/components/{KanbanBoard,KanbanBoardControls,KanbanColumn,PlannedTaskCard,TaskTable}.tsx`, `src/hooks/useLongPressMenu.ts` (new), `src/components/PageLayout.tsx` (`description`), `src/pages/TaskList.tsx`; `src/utils/colorUtils.ts` removed (unused)
 - **New navigation.** The sidebar is one flat list with **Archive** added and **Search** at the top, and a painted marker shows the current page. Phones get a full-width tab bar (Dashboard, Tasks, Initiatives, Archive, and **More**) in place of the floating bar and slide-out sidebar; More holds Weekly Report, Search, Settings, Support, save status, and your account. The task being timed now shows in the navigation on every page but the Dashboard and links back to it. Page titles are larger, and the Dashboard's title is the date while a day is open. The keyboard shortcuts button moved from the header into the command palette (`?` still works). To adjust the look, change the tokens at the top of one file. No Supabase or schema changes
   — `src/components/{AppSidebar,MobileNav,SyncStatus,UserMenu,CommandPalette}.tsx`, `src/components/navigation/` (new), `src/styles/navigation.css` (new), `src/components/today/TrailMap.tsx`, `src/utils/trailMap.ts`, `src/App.tsx`, `src/pages/Index.tsx`, `public/pwa.css`
 - **Start new task has the map on top and shows your board.** The form opens under a contour map with today's trail and says which task's timer will stop. A New task / From your board switch replaces the dropdown, and board tasks show as a list with their project and status, in progress first. The task you're already timing is left out. The map shrinks when a phone's keyboard is open
@@ -168,6 +170,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Keyboard focus is no longer lost when a dialog closes.** Closing a create, edit, or delete dialog sent focus to the top of the page; it now returns to the button that opened it
+  — `src/components/ReturnFocus.tsx` (new), `src/components/{FormDialog,DeleteConfirmationDialog,CommandPalette,PlannedTaskActions}.tsx`
 - Pages with wide tables no longer stretch past the screen on phones. The Archive page was about 100px too wide; its table now scrolls inside the card
   — `src/App.tsx`
 - Closing the command palette puts focus back where it was instead of at the top of the page

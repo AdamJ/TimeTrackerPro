@@ -1,8 +1,8 @@
-import React, { useRef, useState } from "react";
+import React, { useState } from "react";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import type { Task } from "@/contexts/TimeTrackingContext";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useLongPress } from "@/hooks/useLongPress";
+import { useLongPressMenu } from "@/hooks/useLongPressMenu";
 import { Button } from "@/components/ui/button";
 import {
   ContextMenu,
@@ -38,23 +38,7 @@ export const TaskActions: React.FC<TaskActionsProps> = ({ task, onDelete, childr
   const isMobile = useIsMobile();
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const triggerRef = useRef<HTMLDivElement>(null);
-  const pressPointRef = useRef({ clientX: 0, clientY: 0 });
-
-  const { onPointerDown: startLongPress, ...longPressHandlers } = useLongPress(() => {
-    triggerRef.current?.dispatchEvent(
-      new MouseEvent("contextmenu", { bubbles: true, cancelable: true, ...pressPointRef.current }),
-    );
-  });
-
-  // A press on a button, or inside a menu portaled out of this row, is not a
-  // long press on the row.
-  const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    const target = event.target as Element;
-    if (!event.currentTarget.contains(target) || target.closest("button, a")) return;
-    pressPointRef.current = { clientX: event.clientX, clientY: event.clientY };
-    startLongPress();
-  };
+  const longPressHandlers = useLongPressMenu<HTMLDivElement>();
 
   const openEdit = () => setShowEditDialog(true);
   const openDelete = () => setShowDeleteDialog(true);
@@ -115,7 +99,7 @@ export const TaskActions: React.FC<TaskActionsProps> = ({ task, onDelete, childr
     <>
       <ContextMenu>
         <ContextMenuTrigger asChild>
-          <div ref={triggerRef} {...longPressHandlers} onPointerDown={handlePointerDown}>
+          <div {...longPressHandlers}>
             {children(<div data-slot="task-actions">{actions}</div>)}
           </div>
         </ContextMenuTrigger>

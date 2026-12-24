@@ -3,7 +3,6 @@ import { PageLayout } from "@/components/PageLayout";
 import { KanbanBoard } from "@/components/KanbanBoard";
 import { PlannedTaskDialog } from "@/components/PlannedTaskDialog";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { CirclePlay, Plus } from "lucide-react";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
 import { toast } from "@/hooks/use-toast";
@@ -14,10 +13,8 @@ const TaskList = () => {
   // An ended-but-unposted day (tasks present, not started) must be posted or
   // discarded from the Dashboard before a new one can begin.
   const canStartDay = !isDayStarted && tasks.length === 0;
-  const pageBadge = useMemo(
-    () => <Badge variant="outline">{plannedTasks.length}</Badge>,
-    [plannedTasks.length]
-  );
+  const openCount = plannedTasks.filter((t) => t.status !== "done").length;
+  const inProgressCount = plannedTasks.filter((t) => t.status === "in_progress").length;
   const openNewTaskSheet = useCallback(() => setShowNewTaskSheet(true), []);
   const handleStartDay = useCallback(() => {
     startDay();
@@ -27,13 +24,13 @@ const TaskList = () => {
     () => (
       <div className="flex items-center gap-2">
         {canStartDay && (
-          <Button onClick={handleStartDay} size="sm" variant="outline">
-            <CirclePlay className="w-4 h-4 mr-1" />
+          <Button onClick={handleStartDay} variant="outline">
+            <CirclePlay aria-hidden="true" />
             Start Day
           </Button>
         )}
-        <Button onClick={openNewTaskSheet} size="sm">
-          <Plus className="w-4 h-4 mr-1" />
+        <Button onClick={openNewTaskSheet}>
+          <Plus aria-hidden="true" />
           New Task
         </Button>
       </div>
@@ -43,7 +40,7 @@ const TaskList = () => {
   return (
     <PageLayout
       title="Tasks"
-      badge={pageBadge}
+      description={`${openCount} open, ${inProgressCount} in progress`}
       actions={pageActions}
     >
       <div className="max-w-7xl mx-auto pt-4 pb-6 px-4 md:p-6">

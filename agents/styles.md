@@ -29,7 +29,7 @@ Radix for behavior, our components for appearance.
 
 - Text needs 4.5:1 contrast on its background. `text-chart-2` passes on `bg-background` (5.1:1) but not on `bg-secondary` or `bg-muted` (4.25:1), so use it there for icons only.
 - Never signal a state with color alone. Pair it with text or an icon.
-- For a color a person picks (categories), choose the text color with `getReadableTextColor` from `@/utils/colorUtils`.
+- For a color a person picks (categories), show a blaze (`data-slot="blaze"`, colored through `--blaze`) next to the name. Don't put text on that color.
 - Dark token values exist in `src/index.css`, but nothing in the app turns dark mode on yet.
 
 ## Typography and spacing

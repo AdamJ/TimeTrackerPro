@@ -1,0 +1,450 @@
+/* The Tasks page: the bar above it, the board, and the table, both drawn as one
+   ruled sheet. Change the tokens at the top first. Parts are selected by
+   `data-slot`. This sits in the components layer, so a Tailwind utility on an
+   element still wins. The colored category blaze is drawn in `today.css`. */
+
+@layer components {
+  [data-slot="task-sheet"] {
+    --sheet-radius: 20px;
+    --sheet-border: 2px solid var(--border);
+    --sheet-shadow: 8px 8px 0 0 var(--shadow-deep);
+    --sheet-shadow-size: 8px;
+    --sheet-margin-line: 2px solid var(--primary);
+    --sheet-gutter: 1.125rem;
+    --sheet-highlight: var(--muted);
+    /* The hand-drawn line between tasks. Three of them, so a column doesn't repeat. */
+    --sheet-rule-color: var(--border);
+    --rule-1: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 10' preserveAspectRatio='none'%3E%3Cpath d='M0 5Q40 7.5 80 5.6T160 4.6T240 5.4T320 5' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3C/svg%3E");
+    --rule-2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 10' preserveAspectRatio='none'%3E%3Cpath d='M0 5Q50 2.8 110 5T210 5.8T320 5' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3C/svg%3E");
+    --rule-3: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 10' preserveAspectRatio='none'%3E%3Cpath d='M0 5Q30 6.6 90 4.6T190 6T260 4.2T320 5' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3C/svg%3E");
+    /* One slow bend, for the table's short pieces. */
+    --rule-up: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 10' preserveAspectRatio='none'%3E%3Cpath d='M0 5Q160 2.6 320 5' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3C/svg%3E");
+    --rule-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 10' preserveAspectRatio='none'%3E%3Cpath d='M0 5Q160 7.4 320 5' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3C/svg%3E");
+
+    container: task-sheet / inline-size;
+    margin-right: var(--sheet-shadow-size);
+    overflow: clip;
+    border: var(--sheet-border);
+    border-radius: var(--sheet-radius);
+    background: var(--card);
+    color: var(--card-foreground);
+    box-shadow: var(--sheet-shadow);
+  }
+
+  /* ---------- Status signs ---------- */
+
+  [data-slot="status-sign"] {
+    --sign-plate: var(--card);
+    --sign-edge: var(--border);
+    --sign-mark: var(--card);
+
+    flex: none;
+    width: 18px;
+    height: 18px;
+  }
+
+  [data-slot="status-sign"][data-status="in_progress"] {
+    --sign-edge: var(--foreground);
+  }
+
+  [data-slot="status-sign"][data-status="blocked"] {
+    --sign-plate: var(--destructive);
+    --sign-edge: var(--destructive);
+  }
+
+  [data-slot="status-sign"][data-status="done"] {
+    --sign-plate: var(--trail-moss-deep);
+    --sign-edge: var(--trail-moss-deep);
+  }
+
+  [data-slot="status-sign"] [data-part="plate"] {
+    fill: var(--sign-plate);
+    stroke: var(--sign-edge);
+    stroke-width: 2;
+  }
+
+  [data-slot="status-sign"] [data-part="dot"] {
+    fill: var(--primary);
+  }
+
+  [data-slot="status-sign"] [data-part="mark"] {
+    fill: none;
+    stroke: var(--sign-mark);
+    stroke-width: 2.3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* ---------- Bar: Board / Table ---------- */
+
+  [data-slot="view-switch"] {
+    display: flex;
+    gap: 3px;
+    padding: 2px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+
+  [data-slot="view-switch-option"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-width: 44px;
+    min-height: 40px;
+    padding-inline: 0.75rem;
+    border-radius: 9px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  [data-slot="view-switch-option"]:hover {
+    background: var(--muted);
+  }
+
+  [data-slot="view-switch-option"][aria-pressed="true"] {
+    background: var(--foreground);
+    color: var(--background);
+  }
+
+  [data-slot="view-switch-option"]:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+
+  /* ---------- Board ---------- */
+
+  [data-slot="board-columns"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  [data-slot="board-columns"] > :nth-child(even) {
+    border-left: var(--sheet-margin-line);
+  }
+
+  [data-slot="board-columns"] > :nth-child(n + 3) {
+    border-top: var(--sheet-border);
+  }
+
+  @container task-sheet (width >= 54rem) {
+    [data-slot="board-columns"] {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    [data-slot="board-columns"] > :nth-child(n + 2) {
+      border-top: 0;
+      border-left: var(--sheet-margin-line);
+    }
+  }
+
+  [data-slot="board-column-title"] {
+    display: flex;
+    align-items: center;
+    gap: 0.5625rem;
+    min-height: 56px;
+    padding-inline: var(--sheet-gutter);
+    border-bottom: var(--sheet-border);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  [data-slot="board-column-count"] {
+    margin-left: auto;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted-foreground);
+  }
+
+  [data-slot="board-group-title"] {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.625rem var(--sheet-gutter);
+    border-bottom: 1px solid var(--border);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  [data-slot="board-group"] + [data-slot="board-group"] {
+    border-top: 1px solid var(--border);
+  }
+
+  [data-slot="board-column-foot"] {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 0.25rem calc(var(--sheet-gutter) - 0.75rem) 0.75rem;
+  }
+
+  [data-slot="board-empty"] {
+    padding: 1.25rem var(--sheet-gutter) 0.5rem;
+    font-size: 0.9375rem;
+    color: var(--muted-foreground);
+  }
+
+  /* ---------- A task on the board ---------- */
+
+  [data-slot="task-item"] {
+    position: relative;
+    padding: 1rem var(--sheet-gutter) 1.25rem;
+  }
+
+  [data-slot="task-item"][data-running] {
+    background: var(--sheet-highlight);
+  }
+
+  /* In the table the line is drawn cell by cell. Every piece starts and ends at
+     the same height, so they join up. */
+  :is([data-slot="task-item"], [data-slot="task-row"]):not(:last-child)::after,
+  [data-slot="task-table"] tbody tr:not(:last-child) > td::after {
+    content: "";
+    position: absolute;
+    inset: auto var(--rule-right, var(--sheet-gutter)) -5px var(--rule-left, var(--sheet-gutter));
+    z-index: 1;
+    height: 10px;
+    background: var(--sheet-rule-color);
+    mask: var(--rule, var(--rule-1)) center / 100% 100% no-repeat;
+    pointer-events: none;
+  }
+
+  :is([data-slot="task-item"], [data-slot="task-row"]):nth-child(3n + 2) {
+    --rule: var(--rule-2);
+  }
+
+  :is([data-slot="task-item"], [data-slot="task-row"]):nth-child(3n) {
+    --rule: var(--rule-3);
+  }
+
+  [data-slot="task-table"] td {
+    --rule: var(--rule-up);
+  }
+
+  [data-slot="task-table"] td:nth-child(even) {
+    --rule: var(--rule-down);
+  }
+
+  [data-slot="task-table"] td:not(:first-child) {
+    --rule-left: 0px;
+  }
+
+  [data-slot="task-table"] td:not(:last-child) {
+    --rule-right: 0px;
+  }
+
+  [data-slot="task-item-head"] {
+    display: flex;
+    align-items: flex-start;
+  }
+
+  [data-slot="task-sheet"] [data-slot="task-title"] {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--font-serif);
+    font-size: 1.125rem;
+    font-weight: 600;
+    font-variant-numeric: lining-nums;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  [data-slot="task-title"] > [data-slot="button"] {
+    line-height: inherit;
+  }
+
+  [data-slot="task-item"] [data-slot="task-actions"] {
+    margin: -0.6875rem -0.75rem -0.6875rem 0;
+  }
+
+  [data-slot="task-initiative"] {
+    display: inline-flex;
+    flex-basis: 100%;
+    gap: 0.4375rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  [data-slot="task-initiative"] > svg {
+    flex: none;
+    width: 15px;
+    height: 1.3125rem;
+  }
+
+  [data-slot="task-item-foot"] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    margin-top: 0.625rem;
+  }
+
+  [data-slot="task-running"] {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 600;
+  }
+
+  [data-slot="task-time"] {
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted-foreground);
+  }
+
+  [data-slot="task-item-foot"] > * + [data-slot="task-time"] {
+    margin-left: auto;
+  }
+
+  /* ---------- Table ---------- */
+
+  [data-slot="bulk-bar"] {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    /* As tall as it is with its buttons, so the rows stay put when they appear. */
+    min-height: 60px;
+    padding: 0.5rem 0.625rem 0.5rem var(--sheet-gutter);
+    border-bottom: 1px solid var(--border);
+    background: var(--card);
+    font-weight: 600;
+  }
+
+  [data-slot="bulk-bar"][data-selecting] {
+    --primary: var(--card);
+    --primary-foreground: var(--foreground);
+    --ring: var(--card);
+    --background: var(--foreground);
+
+    background: var(--foreground);
+    color: var(--card);
+  }
+
+  [data-slot="task-table"] :is(th, td) {
+    padding-inline: 0.625rem;
+  }
+
+  [data-slot="task-table"] :is(th, td):first-child {
+    width: 3.25rem;
+    padding-left: var(--sheet-gutter);
+  }
+
+  [data-slot="task-table"] :is(th, td):last-child {
+    width: 3.5rem;
+    padding-block: 0.375rem;
+  }
+
+  [data-slot="task-table"] td {
+    position: relative;
+    height: 64px;
+    font-size: 0.9375rem;
+  }
+
+  [data-slot="task-status"] {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    white-space: nowrap;
+  }
+
+  [data-slot="task-client"][data-stacked] {
+    display: block;
+    font-size: 0.875rem;
+    color: var(--muted-foreground);
+  }
+
+  [data-slot="task-table"] [data-slot="task-category"] {
+    vertical-align: middle;
+  }
+
+  [data-slot="task-category-inline"] {
+    display: none;
+  }
+
+  /* Not enough room for every column, so the category moves under the title. */
+  @container task-sheet (width < 54rem) {
+    [data-slot="task-table"] :is(th, td):nth-child(5) {
+      display: none;
+    }
+
+    [data-slot="task-category-inline"] {
+      display: block;
+      margin-top: 0.25rem;
+      font-size: 0.875rem;
+      color: var(--muted-foreground);
+    }
+  }
+
+  /* The same list on phones. */
+  [data-slot="task-row"] {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    padding: 0.875rem 0.25rem 0.875rem var(--sheet-gutter);
+  }
+
+  [data-slot="task-row"][data-selected] {
+    background: var(--sheet-highlight);
+  }
+
+  @media (width < 48rem) {
+    [data-slot="task-sheet"] {
+      --sheet-shadow: 6px 6px 0 0 var(--shadow-deep);
+      --sheet-shadow-size: 6px;
+      --sheet-gutter: 1rem;
+    }
+
+    [data-slot="task-sheet"] [data-slot="task-title"] {
+      font-size: 1.1875rem;
+    }
+
+    /* The tab above already names the one column that shows. */
+    [data-slot="board-column-title"] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      min-height: 0;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    [data-slot="board-column-foot"] {
+      border-top: 1px solid var(--border);
+      padding-block: 0.25rem;
+    }
+  }
+
+  /* On touch screens the title is 44px tall, which already leaves room around it. */
+  @media (pointer: coarse) {
+    [data-slot="task-item"] {
+      padding-top: 0.375rem;
+    }
+
+    [data-slot="task-item"] [data-slot="task-actions"] {
+      margin-block: 0;
+    }
+
+    [data-slot="task-row"] {
+      padding-block: 0.375rem 0.875rem;
+    }
+
+    :is([data-slot="task-item"], [data-slot="task-row"]) :is([data-slot="task-meta"], [data-slot="task-description"]) {
+      margin-top: 0.125rem;
+    }
+  }
+
+  @media print {
+    [data-slot="task-sheet"] {
+      box-shadow: none;
+    }
+  }
+}
