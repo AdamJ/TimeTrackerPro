@@ -10,7 +10,10 @@ const addClient = vi.fn();
 const persistClient = vi.fn(async () => true);
 const forceSyncToDatabase = vi.fn(async () => true);
 const projects = [{ id: "p1", name: "Website" }, { id: "p2", name: "Intranet", archived: true }];
-const clients = [{ id: "cl1", name: "Acme", archived: false, createdAt: "2026-01-01T00:00:00.000Z" }];
+const clients = [
+  { id: "cl1", name: "Acme", archived: false, createdAt: "2026-01-01T00:00:00.000Z" },
+  { id: "cl2", name: "Initech", archived: true, createdAt: "2026-01-01T00:00:00.000Z" },
+];
 
 vi.mock("@/hooks/useTimeTracking", () => ({
   useTimeTracking: () => ({
@@ -44,8 +47,8 @@ describe("ProjectDialog", () => {
 
   it("is a named, described modal dialog with a real form", () => {
     render(<ProjectDialog open onOpenChange={vi.fn()} mode="add" />);
-    const dialog = screen.getByRole("dialog", { name: "Add Project" });
-    expect(dialog).toHaveAccessibleDescription(/track time against/i);
+    const dialog = screen.getByRole("dialog", { name: "New project" });
+    expect(dialog).toHaveAccessibleDescription(/hourly rate from their project/i);
     expect(dialog.querySelector("form")).toHaveAttribute("novalidate");
     expect(screen.getByLabelText(/project name/i)).toBeRequired();
   });
@@ -54,10 +57,10 @@ describe("ProjectDialog", () => {
     const user = userEvent.setup();
     render(<ProjectDialog open onOpenChange={vi.fn()} mode="add" />);
 
-    await user.click(screen.getByRole("button", { name: "Add Project" }));
+    await user.click(screen.getByRole("button", { name: "Add project" }));
 
-    expect(await screen.findByText("Project name is required")).toBeInTheDocument();
-    expect(screen.getByText("Client name is required")).toBeInTheDocument();
+    expect(await screen.findByText("Give the project a name")).toBeInTheDocument();
+    expect(screen.getByText("Choose a client")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText(/project name/i)).toHaveFocus());
     expect(addProject).not.toHaveBeenCalled();
   });
@@ -68,9 +71,9 @@ describe("ProjectDialog", () => {
     render(<ProjectDialog open onOpenChange={onOpenChange} mode="add" />);
 
     await user.type(screen.getByLabelText(/project name/i), "Mobile app");
-    await user.selectOptions(screen.getByLabelText(/client name/i), "Acme");
+    await user.selectOptions(screen.getByLabelText("Client"), "Acme");
     await user.type(screen.getByLabelText(/hourly rate/i), "95");
-    await user.click(screen.getByRole("button", { name: "Add Project" }));
+    await user.click(screen.getByRole("button", { name: "Add project" }));
 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     expect(addProject).toHaveBeenCalledWith(
@@ -83,9 +86,9 @@ describe("ProjectDialog", () => {
     const user = userEvent.setup();
     render(<ProjectDialog open onOpenChange={vi.fn()} mode="edit" project={project} />);
 
-    expect(screen.getByRole("dialog", { name: "Edit Project" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Edit project" })).toBeInTheDocument();
     expect(screen.getByLabelText(/project name/i)).toHaveValue("Website");
-    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    await user.click(screen.getByRole("button", { name: "Save project" }));
 
     await waitFor(() => expect(updateProject).toHaveBeenCalledWith("p1", expect.objectContaining({ name: "Website", hourlyRate: 120 })));
   });
@@ -97,7 +100,7 @@ describe("ProjectDialog", () => {
     const name = screen.getByLabelText(/project name/i);
     await user.clear(name);
     await user.type(name, "intranet");
-    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    await user.click(screen.getByRole("button", { name: "Save project" }));
 
     expect(await screen.findByText("Another project already has this name")).toBeInTheDocument();
     expect(name).toHaveFocus();
@@ -109,37 +112,112 @@ describe("ProjectDialog", () => {
     const user = userEvent.setup();
     render(<ProjectDialog open onOpenChange={vi.fn()} mode="edit" project={project} />);
 
-    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    await user.click(screen.getByRole("button", { name: "Save project" }));
 
     await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Not everything was saved" })));
   });
 
-  it("Enter in the new-client field adds the client instead of submitting the project form", async () => {
+  const typeNewClient = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+    await user.selectOptions(screen.getByLabelText("Client"), "New client…");
+    const field = await screen.findByLabelText("New client");
+    await waitFor(() => expect(field).toHaveFocus());
+    await user.type(field, name);
+  };
+
+  it("adds a typed client only when the project is saved", async () => {
     const user = userEvent.setup();
     render(<ProjectDialog open onOpenChange={vi.fn()} mode="add" />);
+    await user.type(screen.getByLabelText(/project name/i), "Shop");
+    await typeNewClient(user, "Globex");
+    expect(addClient).not.toHaveBeenCalled();
 
-    await user.selectOptions(screen.getByLabelText(/client name/i), "__add_new__");
-    await user.type(screen.getByPlaceholderText("New client name"), "Globex{Enter}");
+    await user.keyboard("{Enter}");
 
-    await waitFor(() => expect(addClient).toHaveBeenCalledWith({ name: "Globex" }));
-    expect(addProject).not.toHaveBeenCalled();
-    expect(screen.getByRole("dialog", { name: "Add Project" })).toBeInTheDocument();
+    await waitFor(() => expect(addProject).toHaveBeenCalledWith(expect.objectContaining({ client: "Globex" })));
+    expect(addClient).toHaveBeenCalledExactlyOnceWith({ name: "Globex" });
+    expect(persistClient).toHaveBeenCalledOnce();
+  });
+
+  it("goes back to the list and adds nothing", async () => {
+    const user = userEvent.setup();
+    render(<ProjectDialog open onOpenChange={vi.fn()} mode="edit" project={project} />);
+    await typeNewClient(user, "Globex");
+    await user.click(screen.getByRole("button", { name: "Choose from the list" }));
+    await waitFor(() => expect(screen.getByLabelText("Client")).toHaveFocus());
+    expect(screen.getByLabelText("Client")).toHaveValue("Acme");
+    await user.click(screen.getByRole("button", { name: "Save project" }));
+
+    await waitFor(() => expect(updateProject).toHaveBeenCalledWith("p1", expect.objectContaining({ client: "Acme" })));
+    expect(addClient).not.toHaveBeenCalled();
+  });
+
+  it("uses the client in the list when its name is typed, and refuses an archived one", async () => {
+    const user = userEvent.setup();
+    render(<ProjectDialog open onOpenChange={vi.fn()} mode="edit" project={project} />);
+    await typeNewClient(user, "initech");
+    await user.click(screen.getByRole("button", { name: "Save project" }));
+    expect(await screen.findByText(/this client is archived/i)).toBeInTheDocument();
+    expect(updateProject).not.toHaveBeenCalled();
+
+    await user.clear(screen.getByLabelText("New client"));
+    await user.type(screen.getByLabelText("New client"), "acme{Enter}");
+    await waitFor(() => expect(updateProject).toHaveBeenCalledWith("p1", expect.objectContaining({ client: "Acme" })));
+    expect(addClient).not.toHaveBeenCalled();
+  });
+
+  it("focuses the client when only that is missing", async () => {
+    const user = userEvent.setup();
+    render(<ProjectDialog open onOpenChange={vi.fn()} mode="add" />);
+    await user.type(screen.getByLabelText(/project name/i), "Shop{Enter}");
+    expect(await screen.findByText("Choose a client")).toBeInTheDocument();
+    expect(screen.getByLabelText("Client")).toHaveFocus();
+  });
+
+  it("hides the rate when the project isn't billable, and keeps it", async () => {
+    const user = userEvent.setup();
+    render(<ProjectDialog open onOpenChange={vi.fn()} mode="edit" project={project} />);
+    expect(screen.getByLabelText("Hourly rate")).toHaveValue("120.00");
+    await user.click(screen.getByRole("radio", { name: "Not billable" }));
+    expect(screen.queryByLabelText("Hourly rate")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save project" }));
+
+    await waitFor(() =>
+      expect(updateProject).toHaveBeenCalledWith("p1", expect.objectContaining({ isBillable: false, hourlyRate: 120 }))
+    );
+  });
+
+  it("says that a new rate changes past days, and refuses one that isn't a number", async () => {
+    const user = userEvent.setup();
+    render(<ProjectDialog open onOpenChange={vi.fn()} mode="edit" project={project} />);
+    const rate = screen.getByLabelText("Hourly rate");
+    expect(screen.queryByText(/past days/i)).not.toBeInTheDocument();
+    await user.clear(rate);
+    await user.type(rate, "135");
+    expect(rate).toHaveAccessibleDescription("Was $120.00. Past days show revenue at the new rate too.");
+
+    await user.type(rate, " or so");
+    await user.click(screen.getByRole("button", { name: "Save project" }));
+    expect(await screen.findByText("Enter a rate like 95 or 95.50")).toBeInTheDocument();
+    expect(rate).toHaveFocus();
+    expect(updateProject).not.toHaveBeenCalled();
+  });
+
+  it("picks a named color, and keeps one from before as Custom", async () => {
+    const user = userEvent.setup();
+    render(<ProjectDialog open onOpenChange={vi.fn()} mode="edit" project={project} />);
+    expect(screen.getByRole("radio", { name: "Custom color" })).toBeChecked();
+    expect(screen.getByLabelText("Pick your own color")).toHaveValue("#3b82f6");
+
+    await user.click(screen.getByRole("radio", { name: "Teal" }));
+    expect(screen.getByRole("radiogroup", { name: "Color: Teal" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Pick your own color")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save project" }));
+    await waitFor(() => expect(updateProject).toHaveBeenCalledWith("p1", expect.objectContaining({ color: "#0b7d8a" })));
   });
 
   it("hides the report context when signed out", () => {
     render(<ProjectDialog open onOpenChange={vi.fn()} mode="add" />);
-    expect(screen.queryByLabelText(/report context/i)).not.toBeInTheDocument();
-  });
-
-  it("shows help text for the selected report context and updates it on change", async () => {
-    auth.isAuthenticated = true;
-    auth.user = { id: "u1", user_metadata: {} };
-    const user = userEvent.setup();
-    render(<ProjectDialog open onOpenChange={vi.fn()} mode="add" />);
-
-    expect(screen.getByText(/doesn't fit one industry/i)).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText(/report context/i), "design");
-    expect(await screen.findByText(/Design and creative work/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/full report style/i)).not.toBeInTheDocument();
   });
 
   it("prefills the saved report context when signed in and saves a change to the account", async () => {
@@ -149,10 +227,10 @@ describe("ProjectDialog", () => {
     const user = userEvent.setup();
     render(<ProjectDialog open onOpenChange={onOpenChange} mode="edit" project={project} />);
 
-    const select = screen.getByLabelText(/report context/i);
+    const select = screen.getByLabelText(/full report style/i);
     expect(select).toHaveValue("construction");
     await user.selectOptions(select, "software");
-    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    await user.click(screen.getByRole("button", { name: "Save project" }));
 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     expect(saveProjectReportContext).toHaveBeenCalledWith(auth.user, "p1", "software");
@@ -165,9 +243,9 @@ describe("ProjectDialog", () => {
     render(<ProjectDialog open onOpenChange={vi.fn()} mode="add" />);
 
     await user.type(screen.getByLabelText(/project name/i), "Tower");
-    await user.selectOptions(screen.getByLabelText(/client name/i), "Acme");
-    await user.selectOptions(screen.getByLabelText(/report context/i), "construction");
-    await user.click(screen.getByRole("button", { name: "Add Project" }));
+    await user.selectOptions(screen.getByLabelText("Client"), "Acme");
+    await user.selectOptions(screen.getByLabelText(/full report style/i), "construction");
+    await user.click(screen.getByRole("button", { name: "Add project" }));
 
     await waitFor(() =>
       expect(saveProjectReportContext).toHaveBeenCalledWith(auth.user, "new-project", "construction"),

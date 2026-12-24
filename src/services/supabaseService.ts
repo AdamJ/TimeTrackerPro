@@ -813,6 +813,10 @@ export class SupabaseService implements DataService {
 	// Upsert-only: never deletes a row absent from `categories`, since
 	// `categories` may be a stale snapshot missing rows another device already
 	// saved. Deletion only happens via the explicit, single-row deleteCategory.
+	// Whether categories has the description column (migration
+	// 20261225_category_description.sql), as with projectArchivedColumn.
+	private static categoryDescriptionColumn: boolean | null = null;
+
 	async saveCategories(categories: TaskCategory[]): Promise<void> {
 
 		if (categories.length === 0) return;
@@ -823,15 +827,26 @@ export class SupabaseService implements DataService {
 			id: category.id,
 			user_id: user.id,
 			name: category.name,
+			description: category.description || null,
 			color: category.color || null,
 			icon: null,
 			is_billable: category.isBillable !== false
 		}));
+		const withoutDescription = () => categoriesToUpsert.map(({ description: _description, ...row }) => row);
 
-		const { error } = await supabase
+		let { error } = await supabase
 			.from("categories")
-			.upsert(categoriesToUpsert, { onConflict: "id" });
+			.upsert(SupabaseService.categoryDescriptionColumn === false ? withoutDescription() : categoriesToUpsert, { onConflict: "id" });
 		trackDbCall("upsert", "categories");
+
+		if (SupabaseService.categoryDescriptionColumn !== false && isMissingColumnError(error, "description")) {
+			console.warn("categories.description is missing; run supabase/migrations/20261225_category_description.sql. Saving without descriptions.");
+			SupabaseService.categoryDescriptionColumn = false;
+			({ error } = await supabase
+				.from("categories")
+				.upsert(withoutDescription(), { onConflict: "id" }));
+			trackDbCall("upsert", "categories");
+		}
 
 		if (error) {
 			console.error("❌ Error upserting categories:", error);
@@ -865,6 +880,7 @@ export class SupabaseService implements DataService {
 			id: category.id,
 			name: category.name,
 			color: category.color || "#8B5CF6",
+			description: category.description || undefined,
 			isBillable: category.is_billable !== false
 		}));
 

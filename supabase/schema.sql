@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS categories (
   id text PRIMARY KEY,
   user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE,
   name text NOT NULL,
+  description text,
   color text,
   icon text,
   is_billable boolean DEFAULT true,

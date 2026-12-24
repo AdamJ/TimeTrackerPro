@@ -13,6 +13,7 @@
 @import "./styles/primitives.css";
 @import "./styles/today.css";
 @import "./styles/form-dialog.css";
+@import "./styles/entity-form.css";
 @import "./styles/navigation.css";
 @import "./styles/tasks.css";
 @import "./styles/initiatives.css";

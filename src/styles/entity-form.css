@@ -1,0 +1,383 @@
+/* The project, client, and category forms: a title bar, the name written on a
+   line beside its mark, and the billing and color choices. Change the tokens at
+   the top first. Parts are selected by `data-slot`. The marks themselves are
+   drawn in `settings.css`. */
+
+@layer components {
+  [data-slot="dialog-content"][data-title-bar] {
+    --bar-ground: var(--muted);
+    --bar-height: 3.625rem;
+    --field-height: 44px;
+    --field-radius: 10px;
+    --field-gap: 1rem;
+    --edge-left: 1.625rem;
+    --edge-right: 1.625rem;
+    --edge-bottom: 1.25rem;
+  }
+
+  [data-title-bar][data-full-screen] {
+    --bar-height: 3.5rem;
+    --field-gap: 0.875rem;
+    --edge-left: max(1rem, env(safe-area-inset-left));
+    --edge-right: max(1rem, env(safe-area-inset-right));
+    --edge-bottom: max(1rem, env(safe-area-inset-bottom));
+
+    /* As tall as the visible screen, so short mostly means the keyboard is open. */
+    container: entity-panel / size;
+  }
+
+  /* ---------- Title bar, fields, and buttons ---------- */
+
+  [data-title-bar] > [data-slot="dialog-header"] {
+    flex: none;
+    justify-content: center;
+    min-height: var(--bar-height);
+    border-bottom: 1px solid var(--border);
+    background: var(--bar-ground);
+  }
+
+  [data-title-bar][data-full-screen] > [data-slot="dialog-header"] {
+    box-sizing: content-box;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  [data-slot="form-fields"] {
+    /* Holds the radios' hidden inputs, which would otherwise let the whole panel scroll. */
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--field-gap);
+    min-height: 0;
+    padding: 1rem var(--edge-right) 1.25rem var(--edge-left);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* ---------- Fields ---------- */
+
+  [data-slot="entity-columns"] {
+    display: grid;
+    gap: var(--field-gap);
+    align-items: start;
+  }
+
+  [data-slot="entity-pair"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    align-items: start;
+  }
+
+  @media (width >= 48rem) {
+    [data-slot="entity-columns"] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    [data-slot="entity-columns"][data-part="client"] {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+      gap: 2rem;
+    }
+  }
+
+  [data-slot="entity-columns"] > section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    min-width: 0;
+  }
+
+  [data-slot="entity-columns"] > section > h3 {
+    font-family: var(--font-serif);
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  [data-slot="entity-field-label"] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  /* Taller than its line, without pushing the field down. */
+  [data-slot="entity-field-link"] {
+    min-height: 44px;
+    margin-block: -14px;
+    border-radius: 4px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+
+  [data-slot="entity-input"] {
+    position: relative;
+  }
+
+  [data-slot="entity-input"] > span {
+    position: absolute;
+    top: 0;
+    line-height: var(--field-height);
+    color: var(--muted-foreground);
+    pointer-events: none;
+  }
+
+  [data-slot="entity-input"] > span:first-child {
+    left: 0.75rem;
+  }
+
+  [data-slot="entity-input"] > span:last-child {
+    right: 0.75rem;
+    font-size: 0.9375rem;
+  }
+
+  [data-slot="field-error"] {
+    display: flex;
+    gap: 0.375rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--destructive);
+  }
+
+  [data-slot="field-error"] > svg {
+    flex: none;
+    width: 17px;
+    height: 17px;
+    margin-top: 1px;
+  }
+
+  /* ---------- Name ---------- */
+
+  [data-slot="entity-name"] {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    border-bottom: 2px solid var(--border);
+  }
+
+  [data-slot="entity-name"]:focus-within {
+    border-bottom-color: var(--primary);
+    box-shadow: 0 1px 0 0 var(--primary);
+    background: color-mix(in srgb, var(--muted) 60%, transparent);
+  }
+
+  [data-slot="entity-name"][data-invalid] {
+    border-bottom-color: var(--destructive);
+  }
+
+  [data-slot="entity-name"] > [data-slot="project-trail"] {
+    width: 44px;
+    height: 26px;
+  }
+
+  [data-slot="entity-name"] > [data-slot="category-mark"] {
+    width: 13px;
+    height: 28px;
+  }
+
+  /* ---------- Billing ---------- */
+
+  [data-slot="entity-group-label"] {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  [data-slot="billing-switch"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    height: var(--field-height);
+    border-radius: var(--field-radius);
+    /* Not a border, which would take 2px from the buttons' height. */
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+
+  [data-slot="billing-switch"] > button {
+    border-radius: var(--field-radius);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  [data-slot="billing-switch"] > button[data-state="checked"] {
+    background: var(--foreground);
+    color: var(--background);
+  }
+
+  [data-slot="billing-switch"] > button[data-state="unchecked"]:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  /* ---------- Color ---------- */
+
+  [data-slot="color-label"] {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  [data-slot="color-label"] > input {
+    width: 64px;
+    height: 44px;
+    margin-block: -13px;
+    padding: 9px 4px;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  [data-slot="color-options"] {
+    display: grid;
+    grid-template-columns: repeat(11, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  [data-full-screen] [data-slot="color-options"] {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 2px;
+  }
+
+  [data-slot="color-options"] > button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 44px;
+    border: 2px solid transparent;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+
+  [data-slot="color-options"] > button:hover {
+    background: var(--muted);
+  }
+
+  [data-slot="color-options"] > button[data-state="checked"] {
+    border-color: var(--foreground);
+    background: transparent;
+  }
+
+  [data-slot="color-options"] [data-slot="project-trail"] {
+    width: 37px;
+    height: 22px;
+  }
+
+  [data-slot="color-options"] [data-slot="category-mark"] {
+    width: 13px;
+    height: 26px;
+  }
+
+  [data-slot="color-options"] > button > svg.lucide {
+    width: 20px;
+    height: 20px;
+  }
+
+  :is([data-slot="billing-switch"], [data-slot="color-options"]) > button:focus-visible,
+  [data-slot="entity-field-link"]:focus-visible,
+  [data-slot="color-label"] > input:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  /* With the keyboard open the bar gives its room to the field in use. */
+  @container entity-panel (height < 26rem) {
+    [data-title-bar] > [data-slot="dialog-header"] {
+      min-height: 3rem;
+    }
+  }
+}
+
+/* Outside the layer, so these beat the utilities on the shared components. */
+[data-title-bar] > [data-slot="dialog-header"] {
+  padding-inline: var(--edge-left) 3.5rem;
+}
+
+[data-title-bar] [data-slot="entity-field"] {
+  min-width: 0;
+}
+
+[data-title-bar] [data-slot="entity-field"] > * + * {
+  margin-top: 0.375rem;
+}
+
+[data-title-bar] [data-slot="entity-field"] label {
+  display: block;
+  color: var(--foreground);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+[data-title-bar] [data-slot="entity-field"] :is([data-slot="entity-input"] > input, select, [role="combobox"]) {
+  height: var(--field-height);
+  border-radius: var(--field-radius);
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+[data-title-bar] [data-slot="entity-input"][data-prefix] > input {
+  padding-left: 1.625rem;
+}
+
+[data-title-bar] [data-slot="entity-input"][data-suffix] > input {
+  padding-right: 4.75rem;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+[data-title-bar] [data-slot="entity-input"] > input[aria-invalid="true"] {
+  border: 2px solid var(--destructive);
+}
+
+[data-title-bar] [data-slot="entity-name"] > input {
+  height: 2.875rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-family: var(--font-serif);
+  font-size: 1.375rem;
+  font-weight: 600;
+  font-variant-numeric: lining-nums;
+}
+
+[data-title-bar] > form > [data-slot="dialog-footer"] {
+  padding: 0.75rem var(--edge-right) var(--edge-bottom) var(--edge-left);
+}
+
+[data-title-bar] > form > [data-slot="dialog-footer"] > button {
+  height: 2.875rem;
+}
+
+[data-title-bar] > [data-slot="dialog-close"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  top: calc((3.625rem - 44px) / 2);
+  right: 0.5rem;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+}
+
+[data-title-bar][data-full-screen] > [data-slot="dialog-close"] {
+  top: calc(env(safe-area-inset-top, 0px) + 2px);
+  right: max(0.25rem, env(safe-area-inset-right));
+}
+
+@media (width >= 48rem) {
+  [data-title-bar] [data-slot="entity-name"] > input {
+    font-size: 1.5rem;
+  }
+
+  [data-title-bar] > form > [data-slot="dialog-footer"] {
+    padding-top: 0.875rem;
+  }
+}

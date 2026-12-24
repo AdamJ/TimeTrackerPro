@@ -9,6 +9,7 @@ const updateClient = vi.fn();
 const persistClient = vi.fn(async () => true);
 const renameClientEverywhere = vi.fn(() => true);
 const forceSyncToDatabase = vi.fn(async () => true);
+const projects = [{ id: "p1", client: "Acme" }, { id: "p2", client: "Acme", archived: true }, { id: "p3", client: "Globex" }];
 const clients = [
   { id: "cl1", name: "Acme" },
   { id: "cl2", name: "Initech", archived: true },
@@ -16,7 +17,7 @@ const clients = [
 
 vi.mock("@/hooks/useTimeTracking", () => ({
   useTimeTracking: () => ({
-    clients, addClient, updateClient, persistClient, renameClientEverywhere, forceSyncToDatabase,
+    projects, clients, addClient, updateClient, persistClient, renameClientEverywhere, forceSyncToDatabase,
   }),
 }));
 vi.mock("@/hooks/use-toast", () => ({ toast: vi.fn() }));
@@ -32,8 +33,8 @@ describe("ClientDialog", () => {
 
   it("is a named, described modal dialog with a real form", () => {
     render(<ClientDialog open onOpenChange={vi.fn()} mode="add" />);
-    const dialog = screen.getByRole("dialog", { name: "Add Client" });
-    expect(dialog).toHaveAccessibleDescription(/bill your projects/i);
+    const dialog = screen.getByRole("dialog", { name: "New client" });
+    expect(dialog).toHaveAccessibleDescription(/only a name/i);
     expect(dialog.querySelector("form")).toHaveAttribute("novalidate");
     expect(screen.getByLabelText(/client name/i)).toBeRequired();
   });
@@ -42,9 +43,9 @@ describe("ClientDialog", () => {
     const user = userEvent.setup();
     render(<ClientDialog open onOpenChange={vi.fn()} mode="add" />);
 
-    await user.click(screen.getByRole("button", { name: "Add Client" }));
+    await user.click(screen.getByRole("button", { name: "Add client" }));
 
-    expect(await screen.findByText("Client name is required")).toBeInTheDocument();
+    expect(await screen.findByText("Give the client a name")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText(/client name/i)).toHaveFocus());
     expect(addClient).not.toHaveBeenCalled();
   });
@@ -55,9 +56,9 @@ describe("ClientDialog", () => {
 
     await user.type(screen.getByLabelText(/client name/i), "Globex");
     await user.type(screen.getByLabelText("Email"), "not-an-email");
-    await user.click(screen.getByRole("button", { name: "Add Client" }));
+    await user.click(screen.getByRole("button", { name: "Add client" }));
 
-    expect(await screen.findByText("Enter a valid email address")).toBeInTheDocument();
+    expect(await screen.findByText("Enter an email like name@example.com")).toBeInTheDocument();
     expect(addClient).not.toHaveBeenCalled();
   });
 
@@ -67,7 +68,7 @@ describe("ClientDialog", () => {
     render(<ClientDialog open onOpenChange={onOpenChange} mode="add" />);
 
     await user.type(screen.getByLabelText(/client name/i), "Globex");
-    await user.click(screen.getByRole("button", { name: "Add Client" }));
+    await user.click(screen.getByRole("button", { name: "Add client" }));
 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     expect(addClient).toHaveBeenCalledWith(expect.objectContaining({ name: "Globex" }));
@@ -78,10 +79,13 @@ describe("ClientDialog", () => {
     const user = userEvent.setup();
     render(<ClientDialog open onOpenChange={vi.fn()} mode="edit" client={client} />);
 
-    expect(screen.getByRole("dialog", { name: "Edit Client" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Edit client" })).toBeInTheDocument();
     expect(screen.getByLabelText(/client name/i)).toHaveValue("Acme");
     expect(screen.getByLabelText("Email")).toHaveValue("a@acme.test");
-    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    expect(screen.getByLabelText(/client name/i)).toHaveAccessibleDescription(
+      "A new name also updates its 2 projects and their tasks."
+    );
+    await user.click(screen.getByRole("button", { name: "Save client" }));
 
     await waitFor(() => expect(updateClient).toHaveBeenCalledWith("cl1", expect.objectContaining({ name: "Acme" })));
   });
@@ -93,7 +97,7 @@ describe("ClientDialog", () => {
 
     await user.clear(screen.getByLabelText(/client name/i));
     await user.type(screen.getByLabelText(/client name/i), "Acme Works");
-    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    await user.click(screen.getByRole("button", { name: "Save client" }));
 
     await waitFor(() => expect(forceSyncToDatabase).toHaveBeenCalledOnce());
     expect(renameClientEverywhere.mock.calls).toEqual([["Acme", "Acme Works"]]);
@@ -105,7 +109,7 @@ describe("ClientDialog", () => {
     render(<ClientDialog open onOpenChange={vi.fn()} mode="edit" client={client} />);
 
     await user.type(screen.getByLabelText(/client name/i), " Works");
-    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    await user.click(screen.getByRole("button", { name: "Save client" }));
 
     await waitFor(() => expect(toast).toHaveBeenCalledOnce());
     expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Not everything was saved" }));
@@ -118,7 +122,7 @@ describe("ClientDialog", () => {
     render(<ClientDialog open onOpenChange={onOpenChange} mode="edit" client={client} />);
 
     await user.type(screen.getByLabelText(/client name/i), " Works");
-    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    await user.click(screen.getByRole("button", { name: "Save client" }));
 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     expect(forceSyncToDatabase).not.toHaveBeenCalled();
@@ -131,7 +135,7 @@ describe("ClientDialog", () => {
     const name = screen.getByLabelText(/client name/i);
     await user.clear(name);
     await user.type(name, "initech");
-    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    await user.click(screen.getByRole("button", { name: "Save client" }));
 
     expect(await screen.findByText("Another client already has this name")).toBeInTheDocument();
     expect(name).toHaveFocus();
@@ -143,7 +147,7 @@ describe("ClientDialog", () => {
     const onOpenChange = vi.fn();
     render(<ClientDialog open onOpenChange={onOpenChange} mode="edit" client={client} />);
 
-    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    await user.click(screen.getByRole("button", { name: "Save client" }));
 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     expect(renameClientEverywhere).not.toHaveBeenCalled();
@@ -158,7 +162,7 @@ describe("ClientDialog", () => {
     render(<ClientDialog open onOpenChange={onOpenChange} mode="edit" client={client} />);
 
     await user.type(screen.getByLabelText(/client name/i), " Works");
-    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    await user.click(screen.getByRole("button", { name: "Save client" }));
 
     await waitFor(() =>
       expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Client not saved", variant: "destructive" }))
@@ -176,9 +180,9 @@ describe("ClientDialog", () => {
     render(<ClientDialog open onOpenChange={onOpenChange} mode="add" />);
 
     await user.type(screen.getByLabelText(/client name/i), "Globex");
-    await user.click(screen.getByRole("button", { name: "Add Client" }));
+    await user.click(screen.getByRole("button", { name: "Add client" }));
     await waitFor(() => expect(toast).toHaveBeenCalled());
-    await user.click(screen.getByRole("button", { name: "Add Client" }));
+    await user.click(screen.getByRole("button", { name: "Add client" }));
 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     expect(addClient).toHaveBeenCalledOnce();

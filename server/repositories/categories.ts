@@ -4,6 +4,7 @@ import type { TaskCategory } from "../types";
 interface CategoryRow {
 	id: string;
 	name: string;
+	description: string | null;
 	color: string | null;
 	is_billable: boolean | number;
 }
@@ -12,6 +13,7 @@ function mapRow(row: CategoryRow): TaskCategory {
 	return {
 		id: row.id,
 		name: row.name,
+		description: row.description || undefined,
 		color: row.color || "#8B5CF6",
 		isBillable: !!row.is_billable
 	};
@@ -39,6 +41,7 @@ export async function saveCategories(categories: TaskCategory[]): Promise<void> 
 	const rows = categories.map((category) => ({
 		id: category.id,
 		name: category.name,
+		description: category.description || null,
 		color: category.color || null,
 		is_billable: category.isBillable !== false,
 		updated_at: new Date()
