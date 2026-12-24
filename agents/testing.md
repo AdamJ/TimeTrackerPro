@@ -39,7 +39,7 @@ pnpm build
 | `src/components/PageLayout.test.tsx` | 8 | Children render, `setTitle`/`setActions` called, no inline heading/nav |
 | `src/components/SummaryOutput.test.tsx` | 7 | Summary output rendering |
 | `src/components/NewTaskForm.test.tsx` | 9 | Renders fields, submit calls `onSubmit` with correct args, empty-title validation, whitespace rejection, form clears after submit, cancel, FAB toggle |
-| `src/components/TaskItem.test.tsx` | 10 | Title/description/project/client/category badge render, Active badge, delete confirm flow (`onDelete` called with id), edit dialog opens |
+| `src/components/today/TodayCard.test.tsx` | 11 | Running task cover, log order, no-running-task state, details, edit, delete confirm flow (`onDelete` called with id), right-click menu, phone More menu |
 | `src/components/dateParsing.test.ts` | 10 | Date parsing utilities |
 
 ---

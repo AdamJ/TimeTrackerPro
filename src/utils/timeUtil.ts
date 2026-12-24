@@ -54,6 +54,12 @@ const _dateShortFormatter = new Intl.DateTimeFormat('en-US', { month: 'short', d
 
 export const formatTime = (date: Date): string => _timeFormatter.format(date);
 
+/** "9:45" and "AM" separately, for places that set the period in smaller type. */
+export const splitClockTime = (date: Date): { time: string; period: string } => {
+  const [time, period] = formatTime(date).split(/\s/);
+  return { time: time.replace(/^0/, ""), period };
+};
+
 export const formatDate = (date: Date): string => _dateFormatter.format(date);
 
 export const formatDateShort = (date: Date): string => _dateShortFormatter.format(date);
