@@ -55,3 +55,18 @@ export async function clearSupabaseResponseCache(): Promise<void> {
 		// Cache Storage can be unavailable (private mode, some webviews); nothing to clear.
 	}
 }
+
+// "Delete everything" without an account: this device's data, preferences, and
+// desktop backups, then a fresh start. Leaving the page saves the open day from
+// memory, so storage is cleared again after those saves have run.
+export async function eraseThisDevice(): Promise<{ ok: boolean; error?: string }> {
+	const backups = await window.electronAPI?.clearBackups();
+	if (backups && !backups.ok) return backups;
+	const clear = () => localStorage.clear();
+	clear();
+	window.addEventListener("beforeunload", clear);
+	window.addEventListener("pagehide", clear);
+	document.addEventListener("visibilitychange", clear);
+	window.location.replace(window.location.pathname);
+	return { ok: true };
+}

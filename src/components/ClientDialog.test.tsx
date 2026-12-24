@@ -2,13 +2,21 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ClientDialog } from "@/components/ClientDialog";
+import { toast } from "@/hooks/use-toast";
 
 const addClient = vi.fn();
 const updateClient = vi.fn();
-const persistClient = vi.fn(async () => undefined);
+const persistClient = vi.fn(async () => true);
+const updateProject = vi.fn();
+const forceSyncToDatabase = vi.fn(async () => true);
+const projects = [
+  { id: "p1", name: "Site", client: "Acme", color: "#000" },
+  { id: "p2", name: "Shop", client: "Acme", color: "#000", archived: true },
+  { id: "p3", name: "Other", client: "Globex", color: "#000" },
+];
 
 vi.mock("@/hooks/useTimeTracking", () => ({
-  useTimeTracking: () => ({ addClient, updateClient, persistClient }),
+  useTimeTracking: () => ({ projects, addClient, updateClient, persistClient, updateProject, forceSyncToDatabase }),
 }));
 vi.mock("@/hooks/use-toast", () => ({ toast: vi.fn() }));
 
@@ -75,5 +83,68 @@ describe("ClientDialog", () => {
     await user.click(screen.getByRole("button", { name: "Save Changes" }));
 
     await waitFor(() => expect(updateClient).toHaveBeenCalledWith("cl1", expect.objectContaining({ name: "Acme" })));
+  });
+
+  // Projects used to keep the old name, which brought the old client back on the next load.
+  it("renames the client on its projects too, and saves them once", async () => {
+    const user = userEvent.setup();
+    render(<ClientDialog open onOpenChange={vi.fn()} mode="edit" client={client} />);
+
+    await user.clear(screen.getByLabelText(/client name/i));
+    await user.type(screen.getByLabelText(/client name/i), "Acme Works");
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() => expect(forceSyncToDatabase).toHaveBeenCalledOnce());
+    expect(updateProject.mock.calls).toEqual([
+      ["p1", { client: "Acme Works" }],
+      ["p2", { client: "Acme Works" }],
+    ]);
+  });
+
+  it("leaves projects alone when the name stays the same", async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    render(<ClientDialog open onOpenChange={onOpenChange} mode="edit" client={client} />);
+
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(updateProject).not.toHaveBeenCalled();
+    expect(forceSyncToDatabase).not.toHaveBeenCalled();
+  });
+
+  // A refused save used to say "Client saved" and was gone after a reload.
+  it("says when an edit can't be saved, puts the client back, and leaves its projects alone", async () => {
+    persistClient.mockResolvedValueOnce(false);
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    render(<ClientDialog open onOpenChange={onOpenChange} mode="edit" client={client} />);
+
+    await user.type(screen.getByLabelText(/client name/i), " Works");
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Client not saved", variant: "destructive" }))
+    );
+    expect(updateClient).toHaveBeenLastCalledWith("cl1", { name: "Acme", contactEmail: "a@acme.test" });
+    expect(updateProject).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/client name/i)).toHaveValue("Acme Works");
+  });
+
+  it("doesn't add a new client twice when the first save fails", async () => {
+    persistClient.mockResolvedValueOnce(false);
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    render(<ClientDialog open onOpenChange={onOpenChange} mode="add" />);
+
+    await user.type(screen.getByLabelText(/client name/i), "Globex");
+    await user.click(screen.getByRole("button", { name: "Add Client" }));
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    await user.click(screen.getByRole("button", { name: "Add Client" }));
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(addClient).toHaveBeenCalledOnce();
+    expect(updateClient).toHaveBeenCalledWith("new", expect.objectContaining({ name: "Globex" }));
   });
 });

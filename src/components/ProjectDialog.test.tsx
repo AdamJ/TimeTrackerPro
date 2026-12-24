@@ -6,7 +6,7 @@ import { ProjectDialog } from "@/components/ProjectDialog";
 const addProject = vi.fn((data: object) => ({ id: "new-project", ...data }));
 const updateProject = vi.fn();
 const addClient = vi.fn();
-const persistClient = vi.fn(async () => undefined);
+const persistClient = vi.fn(async () => true);
 const forceSyncToDatabase = vi.fn(async () => undefined);
 const clients = [{ id: "cl1", name: "Acme", archived: false, createdAt: "2026-01-01T00:00:00.000Z" }];
 

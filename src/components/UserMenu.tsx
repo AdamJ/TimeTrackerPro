@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { UserLock, LogOut, UserCircle, ChevronsUpDown } from 'lucide-react';
 import {
@@ -13,59 +13,16 @@ import {
 import { useSidebar } from '@/components/ui/sidebar';
 import { NavButton } from '@/components/navigation/NavRow';
 import { SignOutDialog } from '@/components/SignOutDialog';
-import { toast } from '@/hooks/use-toast';
-import { useTimeTracking } from '@/hooks/useTimeTracking';
-
-const SAVE_TIMEOUT_MS = 10_000;
+import { useSignOut } from '@/hooks/useSignOut';
 
 interface UserMenuProps {
   onSignInClick: () => void;
 }
 
 export const UserMenu: React.FC<UserMenuProps> = ({ onSignInClick }) => {
-  const { user, signOut, isAuthenticated } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const { isMobile } = useSidebar()
-  const { hasUnsavedChanges, forceSyncToDatabase } = useTimeTracking();
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [isSigningOut, setIsSigningOut] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
-
-  // Signing out clears this device, so anything unsaved goes to the account first.
-  const saveBeforeSignOut = async () => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<boolean>((resolve) => {
-      timer = setTimeout(() => resolve(false), SAVE_TIMEOUT_MS);
-    });
-    try {
-      return await Promise.race([forceSyncToDatabase(), timeout]);
-    } catch {
-      return false;
-    } finally {
-      clearTimeout(timer);
-    }
-  };
-
-  const handleSignOut = async (keepLocalCopy: boolean) => {
-    setIsSigningOut(true);
-    // After a failed save the button says "Sign out anyway".
-    if (hasUnsavedChanges && !saveFailed && !(await saveBeforeSignOut())) {
-      setSaveFailed(true);
-      setIsSigningOut(false);
-      return;
-    }
-    const { error } = await signOut({ keepLocalCopy });
-    setIsSigningOut(false);
-    setConfirmOpen(false);
-    if (error) {
-      toast({
-        title: "Couldn't sign out",
-        description: keepLocalCopy
-          ? "You're still signed in. Check your connection and try again."
-          : "You're still signed in and your data is still on this device. Check your connection and try again.",
-        variant: "destructive"
-      });
-    }
-  };
+  const { askToSignOut, dialogProps } = useSignOut();
 
   if (!isAuthenticated) {
     return (
@@ -104,10 +61,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({ onSignInClick }) => {
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            onSelect={() => {
-              setSaveFailed(false);
-              setConfirmOpen(true);
-            }}
+            onSelect={askToSignOut}
             className="flex items-center gap-2 hover:cursor-pointer"
           >
             <LogOut className="h-4 w-4" />
@@ -115,13 +69,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({ onSignInClick }) => {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <SignOutDialog
-        open={confirmOpen}
-        onOpenChange={setConfirmOpen}
-        onSignOut={handleSignOut}
-        isSigningOut={isSigningOut}
-        saveFailed={saveFailed}
-      />
+      <SignOutDialog {...dialogProps} />
     </li>
   );
 };

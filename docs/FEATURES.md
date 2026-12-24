@@ -17,7 +17,7 @@ Export System: Export to CSV, JSON, or generate invoice data
 Revenue Tracking: Automatic earnings calculation
 Archive Analytics: Summary stats showing total days, hours, and revenue
 4. New Components Created
-ExportDialog.tsx - Professional data export with date filtering
+Settings, Your data (`src/components/settings/DownloadTime.tsx`) - data export with date filtering
 ProjectManagement.tsx - Full project/client management interface
 Enhanced NewTaskForm.tsx with project selection
 5. UI/UX Improvements

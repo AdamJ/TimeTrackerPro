@@ -30,11 +30,8 @@ import { toast } from "@/hooks/use-toast";
 // Lazy load pages for code splitting
 const Index = lazy(() => import("./pages/Index"));
 const Archive = lazy(() => import("./pages/Archive"));
-const ProjectList = lazy(() => import("./pages/ProjectList"));
 const Settings = lazy(() => import("./pages/Settings"));
 const NotFound = lazy(() => import("./pages/NotFound"));
-const Categories = lazy(() => import("./pages/Categories"));
-const Clients = lazy(() => import("./pages/Clients"));
 const Report = lazy(() => import("./pages/Report"));
 const TaskList = lazy(() => import("./pages/TaskList"));
 const Initiatives = lazy(() => import("./pages/Initiatives"));
@@ -120,10 +117,10 @@ const AppShell = () => {
             <Route path="/" element={<Index />} />
             <Route path="/tasks" element={<TaskList />} />
             <Route path="/initiatives" element={<Initiatives />} />
-            <Route path="/projectlist" element={<ProjectList />} />
+            <Route path="/projectlist" element={<Navigate to="/settings?tab=projects" replace />} />
             <Route path="/projects/:id/planning" element={<PlanningRedirect />} />
-            <Route path="/categories" element={<Categories />} />
-            <Route path="/clients" element={<Clients />} />
+            <Route path="/categories" element={<Navigate to="/settings?tab=categories" replace />} />
+            <Route path="/clients" element={<Navigate to="/settings?tab=projects" replace />} />
             <Route path="/archive" element={<Archive />} />
             <Route path="/settings" element={<Settings />} />
             <Route

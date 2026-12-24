@@ -236,8 +236,9 @@ interface TimeTrackingContextType {
   updateClient: (id: string, data: Partial<Omit<Client, "id" | "createdAt" | "archived">>) => Client | null;
   archiveClient: (clientId: string) => string | null;
   restoreClient: (clientId: string) => void;
-  persistClients: () => Promise<void>;
-  persistClient: (client: Client) => Promise<void>;
+  /** Both resolve to false when the save failed. */
+  persistClients: () => Promise<boolean>;
+  persistClient: (client: Client) => Promise<boolean>;
 
   // Category management
   addCategory: (category: Omit<TaskCategory, 'id'>) => void;
@@ -585,7 +586,13 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
           const reconciledClients = [...loadedClients, ...seededClients];
           setClients(reconciledClients);
           clientsRef.current = reconciledClients;
-          await dataService.saveClients(reconciledClients);
+          // A client that can't be saved is added again on the next load. It
+          // must not keep the categories, to-dos, and board from loading.
+          try {
+            await dataService.saveClients(reconciledClients);
+          } catch (error) {
+            console.error("❌ Error saving clients found on projects:", error);
+          }
         } else {
           setClients(loadedClients);
           clientsRef.current = loadedClients;
@@ -1555,11 +1562,13 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
   // Clients are no longer part of forceSyncToDatabase's bulk save — they are
   // saved here only when a client actually changes, minimizing Supabase calls.
   const persistClients = useCallback(async () => {
-    if (!dataServiceRef.current) return;
+    if (!dataServiceRef.current) return false;
     try {
       await dataServiceRef.current.saveClients(clientsRef.current);
+      return true;
     } catch (error) {
       console.error("❌ Error saving clients:", error);
+      return false;
     }
   }, []);
 
@@ -1567,11 +1576,13 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
   // of the full-list reconcile persistClients() does (2 calls). Used by the
   // add path, where nothing is ever removed.
   const persistClient = useCallback(async (client: Client) => {
-    if (!dataServiceRef.current) return;
+    if (!dataServiceRef.current) return false;
     try {
       await dataServiceRef.current.upsertClient(client);
+      return true;
     } catch (error) {
       console.error("❌ Error saving client:", error);
+      return false;
     }
   }, []);
 

@@ -98,3 +98,34 @@ describe("forceSyncToDatabase", () => {
 		expect(success).toBe(false);
 	});
 });
+
+describe("clients that can't be saved", () => {
+	beforeEach(() => {
+		localStorage.clear();
+		Object.values(mockDataService).forEach((fn) => fn.mockClear());
+		mockDataService.getProjects.mockResolvedValue([{ id: "p1", name: "Site", client: "New name" }]);
+		mockDataService.getClients.mockResolvedValue([]);
+		mockDataService.getTodos.mockResolvedValue([{ id: "t1", text: "Call back", completed: false, createdAt: "2026-12-01T00:00:00.000Z" }]);
+		mockDataService.getCategories.mockResolvedValue([{ id: "c1", name: "Only mine", color: "#000" }]);
+	});
+
+	// One refused client used to stop everything after it from loading.
+	it("still loads categories and to-dos", async () => {
+		mockDataService.saveClients.mockRejectedValueOnce(new Error("missing column"));
+		const { result } = renderHook(() => useTimeTracking(), { wrapper });
+		await waitFor(() => expect(result.current.loading).toBe(false));
+
+		expect(result.current.categories.map((c) => c.name)).toEqual(["Only mine"]);
+		expect(result.current.todoItems).toHaveLength(1);
+	});
+
+	it("reports a failed save", async () => {
+		const { result } = renderHook(() => useTimeTracking(), { wrapper });
+		await waitFor(() => expect(result.current.loading).toBe(false));
+		const [client] = result.current.clients;
+
+		mockDataService.upsertClient.mockRejectedValueOnce(new Error("missing column"));
+		expect(await result.current.persistClient(client)).toBe(false);
+		expect(await result.current.persistClient(client)).toBe(true);
+	});
+});
