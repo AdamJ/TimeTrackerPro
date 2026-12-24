@@ -200,10 +200,10 @@ const TimeTrackerContent = () => {
 
   return (
     <PageLayout
-      title="Dashboard"
+      title={isDayStarted && dayStartTime ? DAY_HEADING.format(dayStartTime) : "Dashboard"}
       actions={pageActions}
     >
-      <div className="max-w-6xl mx-auto pt-4 pb-6 px-4 print:p-4 space-y-6">
+      <div className="max-w-6xl mx-auto pt-2 pb-6 px-4 md:px-6 print:p-4 space-y-6">
         <StartDayDialog
           isOpen={showStartDayDialog && !isDayStale}
           onClose={() => setShowStartDayDialog(false)}
@@ -361,8 +361,8 @@ const TimeTrackerContent = () => {
                 <div className="flex flex-wrap items-end justify-between gap-4">
                   {dayStartTime && (
                     <div>
-                      <h2 className="text-2xl font-bold lining-nums md:text-4xl">{DAY_HEADING.format(dayStartTime)}</h2>
-                      <p className="mt-1 text-muted-foreground tabular-nums">
+                      <h2 className="sr-only">Today</h2>
+                      <p className="text-muted-foreground tabular-nums">
                         <strong className="font-bold">
                           {formatDuration(getTotalDayDuration(tasks, currentTask, now))}
                         </strong>{" "}

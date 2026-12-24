@@ -31,7 +31,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 - When fixing a bug, add a regression test as part of the same change.
 - Verify version alignment between related dev tools (e.g., vitest + @vitest/coverage) when test errors appear.
 
-### Test File Inventory (~796 JS/TS tests across 75 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
+### Test File Inventory (~811 JS/TS tests across 76 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
 
 | File | Coverage |
 |---|---|
@@ -68,7 +68,8 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 | `src/components/ui/full-screen-panel.test.tsx` | Focused field scrolls clear of the pinned footer when the keyboard shrinks the panel or focus moves, buttons and wide screens left alone, no height transition, footer buttons in one row |
 | `src/components/ui/alert-dialog.test.tsx` | `AlertDialogContent` full screen on mobile by default, keeps `size`/group styling for the centered layout from `md` up, `AlertDialogFooter` pins to the bottom, opt-out and wide-screen behavior |
 | `src/components/ui/slots.test.tsx` | `data-slot` styling hooks on Button (kept when a trigger wraps it), Dialog, AlertDialog, Badge, Input, Label |
-| `src/components/AppSidebar.test.tsx` | Mobile sidebar sheet: narrower than the screen (no `w-full` leftover from tailwind-merge v2 not knowing `w-(--var)`), visible Close button, closes after navigating |
+| `src/components/AppSidebar.test.tsx` | Sidebar: one group of pages in order, only the current one marked, Weekly Report signed in only, running task on other pages and its hidden states, search and collapse with links still named, save when pressed, not rendered on phones |
+| `src/components/MobileNav.test.tsx` | Phone tab bar: four pages plus More, More's contents by sign-in state, closes on navigation and on the first Escape (focus back on More), closes before search or sign in opens, sign-out confirmation opens over it, running task strip |
 | `src/components/PageLayout.test.tsx` | `PageLayout` renders children, delegates title/actions to context |
 | `src/components/SummaryOutput.test.tsx` | Summary output rendering, .txt/.md downloads, `defaultMode`, print copy mounted in `<body>` only while printing, templated print document (header, title-block stripping, `document.title`, `beforeprint`) |
 | `src/components/NewTaskForm.test.tsx` | Form render, submit, validation (error linked to the title, focus returns to it), Enter submits, labelled description, dialog name/description and Escape, cancel, FAB toggle |
@@ -90,7 +91,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 | `src/components/ArchivedTaskRow.test.tsx` | Inline expandable archived task row editing, including end-before-start validation |
 | `src/components/dateParsing.test.ts` | Date parsing utilities |
 | `src/components/BackgroundTimerNotifier.test.tsx` | Document title/OS notification updates while a timer runs in the background |
-| `src/components/CommandPalette.test.tsx` | `Cmd/Ctrl+K` command palette actions and navigation |
+| `src/components/CommandPalette.test.tsx` | `Cmd/Ctrl+K` command palette actions and navigation, focus returned to its opener |
 | `src/components/DataRecoveryDialog.test.tsx` | Settings → Data Recovery dialog list/preview/restore flow |
 | `src/components/KeyboardShortcutsDialog.test.tsx` | `?` shortcuts help dialog content |
 | `src/components/TimerLiveRegion.test.tsx` | Screen-reader `aria-live` announcements for day/task start-stop transitions |
@@ -189,11 +190,11 @@ export const MyComponent = () => {
 ## Mobile & Dialog Conventions
 
 - **Dialogs are full screen on phones.** Every `DialogContent`/`AlertDialogContent` fills the screen below `md` and is a centered modal from `md` up (`ui/full-screen-panel.tsx`); put desktop sizing on `md:`-prefixed classes, and pass `fullScreenOnMobile={false}` only to opt out.
-- **Forms are dialogs, never Sheets.** Build create/edit forms on `FormDialog` (modal + `noValidate` `<form>` + pinned Cancel/submit + `isSubmitting` + optional `secondaryAction`). Do not write your own footer; for react-hook-form pass `onSubmit={form.handleSubmit(fn)}`. `ui/sheet.tsx` is only the mobile sidebar's container.
+- **Forms are dialogs, never Sheets.** Build create/edit forms on `FormDialog` (modal + `noValidate` `<form>` + pinned Cancel/submit + `isSubmitting` + optional `secondaryAction`). Do not write your own footer; for react-hook-form pass `onSubmit={form.handleSubmit(fn)}`. `ui/sheet.tsx` is only for the Dashboard's to-do list.
 - **Taps must not lose their target.** Never let an error message or other content appear between press and release of a submit button; `FormDialog` prevents `mousedown` on its buttons so blur validation cannot shift the layout. Keep the submit button enabled and show errors (do not disable it to block validation).
 - **Touch targets key off the input device.** Use `@media (pointer: coarse)` (CSS) or the `pointer-coarse:` variant (Tailwind), never a viewport max-width, for 44px minimums. `public/pwa.css` is unlayered and beats Tailwind utilities, so size textareas with `rows`, not `min-h-*`.
 - **Icon-only on small screens still needs a name.** Use `<span className="sr-only sm:not-sr-only">Label</span>`, never `hidden sm:block`.
-- **Safe areas and the bottom nav.** Fixed or overlay UI pads with `env(safe-area-inset-*)` and sits above `MobileNav` with `bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))]`.
+- **Safe areas and the bottom nav.** Fixed or overlay UI pads with `env(safe-area-inset-*)` and sits above `MobileNav` with `bottom-[calc(var(--mobile-nav-clearance)+env(safe-area-inset-bottom,0px))]`, which grows when the running task shows.
 - **Class merging.** `cn()` depends on tailwind-merge v3; with v2 a later `w-(--var)` silently failed to replace an earlier width.
 
 ---
@@ -228,13 +229,15 @@ export const MyComponent = () => {
 | `supabase/migrations/20261222_planned_task_initiative.sql` | Nullable `planned_tasks.initiative_id` + index |
 | `src/services/localStorageService/clients.ts` | Client persistence module for guest mode (versioned localStorage blob)             |
 | `supabase/migrations/20260530_clients.sql`    | `clients` table + RLS + one-time backfill from distinct project clients            |
-| `src/components/AppSidebar.tsx`               | Collapsible sidebar nav (Planning/Manage/Reports groups); reads page title/actions from `PageTitleContext`; footer has print button, sync status, and auth. On mobile it is a sheet (see `ui/sidebar.tsx`) that closes on route change and via its Close button |
-| `src/components/SyncStatus.tsx`               | Footer status indicator showing sync state (connected/syncing/unsaved) with refresh button |
-| `src/contexts/PageTitleContext.tsx`           | `PageTitleProvider` — holds title, badge, actions state for the sidebar header     |
+| `src/components/AppSidebar.tsx`               | Navigation from `md` up, built in the `ui/sidebar` panel (collapse, Cmd/Ctrl+B): search, pages, running task, Settings, Support, `SyncStatus`, `UserMenu`. Returns nothing on phones |
+| `src/components/navigation/`                  | Shared by the sidebar and phone nav: `navItems.ts` (page list, edit it to add or move a page), `NavRow.tsx` (`NavLinkRow`, `NavButton`, and `RailTooltip`, which must stay closed unless the sidebar is collapsed, since an open tooltip takes the first Escape), `RunningTaskLink.tsx` (holds its own clock) |
+| `src/styles/navigation.css`                   | The look of the sidebar, tab bar, More panel, running task, and page title. Tokens at the top, including `--mobile-nav-clearance` |
+| `src/components/SyncStatus.tsx`               | Save status row (saved/saving/unsaved, press to save; guest mode is plain text). Reads context itself |
+| `src/contexts/PageTitleContext.tsx`           | `PageTitleProvider` — holds title, badge, actions state for the page header     |
 | `src/contexts/page-title-context.ts`          | Context object + default value + `PageTitleContextType` interface                  |
-| `src/hooks/usePageTitle.ts`                   | `usePageTitle()` hook — consumed by `PageLayout` (write) and sidebar header (read) |
+| `src/hooks/usePageTitle.ts`                   | `usePageTitle()` hook — consumed by `PageLayout` (write) and the page header in `App.tsx` (read) |
 | `public/pwa.css`                              | Unlayered global CSS loaded from `index.html`: safe-area insets, nav clearance, 44px touch-target minimums under `(pointer: coarse)`, iOS input-zoom fix, reduced-motion-safe smooth scroll. Unlayered, so it beats Tailwind utilities |
-| `src/components/MobileNav.tsx`                | Compact bottom nav pill (`md:hidden`): safe-area inset offsets the bottom edge only; the FAB, install prompt, and update banner sit above it |
+| `src/components/MobileNav.tsx`                | Phone tab bar (`md:hidden`) with a More panel (Radix popover anchored to the bar, so the tabs still work while it is open). The running task sits above the tabs except on the Dashboard and on very short screens. Actions in More that open a dialog go through `closeMoreThen` so focus can return to the More button |
 | `src/components/PageLayout.tsx`               | Thin page wrapper — delegates title/badge/actions to `PageTitleContext` via `usePageTitle` |
 | `src/components/BackdatedEntryDialog.tsx`     | Multi-step dialog for logging past workdays; uses `addBackdatedDay` from context   |
 | `src/hooks/useLongPress.ts`                   | 500 ms hold detector for context menu trigger on touch                             |
@@ -242,7 +245,7 @@ export const MyComponent = () => {
 | `src/components/ui/full-screen-panel.tsx`     | Shared mobile full-screen dialog logic: panel/footer class constants, `FullScreenContext`, and `useFullScreenPanel` (full screen below `md`, sized to the visible area). Every `DialogContent` and `AlertDialogContent` uses it by default, so all dialogs are full screen on phones and the usual centered modal from `md` up; `fullScreenOnMobile={false}` opts out. Use `md:` prefixes for desktop sizing classes on dialogs. `DialogFooter`/`AlertDialogFooter` pin to the bottom of the screen inside a full-screen panel, buttons in one wrapping row. `revealField` keeps the focused field clear of that footer on height changes and focus moves; never add a height transition to the panel |
 | `src/hooks/useHorizontalSwipe.ts`             | Touch handlers reporting a deliberate horizontal swipe (60px, mostly horizontal, ignores screen-edge and portaled-child touches); drives swipe between `KanbanBoard`'s mobile status tabs |
 | `src/components/ui/responsive-select.tsx`     | `ResponsiveSelect` — branches on `useIsMobile()` to render a native `<select>` on mobile (OS picker) vs the Radix `Select` on desktop; flat `options` array API shared by `NewTaskForm`, `ProjectDialog`, `BackdatedEntryDialog`, `PlannedTaskDialog`, `ArchivedTaskRow`, `KanbanBoardControls` |
-| `src/components/FormDialog.tsx`               | Shell shared by every create/edit form (`NewTaskForm`, `PlannedTaskDialog`, `ProjectDialog`, `ClientDialog`, `CategoryDialog`, `InitiativeDialog`): modal `Dialog` (full screen on phones) around a `noValidate` `<form>` that fills the panel, with Cancel + submit pinned to the bottom, an `isSubmitting` state, an optional `secondaryAction` (e.g. Delete), and `mousedown` prevented on both buttons so pressing them can't blur-validate and shift the layout under the click. Use it for new forms; `ui/sheet.tsx` is now only the mobile sidebar's container |
+| `src/components/FormDialog.tsx`               | Shell shared by every create/edit form (`NewTaskForm`, `PlannedTaskDialog`, `ProjectDialog`, `ClientDialog`, `CategoryDialog`, `InitiativeDialog`): modal `Dialog` (full screen on phones) around a `noValidate` `<form>` that fills the panel, with Cancel + submit pinned to the bottom, an `isSubmitting` state, an optional `secondaryAction` (e.g. Delete), and `mousedown` prevented on both buttons so pressing them can't blur-validate and shift the layout under the click. Use it for new forms; `ui/sheet.tsx` is only for the Dashboard's to-do list |
 | `src/components/TaskFormFields.tsx`           | Fields shared by both task forms: required title (inline error), description with a Preview/Edit button and a labelled textarea, category, project; extra fields (status) go in as children. `NO_SELECTION` (`"none"`) is the select sentinel |
 | `src/hooks/useTaskTitleField.ts`              | Required-title state: error after blur or a failed submit (never while typing); a failed submit focuses the field |
 | `src/components/today/`                       | The Dashboard's open day as one card. `TodayCard` puts the running task on `RunningTaskCover` (contour map from `TrailMap`) and lists the rest as `LogEntry` rows, newest first; `TaskActions` wraps both with the edit/delete buttons (one More menu on phones), context menu, long press, and dialogs. Replaced `TaskItem.tsx` |

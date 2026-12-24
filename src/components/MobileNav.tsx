@@ -1,92 +1,129 @@
-import { memo } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { motion } from "motion/react";
-import {
-  Home,
-  Archive,
-  Settings,
-  PaperclipIcon,
-  ClipboardList
-} from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
+import { Ellipsis, Search } from "lucide-react";
+import { AuthDialog } from "@/components/AuthDialog";
+import { SyncStatus } from "@/components/SyncStatus";
+import { UserMenu } from "@/components/UserMenu";
+import { mainNavItems, reportNavItem, secondaryNavItems } from "@/components/navigation/navItems";
+import { NavButton, NavLinkRow } from "@/components/navigation/NavRow";
+import { RunningTaskLink } from "@/components/navigation/RunningTaskLink";
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAuth } from "@/hooks/useAuth";
+import { RULE_WIDTH, wavyRulePath } from "@/utils/trailMap";
 
-export const MobileNav = memo(function MobileNav() {
-  const location = useLocation();
+interface MobileNavProps {
+  onOpenSearch: () => void;
+}
+
+/** The phone tab bar. Everything that doesn't fit is under More. Styled in `src/styles/navigation.css`. */
+export const MobileNav = memo(function MobileNav({ onOpenSearch }: MobileNavProps) {
+  const { pathname } = useLocation();
   const { isAuthenticated } = useAuth();
+  const reduceMotion = useReducedMotion();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [showAuthDialog, setShowAuthDialog] = useState(false);
 
-  const isActive = (path: string) => {
-    return location.pathname === path;
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const afterClose = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    setMoreOpen(false);
+  }, [pathname]);
+
+  // A dialog returns focus to whatever had it when it opened, so let focus get
+  // back to the More button first. The row that was pressed is gone by then.
+  const closeMoreThen = (action: () => void) => {
+    afterClose.current = action;
+    setMoreOpen(false);
+  };
+  const handleMoreClosed = (event: Event) => {
+    const action = afterClose.current;
+    if (!action) return;
+    afterClose.current = null;
+    event.preventDefault();
+    moreButton.current?.focus();
+    action();
   };
 
-  const navItems = [
-    {
-      path: "/",
-      icon: Home,
-      label: "Home"
-    },
-    {
-      path: "/tasks",
-      icon: ClipboardList,
-      label: "Tasks"
-    },
-    ...(isAuthenticated
-      ? [
-          {
-            path: "/report",
-            icon: PaperclipIcon,
-            label: "Report"
-          }
-        ]
-      : []),
-    {
-      path: "/archive",
-      icon: Archive,
-      label: "Archive"
-    },
-    {
-      path: "/settings",
-      icon: Settings,
-      label: "Settings"
-    }
-  ];
+  const currentIsUnderMore = [reportNavItem, ...secondaryNavItems].some((item) => item.to === pathname);
 
-  const gridClass =
-    navItems.length <= 3
-      ? "grid-cols-3"
-      : navItems.length === 4
-        ? "grid-cols-4"
-        : "grid-cols-5";
+  const blaze = (
+    <motion.span
+      layoutId="mobile-nav-blaze"
+      data-slot="tab-blaze"
+      aria-hidden="true"
+      transition={{ duration: reduceMotion ? 0 : 0.2, ease: "easeOut" }}
+    />
+  );
 
   return (
-    <nav
-      aria-label="Primary"
-      className="fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] rounded-full border border-border bg-card/95 p-1 shadow-lg backdrop-blur md:hidden z-40 print:hidden"
-    >
-      <div className={`grid ${gridClass} h-12`}>
-        {navItems.map(({ path, icon: Icon, label }) => (
-          <Link
-            key={path}
-            to={path}
-            className="relative flex flex-col items-center justify-center space-y-1 transition-colors touch-manipulation text-muted-foreground hover:text-foreground"
-            aria-label={label}
-            aria-current={isActive(path) ? "page" : undefined}
-          >
-            {isActive(path) && (
-              <motion.div
-                layoutId="mobile-nav-active"
-                className="absolute inset-0 rounded-full bg-accent mb-0!"
-                transition={{ duration: 0.2, ease: "easeOut" }}
+    <>
+      <Popover open={moreOpen} onOpenChange={setMoreOpen}>
+        {moreOpen && <div data-slot="more-overlay" aria-hidden="true" />}
+        <div data-slot="mobile-nav" data-more-open={moreOpen || undefined} className="md:hidden print:hidden">
+          <RunningTaskLink placement="bar" />
+          <PopoverAnchor asChild>
+            <nav aria-label="Primary" data-slot="tab-bar">
+              {mainNavItems.map(({ to, title, icon: Icon }) => (
+                <Link
+                  key={to}
+                  to={to}
+                  data-slot="tab"
+                  className="touch-manipulation"
+                  aria-current={pathname === to ? "page" : undefined}
+                >
+                  {pathname === to && blaze}
+                  <Icon aria-hidden="true" />
+                  {title}
+                </Link>
+              ))}
+              <PopoverTrigger
+                ref={moreButton}
+                data-slot="tab"
+                data-current={currentIsUnderMore || undefined}
+                className="touch-manipulation"
+              >
+                {currentIsUnderMore && blaze}
+                <Ellipsis aria-hidden="true" />
+                More
+              </PopoverTrigger>
+            </nav>
+          </PopoverAnchor>
+        </div>
+        <PopoverContent
+          aria-label="More"
+          side="top"
+          sideOffset={0}
+          avoidCollisions={false}
+          onCloseAutoFocus={handleMoreClosed}
+          className="z-[60] block max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) overflow-y-auto rounded-t-[20px] rounded-b-none border-t-2 bg-background px-0 py-3 text-foreground shadow-none ring-0 motion-reduce:animate-none md:hidden"
+        >
+          <ul data-slot="nav-list">
+            {isAuthenticated && <NavLinkRow item={reportNavItem} />}
+            <li>
+              <NavButton
+                icon={<Search aria-hidden="true" />}
+                label="Search"
+                onClick={() => closeMoreThen(onOpenSearch)}
               />
-            )}
-            <span className={`relative z-10 ${isActive(path) ? "text-primary" : ""}`}>
-              <Icon className="h-5 w-5" />
-            </span>
-            <span className={`relative z-10 text-xs font-medium ${isActive(path) ? "text-primary" : ""}`}>
-              {label}
-            </span>
-          </Link>
-        ))}
-      </div>
-    </nav>
+            </li>
+            {secondaryNavItems.map((item) => (
+              <NavLinkRow key={item.to} item={item} />
+            ))}
+          </ul>
+          <svg data-slot="nav-rule" aria-hidden="true" viewBox={`0 0 ${RULE_WIDTH} 10`} preserveAspectRatio="none">
+            <path d={wavyRulePath(3)} />
+          </svg>
+          <ul data-slot="nav-list">
+            <SyncStatus />
+            <UserMenu
+              onSignInClick={() => closeMoreThen(() => setShowAuthDialog(true))}
+            />
+          </ul>
+        </PopoverContent>
+      </Popover>
+      <AuthDialog isOpen={showAuthDialog} onClose={() => setShowAuthDialog(false)} />
+    </>
   );
 });

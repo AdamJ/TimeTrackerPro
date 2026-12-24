@@ -1,0 +1,387 @@
+/* The sidebar (from `md` up), the phone tab bar, and the page title.
+   Change the tokens at the top first. Parts are selected by `data-slot`. The
+   little map is drawn with the rules in `today.css`. */
+
+:root {
+  --nav-row-height: 44px;
+  --nav-row-gutter: 1.5rem;
+  --nav-blaze: var(--primary);
+  --nav-hover: color-mix(in srgb, var(--border) 12%, transparent);
+  --nav-focus: 3px solid var(--sidebar-ring);
+
+  --tab-bar-height: 60px;
+  --running-bar-height: 58px;
+  /* Room that pages and floating buttons leave for the tab bar, without the safe area. */
+  --mobile-nav-clearance: 5.5rem;
+}
+
+:root:has([data-slot="running-task"][data-placement="bar"]) {
+  --mobile-nav-clearance: 9rem;
+}
+
+/* Too short for both, such as a phone on its side. */
+@media (height < 26rem) {
+  :root:has([data-slot="running-task"][data-placement="bar"]) {
+    --mobile-nav-clearance: 5.5rem;
+  }
+
+  [data-slot="running-task"][data-placement="bar"] {
+    display: none !important;
+  }
+}
+
+@layer components {
+  /* ---------- Page title ---------- */
+
+  [data-slot="page-title"] {
+    min-width: 0;
+    font-size: 1.5rem;
+    font-weight: 700;
+    font-variant-numeric: lining-nums;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  @media (width >= 48rem) {
+    [data-slot="page-title"] {
+      font-size: 2rem;
+    }
+  }
+
+  /* ---------- Rows, in the sidebar and under More ---------- */
+
+  [data-slot="nav-row"] {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: var(--nav-row-height);
+    padding-inline: var(--nav-row-gutter);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    text-align: left;
+    color: var(--muted-foreground);
+  }
+
+  [data-slot="nav-row"] > svg,
+  :is([data-slot="nav-toggle"], [data-slot="nav-search"]) > svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+  }
+
+  [data-slot="nav-row-label"] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  [data-slot="nav-row"] > [data-slot="nav-row-trailing"] {
+    width: 16px;
+    height: 16px;
+    margin-left: auto;
+  }
+
+  [data-slot="nav-row"]:not([data-static], :disabled) {
+    cursor: pointer;
+  }
+
+  [data-slot="nav-row"]:not([data-static], :disabled):hover {
+    background: var(--nav-hover);
+    color: var(--foreground);
+  }
+
+  [data-slot="nav-row"]:focus-visible {
+    outline: var(--nav-focus);
+    outline-offset: -3px;
+  }
+
+  [data-slot="nav-row"][aria-current="page"] {
+    font-weight: 700;
+    color: var(--foreground);
+  }
+
+  /* The blaze: a painted trail marker on the edge beside the current page. */
+  [data-slot="nav-row"][aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 7px;
+    height: 24px;
+    border-radius: 0 2px 2px 0;
+    background: var(--nav-blaze);
+    translate: 0 -50%;
+  }
+
+  [data-slot="nav-row"][data-sync="unsaved"] {
+    font-weight: 700;
+    color: var(--destructive);
+  }
+
+  /* ---------- Sidebar ---------- */
+
+  [data-slot="nav-brand"] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 0.75rem 0 var(--nav-row-gutter);
+  }
+
+  [data-slot="nav-wordmark"] {
+    font-family: var(--font-serif);
+    font-size: 1.4375rem;
+    font-weight: 700;
+  }
+
+  [data-slot="nav-toggle"] {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    color: var(--muted-foreground);
+    cursor: pointer;
+  }
+
+  [data-slot="nav-search"] {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    height: 44px;
+    margin-inline: 1rem;
+    padding-inline: 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--background);
+    font-size: 0.9375rem;
+    color: var(--muted-foreground);
+    cursor: pointer;
+  }
+
+  [data-slot="nav-search-keys"] {
+    margin-left: auto;
+  }
+
+  [data-slot="nav-toggle"]:hover {
+    background: var(--nav-hover);
+  }
+
+  [data-slot="nav-search"]:hover {
+    border-color: var(--foreground);
+    color: var(--foreground);
+  }
+
+  :is([data-slot="nav-toggle"], [data-slot="nav-search"]):focus-visible {
+    outline: var(--nav-focus);
+    outline-offset: 2px;
+  }
+
+  [data-sidebar="content"] {
+    padding-top: 0.875rem;
+  }
+
+  [data-sidebar="footer"] {
+    padding-bottom: 0.875rem;
+  }
+
+  /* Collapsed to icons. Labels stay for screen readers. */
+  [data-state="collapsed"] {
+    [data-slot="nav-row-label"] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      clip-path: inset(50%);
+    }
+
+    :is([data-slot="nav-wordmark"], [data-slot="nav-row-trailing"], [data-slot="running-task"], [data-slot="nav-search-keys"]) {
+      display: none;
+    }
+
+    [data-slot="nav-brand"] {
+      justify-content: center;
+      padding-inline: 0;
+    }
+
+    [data-slot="nav-row"] {
+      justify-content: center;
+      padding-inline: 0;
+    }
+
+    [data-slot="nav-search"] {
+      justify-content: center;
+      margin-inline: 0.875rem;
+      padding-inline: 0;
+      border-color: transparent;
+      background: none;
+    }
+  }
+
+  /* ---------- Running task ---------- */
+
+  [data-slot="running-task"] {
+    --cover-ground: var(--trail-moss-deep);
+    --cover-peak: var(--trail-sage);
+    --cover-ink: var(--primary-foreground);
+    --cover-line: var(--foreground);
+    --cover-marker: var(--primary);
+
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+    background: var(--cover-ground);
+    color: var(--cover-ink);
+  }
+
+  .dark [data-slot="running-task"] {
+    --cover-line: var(--background);
+  }
+
+  [data-slot="running-task"]:focus-visible {
+    outline: 3px solid var(--cover-ink);
+    outline-offset: -5px;
+  }
+
+  [data-slot="running-task-title"] {
+    position: relative;
+    font-family: var(--font-serif);
+    font-size: 1.0625rem;
+    font-weight: 600;
+    font-variant-numeric: lining-nums;
+    line-height: 1.25;
+  }
+
+  [data-slot="running-task-time"] {
+    position: relative;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+
+  [data-slot="running-task"][data-placement="sidebar"] {
+    height: 120px;
+    margin-inline: 1rem;
+    padding: 0.875rem;
+    border-radius: 12px;
+
+    /* Two lines, clear of the peak. */
+    [data-slot="running-task-title"] {
+      display: -webkit-box;
+      max-width: 8.125rem;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+
+    [data-slot="running-task-time"] {
+      font-size: 1.5rem;
+    }
+  }
+
+  [data-slot="running-task"][data-placement="bar"] {
+    height: var(--running-bar-height);
+    padding: 0.5rem 8.5rem 0.625rem max(1rem, env(safe-area-inset-left));
+
+    [data-slot="running-task-title"] {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    [data-slot="running-task-time"] {
+      font-size: 0.9375rem;
+    }
+  }
+
+  /* ---------- Phone tab bar ---------- */
+
+  [data-slot="mobile-nav"] {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 40;
+  }
+
+  /* Above the overlay, so the tabs still work while More is open. */
+  [data-slot="mobile-nav"][data-more-open] {
+    z-index: 56;
+  }
+
+  [data-slot="more-overlay"] {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    background: var(--dialog-overlay);
+  }
+
+  @media (width >= 48rem) {
+    [data-slot="more-overlay"] {
+      display: none;
+    }
+  }
+
+  [data-slot="tab-bar"] {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    border-top: 2px solid var(--border);
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--background);
+  }
+
+  [data-slot="tab"] {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.1875rem;
+    height: var(--tab-bar-height);
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
+  }
+
+  [data-slot="tab"] > svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  [data-slot="tab"]:is([aria-current="page"], [data-current]) {
+    font-weight: 700;
+    color: var(--foreground);
+  }
+
+  [data-slot="tab"]:focus-visible {
+    outline: var(--nav-focus);
+    outline-offset: -3px;
+  }
+
+  [data-slot="tab-blaze"] {
+    position: absolute;
+    top: 0;
+    left: calc(50% - 14px);
+    width: 28px;
+    height: 5px;
+    border-radius: 0 0 2px 2px;
+    background: var(--nav-blaze);
+  }
+
+  [data-slot="nav-rule"] {
+    display: block;
+    width: calc(100% - 2 * var(--nav-row-gutter));
+    height: 10px;
+    margin: 0.25rem var(--nav-row-gutter);
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 1.25;
+  }
+
+  [data-slot="nav-rule"] path {
+    vector-effect: non-scaling-stroke;
+  }
+}

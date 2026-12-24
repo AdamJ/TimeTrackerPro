@@ -1,95 +1,47 @@
-import { useState, useEffect, memo, useCallback } from 'react';
-import { CloudOff, RefreshCw, Save, AlertCircle, DatabaseZap } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } from './ui/sidebar';
+import React from "react";
+import { AlertCircle, Check, CloudOff, RefreshCw } from "lucide-react";
+import { NavButton, RailTooltip } from "@/components/navigation/NavRow";
+import { useAuth } from "@/hooks/useAuth";
+import { useTimeTracking } from "@/hooks/useTimeTracking";
 
-interface SyncStatusProps {
-  isAuthenticated: boolean;
-  lastSyncTime?: Date | null;
-  isSyncing?: boolean;
-  onRefresh?: () => void;
-  hasUnsavedChanges?: boolean;
-}
+const LOCAL_ONLY = "Saved on this device";
 
-export const SyncStatus = memo(function SyncStatus({
-  isAuthenticated,
-  isSyncing = false,
-  onRefresh,
-  hasUnsavedChanges = false
-}: SyncStatusProps) {
-  const [showStatus, setShowStatus] = useState(false);
-
-  useEffect(() => {
-    if (isSyncing) {
-      setShowStatus(true);
-      const timer = setTimeout(() => setShowStatus(false), 3000);
-      return () => clearTimeout(timer);
-    }
-  }, [isSyncing]);
-
-  const handleRefresh = useCallback(() => {
-    onRefresh?.();
-  }, [onRefresh]);
+/** Where the data stands. Signed in, pressing it saves now. */
+export const SyncStatus: React.FC = () => {
+  const { isAuthenticated } = useAuth();
+  const { isSyncing, hasUnsavedChanges, forceSyncToDatabase } = useTimeTracking();
 
   if (!isAuthenticated) {
     return (
-      <SidebarMenuItem>
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <SidebarMenuButton
-                size="default"
-                className="w-full"
-                aria-label="Offline">
-                <CloudOff aria-hidden="true" className="h-4 w-4" />
-                Browser Storage
-              </SidebarMenuButton>
-            </TooltipTrigger>
-            <TooltipContent>
-              Data saved to local storage only
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-      </SidebarMenuItem>
+      <li>
+        <RailTooltip label={LOCAL_ONLY}>
+          <div data-slot="nav-row" data-static>
+            <CloudOff aria-hidden="true" />
+            <span data-slot="nav-row-label">{LOCAL_ONLY}</span>
+          </div>
+        </RailTooltip>
+      </li>
     );
   }
 
+  const status = isSyncing
+    ? { state: "saving", icon: <RefreshCw aria-hidden="true" className="motion-safe:animate-spin" />, label: "Saving" }
+    : hasUnsavedChanges
+      ? { state: "unsaved", icon: <AlertCircle aria-hidden="true" />, label: "Unsaved changes" }
+      : { state: "saved", icon: <Check aria-hidden="true" />, label: "All changes saved" };
+
   return (
-    <SidebarMenuItem
-      role="status"
-      aria-live="polite"
-      className={`transition-opacity duration-300 ${isSyncing || hasUnsavedChanges || showStatus ? 'opacity-100' : 'opacity-80'
-        }`}
-    >
-      <SidebarMenuButton
-          onClick={handleRefresh}
-          disabled={isSyncing}
-          className="hover:cursor-pointer"
-          aria-label={hasUnsavedChanges ? "Save changes" : "Changes saved"}
-        >
-          {isSyncing ? (
-            <>
-              <RefreshCw aria-hidden="true" className="animate-spin" />
-              <span>Saving</span>
-            </>
-          ) : hasUnsavedChanges ? (
-            <>
-              <AlertCircle aria-hidden="true" className="text-destructive" />
-              <span className="text-destructive">Unsaved changes</span>
-            </>
-          ) : (
-            <>
-              <Save aria-hidden="true" />
-              All changes saved
-            </>
-          )}
-      </SidebarMenuButton>
-    </SidebarMenuItem>
+    <li>
+      <NavButton
+        data-sync={status.state}
+        icon={status.icon}
+        label={status.label}
+        disabled={isSyncing}
+        onClick={() => forceSyncToDatabase()}
+      />
+      <span role="status" className="sr-only">
+        {status.label}
+      </span>
+    </li>
   );
-});
+};

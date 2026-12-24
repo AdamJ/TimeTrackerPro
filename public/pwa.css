@@ -18,7 +18,7 @@ body {
 /* Add padding bottom for mobile nav on mobile devices */
 @media (max-width: 768px) {
   body {
-    padding-bottom: calc(5.5rem + var(--safe-area-inset-bottom, 0px));
+    padding-bottom: calc(var(--mobile-nav-clearance, 5.5rem) + var(--safe-area-inset-bottom, 0px));
   }
 }
 
@@ -148,7 +148,7 @@ body {
     }
 
     #root {
-      padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+      padding-bottom: calc(var(--mobile-nav-clearance, 5.5rem) + env(safe-area-inset-bottom, 0px));
     }
   }
 }

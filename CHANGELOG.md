@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **New navigation.** The sidebar is one flat list with **Archive** added and **Search** at the top, and a painted marker shows the current page. Phones get a full-width tab bar (Dashboard, Tasks, Initiatives, Archive, and **More**) in place of the floating bar and slide-out sidebar; More holds Weekly Report, Search, Settings, Support, save status, and your account. The task being timed now shows in the navigation on every page but the Dashboard and links back to it. Page titles are larger, and the Dashboard's title is the date while a day is open. The keyboard shortcuts button moved from the header into the command palette (`?` still works). To adjust the look, change the tokens at the top of one file. No Supabase or schema changes
+  — `src/components/{AppSidebar,MobileNav,SyncStatus,UserMenu,CommandPalette}.tsx`, `src/components/navigation/` (new), `src/styles/navigation.css` (new), `src/components/today/TrailMap.tsx`, `src/utils/trailMap.ts`, `src/App.tsx`, `src/pages/Index.tsx`, `public/pwa.css`
 - **Start new task has the map on top and shows your board.** The form opens under a contour map with today's trail and says which task's timer will stop. A New task / From your board switch replaces the dropdown, and board tasks show as a list with their project and status, in progress first. The task you're already timing is left out. The map shrinks when a phone's keyboard is open
   — `src/components/{NewTaskForm,BoardTaskPicker,FormDialog}.tsx`, `src/components/today/TrailMap.tsx`, `src/styles/form-dialog.css` (new), `src/utils/trailMap.ts`
 - **One Preview button for descriptions.** It replaces the Edit and Preview tabs in Start new task and the board's task form, and what you typed stays put
@@ -166,6 +168,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Pages with wide tables no longer stretch past the screen on phones. The Archive page was about 100px too wide; its table now scrolls inside the card
+  — `src/App.tsx`
+- Closing the command palette puts focus back where it was instead of at the top of the page
+  — `src/components/CommandPalette.tsx`
 - Colors that had silently disappeared are back: the running task's "Active" badge (it was white on white), badge fills, the timeline's Today line, status icons, and success messages. 54 classes used numbered Radix colors that the theme no longer defines. `pnpm check:design-tokens` now rejects them instead of recommending them
   — `scripts/check-design-tokens.mjs`, `src/lib/checkDesignTokens.test.ts` (new), `src/components/TaskItem.tsx`, `src/components/PlannedTaskCard.tsx`, `src/components/InitiativeTimeline.tsx`, `src/components/ExportDialog.tsx`, `src/components/SyncStatus.tsx`, `src/components/DaySummary.tsx`, and five other components
 - The archive editor's "End time must be after start time" message still appears when Save Changes opens a collapsed day summary under React 19
