@@ -39,7 +39,7 @@ pnpm build
 | `src/components/PageLayout.test.tsx` | 8 | Children render, `setTitle`/`setActions` called, no inline heading/nav |
 | `src/components/report/WrittenReport.test.tsx` | 14 | A written report: edit, copy/share, downloads, print |
 | `src/pages/Report.test.tsx` | 13 | Weekly Report page |
-| `src/utils/reportWeeks.test.ts` | 21 | Weeks, custom dates, names, hours |
+| `src/utils/reportWeeks.test.ts` | 19 | Weeks, custom dates, names, hours |
 | `src/components/NewTaskForm.test.tsx` | 9 | Renders fields, submit calls `onSubmit` with correct args, empty-title validation, whitespace rejection, form clears after submit, cancel, FAB toggle |
 | `src/components/today/TodayCard.test.tsx` | 11 | Running task cover, log order, no-running-task state, details, edit, delete confirm flow (`onDelete` called with id), right-click menu, phone More menu |
 | `src/components/dateParsing.test.ts` | 10 | Date parsing utilities |
