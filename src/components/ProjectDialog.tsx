@@ -34,6 +34,8 @@ interface ProjectDialogProps {
   onOpenChange: (open: boolean) => void;
   mode: "add" | "edit";
   project?: Project;
+  /** The client a new project starts with. */
+  defaultClient?: string;
 }
 
 const projectFormSchema = z.object({
@@ -69,6 +71,7 @@ export const ProjectDialog: React.FC<ProjectDialogProps> = ({
   onOpenChange,
   mode,
   project,
+  defaultClient = "",
 }) => {
   const {
     clients,
@@ -106,14 +109,14 @@ export const ProjectDialog: React.FC<ProjectDialogProps> = ({
         reportContext: getReportProfile(user).projectContexts[project.id] ?? DEFAULT_REPORT_CONTEXT,
       });
     } else {
-      form.reset(defaultFormValues);
+      form.reset({ ...defaultFormValues, client: defaultClient });
     }
     setIsAddingClient(false);
     setNewClientName("");
     setIsSaving(false);
     // user is read once on open; its metadata changing mid-edit must not reset the form
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, mode, project, form]);
+  }, [open, mode, project, defaultClient, form]);
 
   const handleAddClientInline = async () => {
     const trimmed = newClientName.trim();

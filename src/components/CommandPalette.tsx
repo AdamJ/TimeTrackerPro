@@ -40,9 +40,9 @@ const destinations = [
   { title: "Dashboard", to: "/", icon: LayoutDashboardIcon },
   { title: "Tasks", to: "/tasks", icon: Kanban },
   { title: "Initiatives", to: "/initiatives", icon: Target },
-  { title: "Projects", to: "/projectlist", icon: FolderOpen },
-  { title: "Categories", to: "/categories", icon: Tag },
-  { title: "Clients", to: "/clients", icon: Users },
+  { title: "Projects", to: "/settings?tab=projects", icon: FolderOpen },
+  { title: "Categories", to: "/settings?tab=categories", icon: Tag },
+  { title: "Clients", to: "/settings?tab=projects", icon: Users },
   { title: "Archive", to: "/archive", icon: Archive },
   { title: "Settings", to: "/settings", icon: CogIcon },
 ];
@@ -103,7 +103,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onOpenChan
         <CommandGroup heading="Navigate">
           {destinations.map((destination) => (
             <CommandItem
-              key={destination.to}
+              key={destination.title}
               value={destination.title}
               onSelect={() => runAndClose(() => navigate(destination.to))}
             >

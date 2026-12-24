@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { clearLocalAppData, clearSavedReports, clearSupabaseResponseCache, SUPABASE_API_CACHE } from "@/services/localStorageService/clearLocalData";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { clearLocalAppData, clearSavedReports, clearSupabaseResponseCache, eraseThisDevice, SUPABASE_API_CACHE } from "@/services/localStorageService/clearLocalData";
 import { STORAGE_KEYS } from "@/services/localStorageService/constants";
 
 describe("clearLocalAppData", () => {
@@ -42,6 +42,34 @@ describe("clearSavedReports", () => {
 		clearSavedReports();
 
 		expect(Object.keys(localStorage)).toEqual([STORAGE_KEYS.PROJECTS]);
+	});
+});
+
+describe("eraseThisDevice", () => {
+	afterEach(() => {
+		delete window.electronAPI;
+		localStorage.clear();
+	});
+
+	it("deletes nothing when the desktop backups can't be deleted", async () => {
+		localStorage.setItem(STORAGE_KEYS.PROJECTS, "{}");
+		window.electronAPI = { clearBackups: async () => ({ ok: false, error: "locked" }) } as unknown as Window["electronAPI"];
+
+		expect(await eraseThisDevice()).toEqual({ ok: false, error: "locked" });
+		expect(localStorage.getItem(STORAGE_KEYS.PROJECTS)).toBe("{}");
+	});
+
+	// The app writes the open day on beforeunload, which used to bring it back.
+	it("also removes what the app saves while the page is closing", async () => {
+		localStorage.setItem(STORAGE_KEYS.PROJECTS, "{}");
+		const saveOpenDay = () => localStorage.setItem(STORAGE_KEYS.CURRENT_DAY, "{}");
+		window.addEventListener("beforeunload", saveOpenDay);
+
+		expect(await eraseThisDevice()).toEqual({ ok: true });
+		window.dispatchEvent(new Event("beforeunload"));
+		window.removeEventListener("beforeunload", saveOpenDay);
+
+		expect(localStorage).toHaveLength(0);
 	});
 });
 

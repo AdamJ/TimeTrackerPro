@@ -1,11 +1,13 @@
 /* The Weekly Report page: the week's cover with its ridge of hours, the kinds
-   of report, and the report beside its options. The sheet comes from
+   of report, and the report beside its options. The sheet and the tabs come from
    `tasks.css`. Change the tokens at the top first. Parts are selected by
    `data-slot`. This sits in the components layer, so a Tailwind utility on an
    element still wins. */
 
 @layer components {
   [data-slot="report-page"] {
+    container: page / inline-size;
+
     --report-gutter: 1.75rem;
     --report-options-width: 17.75rem;
     --report-ridge-height: 5.75rem;
@@ -358,40 +360,6 @@
     padding-left: 0.5rem;
   }
 
-  /* ---------- Kinds and project ---------- */
-
-  [data-slot="report-bar"] {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem 0.75rem;
-    padding: 0.625rem 1rem 0.625rem 1.25rem;
-    border-bottom: var(--sheet-border);
-  }
-
-  [data-slot="report-kinds"] {
-    --kind-gap: 0.375rem;
-    --kind-padding: 0.875rem;
-
-    grid-template-columns: repeat(4, auto);
-    gap: 3px;
-  }
-
-  [data-slot="report-kinds"] > button {
-    cursor: pointer;
-  }
-
-  [data-slot="report-kinds"] [data-part="short"] {
-    display: none;
-  }
-
-  @media (hover: hover) {
-    [data-slot="report-kinds"] > button[data-state="inactive"]:hover {
-      background: var(--muted);
-    }
-  }
-
   /* ---------- Notices ---------- */
 
   [data-slot="report-notice"] {
@@ -703,10 +671,6 @@
       --report-options-width: 14rem;
       --report-gutter: 1.25rem;
     }
-
-    [data-slot="report-kinds"] {
-      --kind-padding: 0.625rem;
-    }
   }
 
   @container task-sheet (width < 44rem) {
@@ -735,18 +699,6 @@
 
     [data-slot="report-week"] > p > strong {
       font-size: 1.125rem;
-    }
-
-    [data-slot="report-kinds"] {
-      --kind-padding: 0.5rem;
-    }
-
-    [data-slot="report-kinds"] [data-part="full"] {
-      display: none;
-    }
-
-    [data-slot="report-kinds"] [data-part="short"] {
-      display: inline;
     }
 
     [data-slot="report-columns"] {
@@ -796,11 +748,6 @@
   }
 
   @container task-sheet (width < 34rem) {
-    [data-slot="report-kinds"] {
-      --kind-gap: 0.1875rem;
-      --kind-padding: 0.375rem;
-    }
-
     [data-slot="report-columns"] {
       grid-template: "main" auto "options" auto "action" auto / minmax(0, 1fr);
     }
@@ -869,16 +816,7 @@
       --report-gutter: 1rem;
     }
 
-    [data-slot="report-bar"] {
-      padding: 0.625rem;
-    }
-
     @container task-sheet (width < 34rem) {
-      [data-slot="report-bar"] {
-        padding-bottom: 0;
-        border-bottom: 0;
-      }
-
       [data-slot="report-panel"] > [data-slot="report-notice"] {
         margin-top: 0.625rem;
       }
@@ -891,13 +829,6 @@
 
     [data-slot="report-columns"]:has(> [data-fold]) > [data-slot="report-main"] {
       grid-row: auto;
-    }
-
-    [data-slot="report-kinds"] {
-      --kind-gap: 0.1875rem;
-      --kind-padding: 0.25rem;
-
-      width: 100%;
     }
 
     [data-slot="report-main"] {

@@ -4,7 +4,7 @@ import { setPendingMenuAction, type ElectronMenuAction } from "@/lib/electronMen
 
 const ROUTE_BY_ACTION: Record<ElectronMenuAction, string> = {
 	"new-task": "/",
-	export: "/settings",
+	export: "/settings?tab=data",
 	settings: "/settings",
 };
 

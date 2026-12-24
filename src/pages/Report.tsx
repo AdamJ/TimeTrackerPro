@@ -33,6 +33,7 @@ const Report: React.FC = () => {
     last: { tone: "standup", project: "" },
     byWeek: {},
   });
+  const [barElement, setBarElement] = useState<HTMLElement | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const reports = useReportStorage();
   const writer = useReportSummary();
@@ -61,7 +62,9 @@ const Report: React.FC = () => {
 
   return (
     <PageLayout title="Weekly report">
-      <div data-slot="report-page" className="mx-auto max-w-7xl px-4 pt-4 pb-6 md:p-6">
+      <div data-slot="report-page" className="mx-auto max-w-7xl px-4 pt-2 pb-6 md:px-6">
+        {/* Filled by the week below. The cover has to stay mounted from week to week, so it can't be in there too. */}
+        <div ref={setBarElement} data-slot="page-bar" />
         {week && days.length > 0 ? (
           <div data-slot="task-sheet">
             <WeekCover
@@ -81,6 +84,7 @@ const Report: React.FC = () => {
               reports={reports}
               writer={writer}
               onAddPastDay={() => setIsAdding(true)}
+              barElement={barElement}
             />
           </div>
         ) : (

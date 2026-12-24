@@ -1,6 +1,7 @@
 /* The Tasks page: the bar above it, the board, and the table, both drawn as one
    ruled sheet. The Initiatives page uses the same sheet, lines, and
-   switch, and the Archive page the same sheet and lines. Change the tokens at the top first. Parts are selected by
+   switch, and the Archive, Weekly Report, and Settings pages the same sheet. The
+   tabs above a sheet are here too. Change the tokens at the top first. Parts are selected by
    `data-slot`. This sits in the components layer, so a Tailwind utility on an
    element still wins. The colored category blaze is drawn in `today.css`. */
 
@@ -34,6 +35,95 @@
     background: var(--card);
     color: var(--card-foreground);
     box-shadow: var(--sheet-shadow);
+  }
+
+  /* ---------- Tabs on the page, above the sheet ---------- */
+
+  [data-slot="page-bar"] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.75rem;
+    /* Lines up with the sheet, which leaves room for its shadow. */
+    margin: 0 8px 0.75rem 0;
+  }
+
+  [data-slot="page-bar"]:empty {
+    display: none;
+  }
+
+  [data-slot="page-tabs"] {
+    --tab-gap: 0.375rem;
+    --tab-padding: 0.875rem;
+    --tab-text: 0.875rem;
+
+    grid-template-columns: repeat(4, auto);
+    gap: 3px;
+  }
+
+  [data-slot="page-tabs"] > button {
+    cursor: pointer;
+  }
+
+  [data-slot="page-tabs"] [data-part="short"] {
+    display: none;
+  }
+
+  @media (hover: hover) {
+    [data-slot="page-tabs"] > button[data-state="inactive"]:hover {
+      background: var(--muted);
+    }
+  }
+
+  @container page (width < 52rem) {
+    [data-slot="page-tabs"] {
+      --tab-padding: 0.625rem;
+    }
+  }
+
+  @container page (width < 44rem) {
+    [data-slot="page-tabs"] {
+      --tab-padding: 0.5rem;
+    }
+
+    [data-slot="page-tabs"] [data-part="full"] {
+      display: none;
+    }
+
+    [data-slot="page-tabs"] [data-part="short"] {
+      display: inline;
+    }
+  }
+
+  @container page (width < 34rem) {
+    [data-slot="page-tabs"] {
+      --tab-gap: 0.1875rem;
+      --tab-padding: 0.375rem;
+    }
+
+    /* "Add" is enough beside the tabs. */
+    [data-slot="page-bar"] > [data-slot="button"] [data-part="noun"] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  @media (width < 48rem) {
+    [data-slot="page-bar"] {
+      margin-bottom: 0.625rem;
+    }
+
+    [data-slot="page-tabs"] {
+      --tab-gap: 0.1875rem;
+      --tab-padding: 0.25rem;
+      --tab-text: clamp(0.71875rem, 3.75vw, 0.875rem);
+
+      width: 100%;
+    }
   }
 
   /* ---------- Status signs ---------- */
@@ -205,7 +295,7 @@
 
   /* In the table the line is drawn cell by cell. Every piece starts and ends at
      the same height, so they join up. */
-  :is([data-slot="task-item"], [data-slot="task-row"], [data-slot="initiative-row"], [data-slot="archive-day"], [data-slot="archive-edit-task"]):not(:last-child)::after,
+  :is([data-slot="task-item"], [data-slot="task-row"], [data-slot="initiative-row"], [data-slot="archive-day"], [data-slot="archive-edit-task"], [data-slot="settings-line"], [data-slot="client-group"] [data-slot="settings-row"], #settings-archived > [data-slot="settings-row"]):not(:last-child)::after,
   [data-slot="task-table"] tbody tr:not(:last-child) > td::after {
     content: "";
     position: absolute;
@@ -217,11 +307,11 @@
     pointer-events: none;
   }
 
-  :is([data-slot="task-item"], [data-slot="task-row"], [data-slot="initiative-row"], [data-slot="archive-day"], [data-slot="archive-edit-task"]):nth-child(3n + 2) {
+  :is([data-slot="task-item"], [data-slot="task-row"], [data-slot="initiative-row"], [data-slot="archive-day"], [data-slot="archive-edit-task"], [data-slot="settings-line"], [data-slot="client-group"] [data-slot="settings-row"], #settings-archived > [data-slot="settings-row"]):nth-child(3n + 2) {
     --rule: var(--rule-2);
   }
 
-  :is([data-slot="task-item"], [data-slot="task-row"], [data-slot="initiative-row"], [data-slot="archive-day"], [data-slot="archive-edit-task"]):nth-child(3n) {
+  :is([data-slot="task-item"], [data-slot="task-row"], [data-slot="initiative-row"], [data-slot="archive-day"], [data-slot="archive-edit-task"], [data-slot="settings-line"], [data-slot="client-group"] [data-slot="settings-row"], #settings-archived > [data-slot="settings-row"]):nth-child(3n) {
     --rule: var(--rule-3);
   }
 

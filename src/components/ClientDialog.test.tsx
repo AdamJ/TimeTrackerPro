@@ -6,9 +6,16 @@ import { ClientDialog } from "@/components/ClientDialog";
 const addClient = vi.fn();
 const updateClient = vi.fn();
 const persistClient = vi.fn(async () => undefined);
+const updateProject = vi.fn();
+const forceSyncToDatabase = vi.fn(async () => true);
+const projects = [
+  { id: "p1", name: "Site", client: "Acme", color: "#000" },
+  { id: "p2", name: "Shop", client: "Acme", color: "#000", archived: true },
+  { id: "p3", name: "Other", client: "Globex", color: "#000" },
+];
 
 vi.mock("@/hooks/useTimeTracking", () => ({
-  useTimeTracking: () => ({ addClient, updateClient, persistClient }),
+  useTimeTracking: () => ({ projects, addClient, updateClient, persistClient, updateProject, forceSyncToDatabase }),
 }));
 vi.mock("@/hooks/use-toast", () => ({ toast: vi.fn() }));
 
@@ -75,5 +82,33 @@ describe("ClientDialog", () => {
     await user.click(screen.getByRole("button", { name: "Save Changes" }));
 
     await waitFor(() => expect(updateClient).toHaveBeenCalledWith("cl1", expect.objectContaining({ name: "Acme" })));
+  });
+
+  // Projects used to keep the old name, which brought the old client back on the next load.
+  it("renames the client on its projects too, and saves them once", async () => {
+    const user = userEvent.setup();
+    render(<ClientDialog open onOpenChange={vi.fn()} mode="edit" client={client} />);
+
+    await user.clear(screen.getByLabelText(/client name/i));
+    await user.type(screen.getByLabelText(/client name/i), "Acme Works");
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() => expect(forceSyncToDatabase).toHaveBeenCalledOnce());
+    expect(updateProject.mock.calls).toEqual([
+      ["p1", { client: "Acme Works" }],
+      ["p2", { client: "Acme Works" }],
+    ]);
+  });
+
+  it("leaves projects alone when the name stays the same", async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    render(<ClientDialog open onOpenChange={onOpenChange} mode="edit" client={client} />);
+
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(updateProject).not.toHaveBeenCalled();
+    expect(forceSyncToDatabase).not.toHaveBeenCalled();
   });
 });

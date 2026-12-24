@@ -1,0 +1,602 @@
+/* The Settings page: projects under their clients, categories, and one line per
+   setting. The sheet, the hand-drawn lines, and the tabs above it come from
+   `tasks.css`. Change the tokens at the top first. Parts are selected by
+   `data-slot`. This sits in the components layer, so a Tailwind utility on an
+   element still wins. */
+
+@layer components {
+  [data-slot="settings-page"] {
+    container: page / inline-size;
+
+    --settings-gutter: 1.5rem;
+    /* What the More button's own padding already adds on the right. */
+    --settings-gutter-end: 0.875rem;
+    --settings-row-gap: 1rem;
+    --settings-row-height: 3.375rem;
+    --settings-text-width: 19rem;
+  }
+
+  [data-slot="settings-page"] [data-slot="task-sheet"] {
+    --sheet-gutter: var(--settings-gutter);
+  }
+
+  [data-slot="settings-empty"] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    padding: 1.25rem var(--settings-gutter);
+  }
+
+  /* ---------- A project or category ---------- */
+
+  [data-slot="settings-row"] {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--settings-row-gap);
+    min-height: var(--settings-row-height);
+    padding: 0.25rem var(--settings-gutter-end) 0.25rem var(--settings-gutter);
+  }
+
+  [data-slot="settings-row-name"] {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  [data-slot="settings-row-name"] > button {
+    /* `pwa.css` makes buttons 44px tall on touch screens. The whole row is the
+       target here, so the text can stay its own height. */
+    min-height: 0 !important;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  /* The name's button covers the whole row, so all of it opens the form. */
+  [data-slot="settings-row-name"] > button::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  [data-slot="settings-row-name"] > button:focus-visible {
+    outline: none;
+  }
+
+  [data-slot="settings-row-name"] > button:focus-visible::before {
+    outline: 2px solid var(--ring);
+    outline-offset: -4px;
+    border-radius: 14px;
+  }
+
+  @media (hover: hover) {
+    [data-slot="settings-row"]:has([data-slot="settings-row-name"] > button:hover) {
+      background: var(--muted);
+    }
+  }
+
+  [data-slot="settings-row-name"] > [data-part="kind"] {
+    margin-left: 0.375rem;
+    font-size: 0.9375rem;
+    font-weight: 400;
+    color: var(--muted-foreground);
+  }
+
+  /* Drawn only: the row itself is the button. */
+  [data-slot="settings-row-edit"] {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin-inline: 0.25rem -0.25rem;
+    pointer-events: none;
+  }
+
+  /* Above the row's own button. */
+  [data-slot="settings-row"] > :is(a, [data-slot="button"]) {
+    position: relative;
+    z-index: 1;
+    flex: none;
+  }
+
+  /* ---------- Projects ---------- */
+
+  [data-slot="client-group"] + [data-slot="client-group"] {
+    border-top: var(--sheet-border);
+  }
+
+  [data-slot="client-band"] {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    min-height: 3.25rem;
+    padding: 0.125rem var(--settings-gutter-end) 0.125rem var(--settings-gutter);
+    background: var(--muted);
+  }
+
+  [data-slot="client-band"]:not(:last-child) {
+    border-bottom: 1px solid var(--border);
+  }
+
+  [data-slot="client-band"] > h2 {
+    font-size: 1.3125rem;
+    font-weight: 600;
+    font-variant-numeric: lining-nums;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  [data-slot="client-band"] > p {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 0.9375rem;
+    color: var(--muted-foreground);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  [data-slot="client-band"] > [data-part="none"] {
+    flex: none;
+    font-size: 0.9375rem;
+    color: var(--muted-foreground);
+  }
+
+  [data-slot="project-trail"] {
+    flex: none;
+    width: 34px;
+    height: 20px;
+    stroke-width: 3;
+  }
+
+  [data-slot="project-trail"] > path {
+    stroke-dasharray: 6 4.5;
+    stroke-linecap: round;
+  }
+
+  [data-slot="project-trail"] > circle {
+    fill: var(--card);
+  }
+
+  [data-slot="project-initiatives"] {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4375rem;
+    min-height: 44px;
+    font-size: 0.9375rem;
+    color: var(--muted-foreground);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+
+  [data-slot="project-initiatives"] > svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  [data-slot="project-rate"] {
+    flex: none;
+    min-width: 6.75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted-foreground);
+    text-align: right;
+  }
+
+  [data-slot="project-rate"][data-billable] {
+    font-weight: 600;
+    color: var(--foreground);
+  }
+
+  [data-slot="settings-foot"] {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-inline: var(--settings-gutter);
+    border-top: var(--sheet-border);
+  }
+
+  [data-slot="settings-foot"] > button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 50px;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  [data-slot="settings-foot"] > [data-part="add"] {
+    flex: none;
+    color: var(--primary);
+  }
+
+  [data-slot="settings-foot"] svg {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+
+  [data-slot="settings-foot"] > button:focus-visible,
+  [data-slot="project-initiatives"]:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  @media (hover: hover) {
+    [data-slot="settings-foot"] > button:hover {
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 0.2em;
+    }
+  }
+
+  #settings-archived {
+    border-top: 1px solid var(--border);
+  }
+
+  /* ---------- Categories ---------- */
+
+  [data-slot="category-list"] {
+    position: relative;
+    margin-bottom: -1px;
+  }
+
+  [data-slot="category-list"] > [data-slot="settings-row"] {
+    --settings-row-height: 3.625rem;
+    --settings-row-gap: 0.875rem;
+
+    border-bottom: 1px solid var(--accent);
+  }
+
+  [data-slot="category-list"] > li > div {
+    flex: 1;
+    min-width: 0;
+  }
+
+  [data-slot="category-mark"] {
+    flex: none;
+    width: 11px;
+    height: 24px;
+    border-radius: 2px;
+  }
+
+  [data-slot="category-note"] {
+    font-size: 0.875rem;
+    line-height: 1.35;
+    color: var(--muted-foreground);
+  }
+
+  [data-slot="category-note"] > strong {
+    font-weight: 600;
+    color: var(--foreground);
+  }
+
+  @container task-sheet (width >= 42rem) {
+    [data-slot="category-list"] {
+      display: grid;
+      grid-template: repeat(var(--category-rows), auto) / repeat(2, minmax(0, 1fr));
+      grid-auto-flow: column;
+    }
+
+    [data-slot="category-list"]::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 50%;
+      width: 1px;
+      background: var(--border);
+    }
+  }
+
+  /* ---------- Preferences and Your data ---------- */
+
+  [data-slot="settings-line"] {
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--settings-text-width) minmax(0, 1fr);
+    gap: 0.625rem 1.125rem;
+    align-items: center;
+    padding: 0.6875rem var(--settings-gutter);
+  }
+
+  [data-slot="settings-line"] h2 {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  [data-slot="settings-line"] > [data-part="text"] > p {
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: var(--muted-foreground);
+    overflow-wrap: anywhere;
+  }
+
+  [data-slot="settings-line"] a {
+    color: var(--foreground);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  [data-slot="settings-line"] > [data-part="control"],
+  [data-slot="account-status"],
+  [data-slot="download-time"] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+  }
+
+  :is([data-slot="account-status"], [data-slot="download-time"]) {
+    flex: 1;
+  }
+
+  [data-slot="account-status"] > [data-slot="settings-status"] {
+    margin-right: auto;
+  }
+
+  [data-slot="settings-status"] {
+    display: flex;
+    align-items: center;
+    gap: 0.4375rem;
+    font-size: 0.9375rem;
+    color: var(--muted-foreground);
+    overflow-wrap: anywhere;
+  }
+
+  [data-slot="settings-status"]:empty {
+    display: none;
+  }
+
+  [data-slot="settings-status"][data-failed] {
+    font-weight: 600;
+    color: var(--destructive);
+  }
+
+  [data-slot="settings-status"] > svg {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    color: var(--trail-moss-deep);
+  }
+
+  .dark [data-slot="settings-status"] > svg {
+    color: var(--trail-sage);
+  }
+
+  [data-slot="download-time"] {
+    --select-width: auto;
+    --select-max: 14rem;
+  }
+
+  [data-slot="download-dates"] {
+    display: flex;
+    gap: 0.75rem;
+  }
+
+  [data-slot="download-time"] > [data-slot="settings-status"] {
+    flex-basis: 100%;
+  }
+
+  [data-slot="report-author-fields"] {
+    display: grid;
+    flex: 1;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) 5rem;
+    gap: 0.25rem 0.75rem;
+    align-items: end;
+  }
+
+  [data-slot="report-author-fields"] > [data-part="state"] {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+
+  /* After a failed save the words and the button need their own line. */
+  [data-slot="report-author-fields"] > [data-part="state"]:has([data-failed]) {
+    grid-column: 1 / -1;
+    gap: 0.75rem;
+  }
+
+  /* The switch: a 44px target around a smaller track. */
+  [data-slot="settings-switch"]::before {
+    content: "";
+    position: absolute;
+    inset: 50% 0 auto;
+    height: 28px;
+    translate: 0 -50%;
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    background: var(--card);
+  }
+
+  [data-slot="settings-switch"][data-state="checked"]::before {
+    background: var(--trail-moss-deep);
+  }
+
+  [data-slot="settings-switch"] > span {
+    position: relative;
+    box-shadow: none;
+  }
+
+  [data-slot="settings-switch"][data-state="unchecked"] > span {
+    --background: var(--border);
+  }
+
+  [data-slot="settings-switch"]:focus-visible::before {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  /* ---------- More menu (outside the page, in a popover) ---------- */
+
+  [data-slot="settings-menu"] > * {
+    gap: 0.75rem;
+    min-height: 44px;
+    cursor: pointer;
+  }
+
+  [data-slot="settings-menu"] > [aria-disabled="true"] {
+    color: var(--muted-foreground);
+    cursor: default;
+  }
+
+  [data-slot="settings-menu"] [data-part="reason"] {
+    display: block;
+    font-size: 0.8125rem;
+  }
+
+  /* ---------- Less room ---------- */
+
+  @container task-sheet (width < 50rem) {
+    [data-slot="settings-line"] {
+      --settings-text-width: 15rem;
+    }
+  }
+
+  @container task-sheet (width < 38rem) {
+    [data-slot="client-band"] [data-part="place"],
+    [data-slot="project-initiatives"] {
+      display: none;
+    }
+
+    [data-slot="project-rate"] {
+      min-width: 0;
+      font-size: 0.9375rem;
+    }
+
+    [data-slot="settings-line"] {
+      grid-template-columns: minmax(0, 1fr);
+      padding-block: 0.75rem 0.875rem;
+    }
+
+    [data-slot="settings-line"] > [data-part="control"] > * {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    [data-slot="settings-line"][data-inline] {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    [data-slot="settings-line"][data-inline] > [data-part="control"] {
+      justify-content: end;
+    }
+
+    /* What came of it goes under the whole line. */
+    [data-slot="settings-line"][data-inline]:has(> [data-part="control"] > [data-slot="settings-status"]:not(:empty)) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    [data-slot="report-author-fields"] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    [data-slot="report-author-fields"] > [data-part="state"] {
+      grid-column: 1 / -1;
+      min-height: 0;
+    }
+
+    /* The kinds, then two columns: the client and dates, or the dates and the button. */
+    [data-slot="download-time"] {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.625rem;
+
+      --select-width: 100%;
+      --select-max: 100%;
+    }
+
+    [data-slot="download-time"] > [data-slot="view-switch"] {
+      justify-self: start;
+    }
+
+    [data-slot="download-time"] > :is([data-slot="view-switch"], [data-slot="download-dates"], [data-slot="settings-status"]),
+    [data-slot="download-time"] > :nth-child(2):has(+ [data-slot="download-dates"]),
+    [data-slot="download-time"] > [data-slot="button"]:nth-child(n + 4) {
+      grid-column: 1 / -1;
+    }
+
+    [data-slot="download-dates"] {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.625rem;
+    }
+
+    [data-slot="download-dates"] input {
+      min-width: 0;
+    }
+  }
+
+  @container task-sheet (width < 20rem) {
+    /* The rate goes under the name. */
+    [data-slot="client-group"] [data-slot="settings-row"] {
+      flex-wrap: wrap;
+      align-content: center;
+      row-gap: 0;
+      padding-right: 3.5rem;
+    }
+
+    [data-slot="client-group"] [data-slot="settings-row-name"] {
+      flex-basis: calc(100% - 3rem);
+    }
+
+    [data-slot="client-group"] [data-slot="project-rate"] {
+      flex-basis: 100%;
+      padding-left: calc(34px + var(--settings-row-gap));
+      font-size: 0.875rem;
+      text-align: left;
+    }
+
+    [data-slot="client-group"] [data-slot="settings-row"] > [data-slot="button"] {
+      position: absolute;
+      top: 50%;
+      right: var(--settings-gutter-end);
+      translate: 0 -50%;
+    }
+  }
+
+  @media (width < 48rem) {
+    [data-slot="settings-page"] {
+      --settings-gutter: 1rem;
+      --settings-gutter-end: 0.375rem;
+      --settings-row-gap: 0.625rem;
+      --settings-row-height: 3.25rem;
+    }
+
+    [data-slot="settings-row-edit"] {
+      display: none;
+    }
+
+    [data-slot="client-band"] {
+      gap: 0.5rem;
+    }
+
+    [data-slot="client-band"] > h2 {
+      font-size: 1.1875rem;
+    }
+
+    #settings-archived > [data-slot="settings-row"] {
+      padding-right: var(--settings-gutter);
+    }
+  }
+
+  @media (pointer: coarse) {
+    [data-slot="settings-line"][data-keyboard] {
+      display: none;
+    }
+
+    /* No line under what is now the last one. */
+    [data-slot="settings-line"]:has(+ [data-keyboard])::after {
+      display: none !important;
+    }
+  }
+}

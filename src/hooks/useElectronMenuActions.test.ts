@@ -38,7 +38,7 @@ describe("useElectronMenuActions", () => {
 		renderHook(() => useElectronMenuActions());
 		listener?.("export");
 
-		expect(navigateMock).toHaveBeenCalledWith("/settings");
+		expect(navigateMock).toHaveBeenCalledWith("/settings?tab=data");
 		expect(consumePendingMenuAction("export")).toBe(true);
 	});
 

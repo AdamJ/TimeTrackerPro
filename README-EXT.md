@@ -133,20 +133,21 @@ Above Settings and Support, the task being timed shows with its time on every pa
 
 ### Project Management
 
-1. Navigate to **Settings → Manage Projects** (or **Archive → Projects**).
-2. Click **Add Project** and enter:
+1. Go to **Settings → Projects**. Projects are listed under their client.
+2. Click **Add project** (or **Add project** in a client's More menu, which fills in the client) and enter:
    - Project name
    - **Client** — choose an existing client from the dropdown, or pick **+ Add new client** to create one inline without leaving the form. Projects whose client was set before client management existed show their client as a disabled "(unmanaged)" entry so the legacy value stays visible.
    - Hourly rate
    - Billable / non-billable flag
 3. Assign projects to tasks when creating or editing them.
-4. **Archive / Restore** — use the archive action on a project row to move it into the collapsed **Archived** section; restore it from there at any time. Archiving keeps historical data intact while hiding the project from the active list.
+4. Press a project's row to edit it. Its More menu can archive or delete it.
+5. **Archive / Restore** — archived projects move under **Archived** at the end of the list; restore them from there at any time. Archiving keeps historical data intact while hiding the project from the active list.
 
 Projects enable automatic revenue calculation, per-client invoice exports, and archive filtering.
 
 ### Initiatives
 
-**Initiatives** (in the navigation, or the command palette) is where you plan outcomes for your projects and see the work on your Task board add up toward them. Each project card's **Initiatives** link opens this page filtered to that project.
+**Initiatives** (in the navigation, or the command palette) is where you plan outcomes for your projects and see the work on your Task board add up toward them. The initiatives link on a project in Settings opens this page filtered to that project.
 
 1. Click **New initiative** and choose a **Project** (pre-filled when the page is filtered to one), then enter a name, an optional goal, an optional start date, and a deadline: either a specific date or a calendar quarter (shown on the timeline as that quarter's last day). The deadline pickers open pre-filled with today's date (specific date) or the current year (quarter), and the start date is left blank. The deadline can't fall before the start date. Leaving the start date blank uses the date the initiative was created; setting one lets you log past or future-dated work.
 2. Status (Not started / In progress / On hold / Blocked / Done / Cancelled) is set manually; new initiatives start as Not started and the status field is editable once an initiative exists. **On hold** is a deliberate pause and **Blocked** means waiting on something else. **Cancelled** is for dropped work: like Done, it no longer counts as active, is never flagged at risk, and isn't offered when linking new tasks, but its history stays.
@@ -174,17 +175,16 @@ Hours come from your archived days, so editing a past day's times updates them e
 
 ### Client Management
 
-1. Navigate to **Settings → Manage Clients**.
-2. Click **Add Client** to create a client (name only).
-3. **Archive / Restore** — archive clients you no longer work with from the active list; restore them from the collapsed **Archived** section.
-4. A client cannot be archived while it still owns active (non-archived) projects. Attempting to do so shows an inline warning naming the blocking projects — archive those projects first.
+1. Go to **Settings → Projects** and click **Add client** at the end of the list. Only a name is required; an address and a contact are optional.
+2. A client's More menu edits it, adds a project under it, or archives it. It can also email the contact, open the website, or show the address on a map when those are filled in. Renaming a client renames it on its projects.
+3. A client can't be archived while it still has active projects; the menu says so. Archived clients are under **Archived** at the end of the list, with a Restore button.
 
 Clients populate the project form's client dropdown. On first run the client list is seeded automatically from the client names already referenced by existing projects.
 
 ### Category Management
 
-1. Navigate to **Categories** from the main menu.
-2. Click **Add Category** to create a custom category with a name, color, and billable flag.
+1. Go to **Settings → Categories**.
+2. Click **Add category** to create a custom category with a name, color, and billable flag.
 
 **Default categories:** Meeting, Development, Design, Research, Administration, Testing, Documentation, Client Communication.
 
@@ -192,16 +192,16 @@ Clients populate the project form's client dropdown. On first run the client lis
 
 **Exporting:**
 
-1. Navigate to **Archive → Export**.
+1. Go to **Settings → Your data**.
 2. Choose a format:
-   - **CSV** — for spreadsheets or accounting software
+   - **Spreadsheet** — CSV, for spreadsheets or accounting software
    - **JSON** — for backup or programmatic access
-   - **Invoice** — client-ready invoice format
-3. Optionally filter by date range, project, or client, then download.
+   - **Invoice** — one client's billable time, as JSON
+3. Choose all dates, this month, last month, this year, or your own first and last day (both are included), then click **Download**.
 
 **Importing:**
 
-Prepare a CSV using the [template format](docs/CSV_TEMPLATES_README.md), then use the import functionality or run a test script:
+Prepare a CSV using the [template format](docs/CSV_TEMPLATES_README.md), then use **Settings → Your data → Add from a file**, or run a test script:
 
 ```bash
 pnpm test-csv-import
@@ -241,7 +241,7 @@ The **Weekly Report** page writes a report for any week, or any custom dates, fr
 
 Reports and notes stay on the device they were written on, until you write a new version, delete them, or sign out. Every sign-out clears them. A week opens on the report you last had open there, or on one that's already written. **Print or PDF** prints **only the report**, as a templated document:
 
-- A standard header: the report type as the title (for example "Weekly Client Update"), the client the report is for, the reporting period, and the author with their role. Author name and title are set in **Settings → Reports**; the client comes from the selected project or the week's tasks.
+- A standard header: the report type as the title (for example "Weekly Client Update"), the client the report is for, the reporting period, and the author with their role. Author name and title are set in **Settings → Preferences**; the client comes from the selected project or the week's tasks.
 - The report body (Overview, What was done, Strategic insights, Challenges, Up next) in normal flow, so multi-page reports paginate instead of clipping.
 
 Browser print shortcuts (Cmd/Ctrl+P) produce the same document, and the saved PDF is named after the report type, client, and period.
@@ -302,7 +302,7 @@ Timetraked uses an **action-triggered save** approach optimized for single-devic
 3. **Emergency Backups** — on web, `visibilitychange` and `beforeunload` write a synchronous localStorage snapshot as a last-resort fallback before JavaScript execution is suspended.
 4. **Manual Sync** — the sync button in the navigation saves all data types (tasks, projects, categories, archived days, todos) in one batch, useful after recovering from an error. Bulk saves are upsert-only and never delete rows missing from the local snapshot — deleting a project, category, or todo persists immediately as its own explicit single-row delete, so a stale snapshot on one device can't wipe out data added from another.
 5. **Desktop Disk Backups** — on the Tauri desktop build, the same save events (plus the app's quit-flush handshake) additionally write a JSON snapshot to a disk file under the OS app-data directory (pruned to the most recent 20), a failure domain independent of `localStorage`. No-ops on web/PWA builds.
-6. **In-App Recovery** — in guest mode, Settings → "Data Recovery" lists the schema-mismatch `localStorage` backups and (on desktop) the disk snapshots above, with an entity-count preview before restoring. Restoring writes the backup back into the live storage keys and reloads the app.
+6. **In-App Recovery** — in guest mode, Settings → Your data → "Restore a backup" lists the schema-mismatch `localStorage` backups and (on desktop) the disk snapshots above, with an entity-count preview before restoring. Restoring writes the backup back into the live storage keys and reloads the app.
 
 When you sign in, your `localStorage` data automatically migrates to Supabase (timestamps compared to prevent overwriting newer data, no data loss). Signing out removes your data from this device, unless you check **Keep a copy of my time on this device**, which syncs Supabase data back to `localStorage`.
 
@@ -479,16 +479,14 @@ src/
 │   ├── ui/                       # Base components (50+ files, including adaptive-dialog, kbd, command, full-screen-panel)
 │   ├── AppSidebar.tsx            # Navigation from `md` up
 │   ├── archive/                  # The Archive page's days, filters, and day editor
+│   ├── settings/                 # The Settings page's tabs, download, and import
 │   ├── AuthDialog.tsx
 │   ├── BackdatedEntryDialog.tsx
-│   ├── CategoryManagement.tsx
 │   ├── CategoryDialog.tsx
-│   ├── ClientManagement.tsx
 │   ├── ClientDialog.tsx
 │   ├── CommandPalette.tsx        # Cmd/Ctrl+K "jump to" navigation + actions (built on ui/command)
 │   ├── DaySummary.tsx
 │   ├── DeleteConfirmationDialog.tsx
-│   ├── ExportDialog.tsx
 │   ├── FormDialog.tsx             # Shared shell for every create/edit form (modal, noValidate form, pinned footer)
 │   ├── InitiativeDialog.tsx       # Add/edit/delete dialog for a project's planning Initiatives
 │   ├── InitiativeList.tsx         # Initiatives list: one ruled sheet, stacked when narrow
@@ -549,14 +547,11 @@ src/
 │   └── utils.ts                  # Helper functions
 ├── pages/
 │   ├── Archive.tsx               # Archived days
-│   ├── Categories.tsx            # Category management
-│   ├── Client.tsx                # Client management
 │   ├── Index.tsx                 # Dashboard (start/end day, stats)
 │   ├── NotFound.tsx              # 404 page
-│   ├── ProjectList.tsx           # Project management
 │   ├── Initiatives.tsx           # Initiatives: create/edit, list, timeline, risk, unplanned time
 │   ├── Report.tsx                # AI weekly summary
-│   ├── Settings.tsx              # App settings
+│   ├── Settings.tsx              # Projects and clients, categories, preferences, your data
 │   └── TaskList.tsx              # Active task list and NewTaskForm
 ├── services/
 │   ├── localStorageService/      # localStorage implementation (per-entity modules)

@@ -5,6 +5,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ReturnFocus } from "@/components/ReturnFocus";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { modKey } from "@/lib/platform";
 
@@ -27,6 +28,7 @@ export const KeyboardShortcutsDialog: React.FC<KeyboardShortcutsDialogProps> = (
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="md:max-w-md">
+        <ReturnFocus />
         <DialogHeader>
           <DialogTitle>Keyboard Shortcuts</DialogTitle>
           <DialogDescription>Work faster without leaving your keyboard.</DialogDescription>

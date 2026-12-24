@@ -58,7 +58,7 @@ export const ClientDialog: React.FC<ClientDialogProps> = ({
   mode,
   client,
 }) => {
-  const { addClient, updateClient, persistClient } = useTimeTracking();
+  const { projects, addClient, updateClient, persistClient, updateProject, forceSyncToDatabase } = useTimeTracking();
 
   const [isSaving, setIsSaving] = React.useState(false);
 
@@ -113,6 +113,12 @@ export const ClientDialog: React.FC<ClientDialogProps> = ({
       } else if (mode === "edit" && client) {
         const updated = updateClient(client.id, data);
         if (updated) await persistClient(updated);
+        // Projects name their client, so they have to follow a new name.
+        const renamed = client.name === values.name ? [] : projects.filter((p) => p.client === client.name);
+        if (renamed.length > 0) {
+          renamed.forEach((p) => updateProject(p.id, { client: values.name }));
+          await forceSyncToDatabase();
+        }
         toast({
           title: "Client saved",
           description: `"${values.name}" has been saved.`,

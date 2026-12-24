@@ -1,15 +1,17 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { Check, ChevronDown, Pencil, Plus, RotateCcw, Undo2, User } from "lucide-react";
 import { AuthDialog } from "@/components/AuthDialog";
 import type { ReportPrintMeta } from "@/components/ReportPrintDocument";
+import { PageTab, PageTabsList } from "@/components/PageTabs";
 import { ReportNotice } from "@/components/report/ReportNotice";
 import { WrittenReport } from "@/components/report/WrittenReport";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ResponsiveSelect } from "@/components/ui/responsive-select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuth } from "@/hooks/useAuth";
@@ -63,6 +65,8 @@ interface WeekReportsProps {
   reports: ReportStorage;
   writer: UseReportSummaryReturn;
   onAddPastDay: () => void;
+  /** The bar above the sheet, where the kinds and the project go. */
+  barElement: HTMLElement | null;
 }
 
 /** The version a new one replaced, or the new one after going back. Kept until the week changes. */
@@ -80,6 +84,7 @@ export const WeekReports: React.FC<WeekReportsProps> = ({
   reports,
   writer,
   onAddPastDay,
+  barElement,
 }) => {
   const { todoItems, projects, plannedTasks, initiatives } = useTimeTracking();
   const { user, isAuthenticated, loading: isAuthLoading } = useAuth();
@@ -305,7 +310,7 @@ export const WeekReports: React.FC<WeekReportsProps> = ({
                 </>
               ) : (
                 <>
-                  <strong>{user?.email}</strong>. <Link to="/settings">Add your name and title</Link>
+                  <strong>{user?.email}</strong>. <Link to="/settings?tab=preferences">Add your name and title</Link>
                 </>
               )}
             </p>
@@ -353,28 +358,28 @@ export const WeekReports: React.FC<WeekReportsProps> = ({
       onValueChange={(value) => show({ tone: value as ReportTone, project })}
       data-slot="week-reports"
     >
-      <div data-slot="report-bar">
-        <TabsList aria-label="Kind of report" data-slot="report-kinds" className="grid h-auto justify-normal rounded-[12px] border border-border bg-transparent p-0.5">
-          {REPORT_KINDS.map(({ tone: value, name, shortName }) => (
-            <TabsTrigger
-              key={value}
-              value={value}
-              className="min-h-11 gap-(--kind-gap) rounded-[9px] px-(--kind-padding) font-semibold data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=active]:shadow-none"
-            >
-              <span aria-hidden="true" data-part="full">{name}</span>
-              <span aria-hidden="true" data-part="short">{shortName}</span>
-              <span className="sr-only">{name}</span>
-              {reports.get(getReportId(reportKey, value)) && (
-                <>
-                  <Check aria-hidden="true" className="size-4" />
-                  <span className="sr-only">, written</span>
-                </>
-              )}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        {!isMobile && projectSelect}
-      </div>
+      {barElement &&
+        createPortal(
+          <>
+            <PageTabsList aria-label="Kind of report">
+              {REPORT_KINDS.map(({ tone: value, name, shortName }) => (
+                <PageTab key={value} value={value}>
+                  <span aria-hidden="true" data-part="full">{name}</span>
+                  <span aria-hidden="true" data-part="short">{shortName}</span>
+                  <span className="sr-only">{name}</span>
+                  {reports.get(getReportId(reportKey, value)) && (
+                    <>
+                      <Check aria-hidden="true" className="size-4" />
+                      <span className="sr-only">, written</span>
+                    </>
+                  )}
+                </PageTab>
+              ))}
+            </PageTabsList>
+            {!isMobile && projectSelect}
+          </>,
+          barElement
+        )}
 
       <p role="status" className="sr-only">
         {message}

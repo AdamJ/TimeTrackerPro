@@ -152,15 +152,15 @@ Major version upgrades performed to resolve known CVEs in dev toolchain (dev-onl
 
 ### URL Sanitization
 
-User-supplied URLs (e.g. `contactWebsite` on client records) are validated with `URL()` before being rendered as `href` attributes. Only `http:` and `https:` schemes produce a clickable anchor — any other value (including `javascript:` URIs or malformed URLs) is rendered as plain text.
+User-supplied URLs (e.g. `contactWebsite` on client records) are validated with `URL()` before being rendered as `href` attributes. Only `http:` and `https:` schemes produce a clickable anchor — any other value (including `javascript:` URIs or malformed URLs) gets no link.
 
-**Location:** `src/components/ClientManagement.tsx`
+**Location:** `getSafeUrl` in `src/utils/settingsUtils.ts`, used by `src/components/settings/ProjectsTab.tsx`
 
 ### External Link Isolation
 
 All `target="_blank"` links include `rel="noopener noreferrer"` to prevent the opened page from accessing `window.opener` and to suppress the `Referer` header.
 
-**Locations:** `src/components/AppSidebar.tsx`, `src/components/ClientManagement.tsx`
+**Locations:** `src/components/AppSidebar.tsx`, `src/components/settings/SettingsMenu.tsx`
 
 ### Content Security Policy (Electron)
 
