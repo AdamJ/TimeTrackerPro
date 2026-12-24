@@ -15,6 +15,8 @@ interface ProjectsTabProps {
   onEditProject: (project: Project) => void;
 }
 
+const NOT_SAVED = "Your account didn’t accept the change. Check your connection and try again.";
+
 const joinPresent = (parts: (string | undefined)[]): string => parts.filter(Boolean).join(", ");
 
 /** A short dashed trail in the project's color. */
@@ -83,14 +85,22 @@ export const ProjectsTab: React.FC<ProjectsTabProps> = ({ onAddProject, onEditPr
       return;
     }
     keepFocus();
-    await persistClients();
+    if (!(await persistClients())) {
+      restoreClient(client.id);
+      toast({ title: "Client not archived", description: NOT_SAVED, variant: "destructive" });
+      return;
+    }
     toast({ title: "Client archived", description: `"${client.name}" is under Archived.` });
   };
 
   const handleRestoreClient = async (client: Client) => {
     restoreClient(client.id);
     keepFocus();
-    await persistClients();
+    if (!(await persistClients())) {
+      archiveClient(client.id);
+      toast({ title: "Client not restored", description: NOT_SAVED, variant: "destructive" });
+      return;
+    }
     toast({ title: "Client restored", description: `"${client.name}" is back in the list.` });
   };
 

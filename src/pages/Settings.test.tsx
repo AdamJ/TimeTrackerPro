@@ -60,7 +60,7 @@ const context = {
   deleteProject: vi.fn(),
   archiveClient: vi.fn(),
   restoreClient: vi.fn(),
-  persistClients: vi.fn(async () => undefined),
+  persistClients: vi.fn(async () => true),
   deleteCategory: vi.fn(),
   resetProjectsToDefaults: vi.fn(),
   forceSyncToDatabase: vi.fn(async () => true),
@@ -178,6 +178,16 @@ describe("Projects", () => {
     expect(context.archiveClient).toHaveBeenCalledWith("Quiet");
     expect(context.persistClients).toHaveBeenCalledOnce();
     await waitFor(() => expect(screen.getByRole("button", { name: "Add client" })).toHaveFocus());
+  });
+
+  it("puts a client back when archiving it can't be saved", async () => {
+    context.archiveClient.mockReturnValue(null);
+    context.persistClients.mockResolvedValueOnce(false);
+    const user = userEvent.setup();
+    renderSettings();
+    await user.click(within(await openMenu(user, "Quiet")).getByRole("menuitem", { name: "Archive client" }));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Client not archived" })));
+    expect(context.restoreClient).toHaveBeenCalledWith("Quiet");
   });
 
   it("starts a project under the client whose menu was used", async () => {

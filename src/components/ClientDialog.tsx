@@ -61,6 +61,8 @@ export const ClientDialog: React.FC<ClientDialogProps> = ({
   const { projects, addClient, updateClient, persistClient, updateProject, forceSyncToDatabase } = useTimeTracking();
 
   const [isSaving, setIsSaving] = React.useState(false);
+  // A new client whose save failed, so trying again doesn't add it twice.
+  const unsavedRef = React.useRef<Client | null>(null);
 
   const form = useForm<ClientFormValues>({
     resolver: zodResolver(clientFormSchema),
@@ -70,6 +72,7 @@ export const ClientDialog: React.FC<ClientDialogProps> = ({
 
   useEffect(() => {
     if (!open) return;
+    unsavedRef.current = null;
     if (mode === "edit" && client) {
       form.reset({
         name: client.name,
@@ -101,18 +104,35 @@ export const ClientDialog: React.FC<ClientDialogProps> = ({
       contactWebsite: values.contactWebsite || undefined,
     };
 
+    const failed = () =>
+      toast({
+        title: "Client not saved",
+        description: "Your account didn’t accept the change. Check your connection and try again.",
+        variant: "destructive",
+      });
+
     setIsSaving(true);
     try {
       if (mode === "add") {
-        const created = addClient(data);
-        if (created) await persistClient(created);
+        const created = unsavedRef.current ? updateClient(unsavedRef.current.id, data) : addClient(data);
+        if (created && !(await persistClient(created))) {
+          unsavedRef.current = created;
+          failed();
+          return;
+        }
         toast({
           title: "Client added",
           description: `"${values.name}" has been added.`,
         });
       } else if (mode === "edit" && client) {
         const updated = updateClient(client.id, data);
-        if (updated) await persistClient(updated);
+        if (updated && !(await persistClient(updated))) {
+          // Back to what the account still has. The form keeps what was typed.
+          const { id, createdAt: _createdAt, archived: _archived, ...before } = client;
+          updateClient(id, before);
+          failed();
+          return;
+        }
         // Projects name their client, so they have to follow a new name.
         const renamed = client.name === values.name ? [] : projects.filter((p) => p.client === client.name);
         if (renamed.length > 0) {

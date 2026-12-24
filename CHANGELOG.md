@@ -182,6 +182,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A client that can't be saved to your account now says so instead of "Client saved", and the change is undone in the app. On load, one client that can't be saved no longer keeps categories, to-dos, and board tasks from showing. **Databases set up before June 2026 need `supabase/migrations/20260609_clients_address_contact.sql`**, or every client save is refused
+  — `src/components/ClientDialog.tsx`, `src/components/settings/ProjectsTab.tsx`, `src/contexts/TimeTrackingContext.tsx`
 - Renaming a client now renames it on its projects too. They used to keep the old name, so the old client came back the next time the app loaded
   — `src/components/ClientDialog.tsx`
 - Downloading picked dates includes the last day. It used to stop at midnight, so that day was left out, and dates could shift by a day outside UTC
