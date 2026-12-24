@@ -10,6 +10,7 @@
 
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./styles/today.css";
 
 /* ---------- Brand fonts ----------
    Copy /fonts from the design system into your project's
@@ -109,6 +110,11 @@
   --chart-4: oklch(0.7091 0.0489 158.54);  /* trail-sage */
   --chart-5: oklch(0.4886 0.025 60.33);   /* earth-stone */
 
+  /* ---------- Map and offset shadows ---------- */
+  --trail-moss-deep: oklch(0.4653 0.0434 133.11);     /* trail-moss-deep, map ground */
+  --trail-sage: oklch(0.7091 0.0489 158.54);          /* trail-sage, map peak */
+  --shadow-deep: oklch(0.2528 0.0313 63.53 / 0.25);   /* earth-soil at 25% */
+
   /* ---------- Sidebar / navigation ---------- */
   --sidebar: oklch(0.8988 0.0298 80.65);              /* earth-dune */
   --sidebar-foreground: oklch(0.2528 0.0313 63.53);   /* earth-soil */
@@ -164,6 +170,9 @@
   --chart-3: oklch(0.5074 0.1436 36.15);   /* trail-ember */
   --chart-4: oklch(0.5055 0.0477 133.36); /* trail-moss */
   --chart-5: oklch(0.8043 0.0197 67.54);  /* earth-mist */
+
+  /* ---------- Map and offset shadows ---------- */
+  --shadow-deep: oklch(0 0 0 / 0.4);
 
   /* ---------- Sidebar / navigation ---------- */
   --sidebar: oklch(0.2528 0.0313 63.53);              /* earth-soil */

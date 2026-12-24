@@ -509,7 +509,7 @@ src/
 │   ├── SyncStatus.tsx
 │   ├── TaskFormFields.tsx         # Title, description, category, project fields shared by both task forms
 │   ├── TaskEditDialog.tsx
-│   ├── TaskItem.tsx
+│   ├── today/               # Dashboard day card (map cover and log)
 │   ├── TaskTrackingPanel.tsx
 │   └── UserMenu.tsx
 ├── config/
@@ -576,7 +576,7 @@ src/
 | Indentation | Spaces (not tabs), width = 2 display width           |
 | Quotes      | Double quotes always (`""`)                          |
 | Imports     | `@/` alias — never relative paths (`../../`)         |
-| Components  | PascalCase (`TaskItem.tsx`)                          |
+| Components  | PascalCase (`TodayCard.tsx`)                         |
 | Hooks       | camelCase with `use` prefix (`useAuth.tsx`)          |
 | Utilities   | camelCase (`timeUtil.ts`)                            |
 | Constants   | UPPER_SNAKE_CASE (`STORAGE_KEYS`)                    |

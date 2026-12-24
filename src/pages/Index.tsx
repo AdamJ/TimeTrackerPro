@@ -2,7 +2,7 @@ import { useTimeTracking } from "@/hooks/useTimeTracking";
 import { DaySummary } from "@/components/DaySummary";
 import { StartDayDialog } from "@/components/StartDayDialog";
 import { StaleDayDialog } from "@/components/StaleDayDialog";
-import { TaskItem } from "@/components/TaskItem";
+import { TodayCard } from "@/components/today/TodayCard";
 import { NewTaskForm } from "@/components/NewTaskForm";
 import { PlannedTaskPicker } from "@/components/PlannedTaskPicker";
 import { Button } from "@/components/ui/button";
@@ -14,13 +14,13 @@ import {
   Info,
   FileCheck,
 } from "lucide-react";
-import { getDayStats, getTotalDayDuration, getCurrentTaskDuration } from "@/utils/calculationUtils";
+import { getDayStats, getTotalDayDuration } from "@/utils/calculationUtils";
+import { formatDuration, splitClockTime } from "@/utils/timeUtil";
 import { useCurrentTime } from "@/hooks/useCurrentTime";
 import { PageLayout } from "@/components/PageLayout";
 import { TaskTrackingPanel } from "@/components/TaskTrackingPanel";
 import { useState, useMemo, useEffect } from "react";
 import { consumePendingMenuAction, addMenuActionListener } from "@/lib/electronMenuActions";
-import { motion, AnimatePresence } from "motion/react";
 import {
   Sheet,
   SheetContent,
@@ -44,6 +44,8 @@ import type { Task } from "@/contexts/TimeTrackingContext";
 
 // Stable epoch constant — avoids creating new Date(0) on every render
 const EPOCH = new Date(0);
+
+const DAY_HEADING = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" });
 
 const TimeTrackerContent = () => {
   const {
@@ -193,6 +195,8 @@ const TimeTrackerContent = () => {
       </PageLayout>
     );
   }
+
+  const startedAt = splitClockTime(dayStartTime ?? now);
 
   return (
     <PageLayout
@@ -354,33 +358,34 @@ const TimeTrackerContent = () => {
               </Card>
             ) : (
               <>
-                <Card>
-                  <CardHeader className="hidden sm:flex items-center justify-between">
-                    <CardTitle>
-                      <div className="flex items-center space-x-2">
-                        <ClipboardList className="w-5 h-5" />
-                        <span>Day In Progress</span>
-                      </div>
-                    </CardTitle>
-                    <CardDescription>
-                      {dayStartTime && (
-                        <div className="text-foreground">
-                          Started at {dayStartTime.toLocaleTimeString()}
-                        </div>
-                      )}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
+                <div className="flex flex-wrap items-end justify-between gap-4">
+                  {dayStartTime && (
+                    <div>
+                      <h2 className="text-2xl font-bold lining-nums md:text-4xl">{DAY_HEADING.format(dayStartTime)}</h2>
+                      <p className="mt-1 text-muted-foreground tabular-nums">
+                        <strong className="font-bold">
+                          {formatDuration(getTotalDayDuration(tasks, currentTask, now))}
+                        </strong>{" "}
+                        today, started at {startedAt.time} {startedAt.period}
+                      </p>
+                    </div>
+                  )}
+                  <div className="flex w-full gap-3 print:hidden *:flex-1 *:px-4 sm:w-auto sm:*:flex-none sm:*:px-8">
                     <Button
-                      className="w-full"
-                      onClick={() => setShowAddTaskForm(true)}
-                      disabled={showAddTaskForm}
+                      variant="outline"
+                      size="lg"
+                      onClick={handleEndDay}
+                      className="font-bold bg-destructive/10 border-destructive text-destructive hover:bg-destructive/20 hover:text-destructive"
                     >
+                      <CircleStop className="w-4 h-4" />
+                      End Day
+                    </Button>
+                    <Button size="lg" onClick={() => setShowAddTaskForm(true)} disabled={showAddTaskForm}>
                       <ClipboardList className="w-4 h-4" />
                       Add Task
                     </Button>
-                  </CardContent>
-                </Card>
+                  </div>
+                </div>
 
                 {showAddTaskForm && (
                   <NewTaskForm
@@ -393,46 +398,7 @@ const TimeTrackerContent = () => {
 
                 {tasks.length === 0 && !showAddTaskForm && <PlannedTaskPicker />}
 
-                {tasks.length > 0 && (
-                  <div className="space-y-3">
-                    <AnimatePresence>
-                      {tasks.map((task) => (
-                        <motion.div
-                          key={task.id}
-                          layout
-                          initial={{ opacity: 0, y: -8 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, height: 0, marginBottom: 0 }}
-                          transition={{ duration: 0.18, ease: "easeOut" }}
-                        >
-                          <TaskItem
-                            task={task}
-                            isActive={currentTask?.id === task.id}
-                            currentDuration={
-                              currentTask?.id === task.id
-                                ? getCurrentTaskDuration(currentTask, now)
-                                : 0
-                            }
-                            onDelete={handleDeleteTask}
-                          />
-                        </motion.div>
-                      ))}
-                    </AnimatePresence>
-                  </div>
-                )}
-
-              <Card>
-                <CardContent className="flex flex-col gap-2 items-center">
-                  <Button
-                    variant="outline"
-                    onClick={handleEndDay}
-                    className="w-full font-bold bg-destructive/10 border-destructive text-destructive hover:bg-destructive/20 hover:text-destructive"
-                  >
-                    <CircleStop className="w-4 h-4" />
-                    End Day
-                  </Button>
-                </CardContent>
-              </Card>
+                <TodayCard tasks={tasks} currentTask={currentTask} now={now} onDelete={handleDeleteTask} />
               </>
             )}
           </div>

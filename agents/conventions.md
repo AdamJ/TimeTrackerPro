@@ -33,7 +33,7 @@ export const MyComponent = () => {
 
 ### File Naming
 
-- **Components**: PascalCase (e.g., `TaskItem.tsx`, `NewTaskForm.tsx`)
+- **Components**: PascalCase (e.g., `TodayCard.tsx`, `NewTaskForm.tsx`)
 - **Hooks**: camelCase with `use` prefix (e.g., `useAuth.tsx`)
 - **Utilities**: camelCase (e.g., `timeUtil.ts`)
 - **Config**: camelCase (e.g., `categories.ts`)

@@ -6,6 +6,7 @@ import {
   formatDurationLong,
   formatDate,
   formatTime,
+  splitClockTime,
   formatHoursDecimal,
   roundToNearest15Minutes,
   formatTimeForInput,
@@ -195,4 +196,11 @@ describe("timeUtil", () => {
 			expect(formatTimeForInput(date)).toBe("11:00");
 		});
 	});
+});
+
+describe("splitClockTime", () => {
+  it("splits the period off and drops the leading zero", () => {
+    expect(splitClockTime(new Date(2026, 11, 24, 9, 5))).toEqual({ time: "9:05", period: "AM" });
+    expect(splitClockTime(new Date(2026, 11, 24, 12, 30))).toEqual({ time: "12:30", period: "PM" });
+  });
 });
