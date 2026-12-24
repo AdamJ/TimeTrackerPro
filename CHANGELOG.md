@@ -69,6 +69,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Upgraded TypeScript from 5.9 to 6.0, the newest version `typescript-eslint` supports. Dropped the deprecated `baseUrl` option and listed the `node` types explicitly, since TypeScript 6 no longer includes every `@types` package by default. The same config also type checks on TypeScript 7
+  — `package.json`, `pnpm-lock.yaml`, `tsconfig.json`, `tsconfig.app.json`
 - Upgraded the main toolchain and UI libraries: React 19, Vite 8, Vitest 5, `vite-plugin-pwa` 2, `react-day-picker` 10, `motion` 14, `sonner` 2, `next-themes` 0.4, `@hookform/resolvers` 7, `dotenv` 18, jsdom 31, and Testing Library, plus same-major updates for Radix, Supabase, Tailwind, Tauri, and the other direct dependencies. Every version is at least 30 days old. ESLint 10 and TypeScript 7 are held back until `eslint-plugin-jsx-a11y` and `typescript-eslint` support them. ESLint keeps only the two long-standing `react-hooks` rules, since v7's preset adds React Compiler rules
   — `package.json`, `pnpm-lock.yaml`, `src-tauri/Cargo.lock`, `vite.config.ts`, `eslint.config.js`, `src/components/ui/calendar.tsx`, `src/components/ExportDialog.tsx`, `src/hooks/useElectronBackup.ts`
 - Removed the `minimumReleaseAgeExclude` list, since every release on it is now over 30 days old
