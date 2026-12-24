@@ -108,7 +108,10 @@ describe("MobileNav", () => {
     const { user, panel } = await openMore();
     await user.click(within(panel).getByRole("button", { name: "me@example.com" }));
     await user.click(await screen.findByRole("menuitem", { name: /sign out/i }));
-    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+    const dialog = await screen.findByRole("alertdialog");
+    const layer = (element: HTMLElement) => Number(/z-\[(\d+)\]/.exec(element.className)?.[1]);
+    // The panel used to cover the dialog's buttons.
+    expect(layer(dialog)).toBeGreaterThan(layer(panel));
   });
 
   it("shows the running task above the tabs, except on the Dashboard", () => {

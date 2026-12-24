@@ -1,7 +1,26 @@
 import { STORAGE_KEYS } from "@/services/localStorageService/constants";
 
 const REPORT_SUMMARY_PREFIX = "ttp_report_";
+let reportClears = 0;
 export const SUPABASE_API_CACHE = "supabase-api-cache";
+
+// Removes the saved Weekly Reports and their notes. Runs on every sign-out,
+// whether or not the user keeps a copy of their time-tracking data.
+export function clearSavedReports(): void {
+	reportClears++;
+	try {
+		Object.keys(localStorage)
+			.filter((key) => key.startsWith(REPORT_SUMMARY_PREFIX))
+			.forEach((key) => localStorage.removeItem(key));
+	} catch {
+		// Storage is unavailable, so nothing was kept.
+	}
+}
+
+// How often reports were cleared since the app opened. A report page that
+// opened before the last clear must not save again (a report still being
+// written, an edit saved on leaving, Undo after deleting).
+export const getReportClears = () => reportClears;
 
 // Removes every piece of the user's time-tracking data from this device:
 // the entity blobs, their schema-mismatch backups (`<key>_v<n>_backup_<ts>`),

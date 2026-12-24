@@ -3,6 +3,7 @@
 // and kind, in localStorage. Nothing here is synced.
 
 import { useCallback, useRef, useState } from "react";
+import { getReportClears } from "@/services/localStorageService/clearLocalData";
 import type { ReportTone } from "@/utils/reportUtils";
 
 export interface SavedReport {
@@ -93,11 +94,14 @@ export function useReportStorage(): ReportStorage {
   // Reads always go through here, so a save is visible right away, also to a
   // callback made before it.
   const unstoredRef = useRef(new Map<string, SavedReport>());
+  const [openedAtClears] = useState(getReportClears);
   const [, setVersion] = useState(0);
   const changed = () => setVersion((version) => version + 1);
 
   const get = useCallback((id: string) => unstoredRef.current.get(id) ?? readEntry(id), []);
   const put = useCallback((id: string, report: SavedReport) => {
+    // Signed out since this page opened: reports don't outlive that.
+    if (getReportClears() !== openedAtClears) return;
     try {
       localStorage.setItem(PREFIX + id, JSON.stringify(report));
       unstoredRef.current.delete(id);
@@ -105,7 +109,7 @@ export function useReportStorage(): ReportStorage {
       unstoredRef.current.set(id, report);
     }
     changed();
-  }, []);
+  }, [openedAtClears]);
   const remove = useCallback((id: string) => {
     localStorage.removeItem(PREFIX + id);
     unstoredRef.current.delete(id);

@@ -31,7 +31,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 - When fixing a bug, add a regression test as part of the same change.
 - Verify version alignment between related dev tools (e.g., vitest + @vitest/coverage) when test errors appear.
 
-### Test File Inventory (~882 JS/TS tests across 82 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
+### Test File Inventory (~889 JS/TS tests across 83 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
 
 | File | Coverage |
 |---|---|
@@ -53,7 +53,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 | `src/services/supabaseService.test.ts` | Upsert-only bulk saves and single-row deletes, `saveCurrentDay` refusing tasks already archived (`CurrentDayArchivedError`), migration dropping a stale local day instead of re-uploading it, `recoverLocalCurrentDay` (no calls without a larger crash copy, uploads a larger one, clears an archived one), (`saveProjects`, `deleteProject`, `saveCategories`, `deleteCategory`, `saveTodos`), plus `getCurrentDay`/`saveCurrentDay`, `getArchivedDays` task pagination past the 1000-row PostgREST cap, `checkNewSchema` schema detection, and `migrateFromLocalStorage` (no-op/no-existing-data/client-name-reconcile/error-swallow paths) |
 | `src/services/localStorageService/recovery.test.ts` | Listing/summarizing/restoring localStorage schema-mismatch backups and full-snapshot disk backups |
 | `src/services/localStorageService/utils.test.ts` | Versioned read/write helpers, stale-key backup, write-failure notification |
-| `src/hooks/useReportStorage.test.ts` | Reports from earlier versions still open, save/replace/remove, out-of-room fallback, written kinds per week, which report a week opens on, old custom-date reports moved to their new key, notes per week |
+| `src/hooks/useReportStorage.test.ts` | Reports from earlier versions still open, save/replace/remove, out-of-room fallback, no saves after a sign-out, written kinds per week, which report a week opens on, old custom-date reports moved to their new key, notes per week |
 | `src/hooks/useReportSummary.test.ts` | `write`: Full Report JSON request and Markdown rendering, malformed-JSON error, notes in the shorter kinds, separate state per report; proxy error messages |
 | `src/utils/reportUtils.fullReport.test.ts` | Full Report prompt/context, notes cap, `parseFullReport`, `getProjectHours`, `buildFullReportMarkdown`, `stripReportTitleBlock` |
 | `src/lib/reportProfile.test.ts` | Report author/context read from auth metadata, email fallback, `updateUser` skipped when unchanged |
@@ -69,6 +69,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 | `src/components/ui/alert-dialog.test.tsx` | `AlertDialogContent` full screen on mobile by default, keeps `size`/group styling for the centered layout from `md` up, `AlertDialogFooter` pins to the bottom, opt-out and wide-screen behavior |
 | `src/components/ui/slots.test.tsx` | `data-slot` styling hooks on Button (kept when a trigger wraps it), Dialog, AlertDialog, Badge, Input, Label |
 | `src/components/AppSidebar.test.tsx` | Sidebar: one group of pages in order, only the current one marked, Weekly Report signed in only, running task on other pages and its hidden states, search and collapse with links still named, save when pressed, not rendered on phones |
+| `src/components/UserMenu.test.tsx` | Signing out: keeps nothing by default, the keep-a-copy box, unsaved changes saved first, a failed save and Sign out anyway |
 | `src/components/MobileNav.test.tsx` | Phone tab bar: four pages plus More, More's contents by sign-in state, closes on navigation and on the first Escape (focus back on More), closes before search or sign in opens, sign-out confirmation opens over it, running task strip |
 | `src/components/PageLayout.test.tsx` | `PageLayout` renders children, delegates title/description/actions to context |
 | `src/components/report/WrittenReport.test.tsx` | Saved time and out-of-room message, edits saved on Done, after a pause, and on leaving, delete, .txt/.md downloads, copy/share, print copy mounted in `<body>` only while printing with the standard header, title-block stripping, `document.title`, `beforeprint` |
@@ -103,8 +104,8 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 | `src/components/TimerLiveRegion.test.tsx` | Screen-reader `aria-live` announcements for day/task start-stop transitions |
 | `src/pages/Settings.test.tsx` | Background notifications toggle, data recovery section visibility |
 | `src/components/AuthDialog.test.tsx` | "Use on device" button doesn't submit sign-in, autofill attributes, show/hide password, readable errors linked via `aria-describedby` |
-| `src/contexts/AuthContext.test.tsx` | `signOut` runs the `setBeforeSignOut` handler before `supabase.auth.signOut()`, passes the keep/remove choice, still signs out if the handler throws or exceeds `BEFORE_SIGN_OUT_TIMEOUT_MS`, and calls the `setOnSignOutFailed` handler only when Supabase fails to sign out; `signIn` returns a clear error without calling Supabase when `isSupabaseConfigured` is false |
-| `src/services/localStorageService/clearLocalData.test.ts` | "Remove from this device" clearing (data keys, backups, report summaries removed; UI prefs kept) and legacy service-worker cache deletion |
+| `src/contexts/AuthContext.test.tsx` | `signOut` runs the `setBeforeSignOut` handler before `supabase.auth.signOut()`, passes the keep/remove choice, still signs out if the handler throws or exceeds `BEFORE_SIGN_OUT_TIMEOUT_MS`, and calls the `setOnSignOutFailed` handler only when Supabase fails to sign out; `signIn` returns a clear error without calling Supabase when `isSupabaseConfigured` is false; saved reports are cleared on `SIGNED_OUT` only |
+| `src/services/localStorageService/clearLocalData.test.ts` | Clearing the device at sign-out (data keys, backups, reports removed; UI prefs kept), clearing only reports and notes, and legacy service-worker cache deletion |
 | `server/app.test.ts` | SQL API bearer-token enforcement, open `/api/health`, CORS origin allowlist, `parseAllowedOrigins` (`// @vitest-environment node`) |
 | `src/lib/pwaCss.test.ts` | Every 44px touch-target rule in `public/pwa.css` sits under `(pointer: coarse)` (not a max-width query), and `tailwind-merge` replaces `w-full` with the later `w-(--var)` shorthand |
 | `src/lib/checkDesignTokens.test.ts` | `check:design-tokens` rejects numbered Radix and Tailwind palette classes, accepts theme tokens |
@@ -285,8 +286,8 @@ export const MyComponent = () => {
 | `src/components/DataRecoveryDialog.tsx`       | Settings → "Data Recovery" (guest mode only): lists backups, previews entity-count diffs against current state, restores and reloads |
 | `src/hooks/useKeyboardShortcuts.ts`           | Global web/PWA `keydown` listener: `N` new task (plain key — `Cmd/Ctrl+N` is unpreventable in a regular browser tab), `Cmd/Ctrl+S` save, `Cmd/Ctrl+K` command palette, `?` shortcuts help; ignores typing targets except save/palette |
 | `src/hooks/useElectronMenuActions.ts`         | `menu:action` event listener (bridged from the Rust-built native menu by `tauriElectronApiShim.ts`; hook keeps its historical `Electron` name — see "Tauri Desktop Build" below); `new-task`/`export`/`settings` use the navigate+pending-action pattern, `save`/`command-palette`/`shortcuts-help` call their callback directly (no page to mount into) |
-| `src/components/SignOutDialog.tsx`            | Sign-out confirmation: "Keep a copy" (migrate cloud data to `localStorage`) or "Remove from this device"; passes `keepLocalCopy` to `AuthContext.signOut`, which `TimeTrackingContext` reads via `shouldKeepLocalCopy()` on the logout transition |
-| `src/services/localStorageService/clearLocalData.ts` | `clearLocalAppData()` removes entity blobs, their `_v<n>_backup_` copies and `ttp_report_*` summaries (keeps UI prefs); `clearSupabaseResponseCache()` deletes the legacy `supabase-api-cache` service-worker cache |
+| `src/components/SignOutDialog.tsx`            | Sign-out confirmation: removes data from the device unless "Keep a copy of my time on this device" is checked (off each time). `UserMenu` first saves unsaved changes with `forceSyncToDatabase`, and offers "Sign out anyway" if that fails. Passes `keepLocalCopy` to `AuthContext.signOut`, which `TimeTrackingContext` reads via `shouldKeepLocalCopy()` on the logout transition |
+| `src/services/localStorageService/clearLocalData.ts` | `clearSavedReports()` removes all `ttp_report_*` entries on every Supabase `SIGNED_OUT` event (`AuthContext`), and `getReportClears()` lets `useReportStorage` refuse late saves from a page opened before it; `clearLocalAppData()` removes entity blobs, their `_v<n>_backup_` copies and `ttp_report_*` summaries (keeps UI prefs); `clearSupabaseResponseCache()` deletes the legacy `supabase-api-cache` service-worker cache |
 | `public/_headers`                             | Cloudflare Pages security headers for the web build (CSP with `frame-ancestors`, HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP). Keep its CSP in sync with the meta CSP in `index.html` |
 | `src/components/CommandPalette.tsx`           | `Cmd/Ctrl+K` dialog (shadcn `Command`/`cmdk`) listing New Task/Save actions and page navigation destinations |
 | `src/components/KeyboardShortcutsDialog.tsx`  | `?` help dialog listing all shortcuts via the `Kbd`/`KbdGroup` components |
@@ -331,6 +332,7 @@ export const MyComponent = () => {
 
 ## Weekly Report
 
+- Reports and notes are cleared on every sign-out, whatever is chosen in the dialog.
 - Reports are localStorage only: `ttp_report_<key>_<tone>`, where `getReportKey` gives the week's Sunday (`2026-12-13`), or `<from>_to_<to>` for custom dates, plus `_<project>`. Don't change these keys without moving what is stored; `adoptOldRangeReports` does that for old custom-date reports.
 - Parse picked dates with `parseLocalDate` (see `getRangeWeek`), never `new Date("YYYY-MM-DD")`, which is UTC and lands a day early in the Americas.
 - `useReportSummary().write` returns the text and saves nothing, so a failed write leaves the saved report alone. `WeekReports` keeps the replaced version for Undo until the week changes.

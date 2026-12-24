@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { supabase, isSupabaseConfigured, clearUserCache, trackAuthCall } from '@/lib/supabase';
-import { clearSupabaseResponseCache } from '@/services/localStorageService/clearLocalData';
+import { clearSavedReports, clearSupabaseResponseCache } from '@/services/localStorageService/clearLocalData';
 import { User, Session, AuthError } from '@supabase/supabase-js';
 
 export const SUPABASE_NOT_CONFIGURED_MESSAGE =
@@ -83,6 +83,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         clearUserCache();
       }
       if (event === 'SIGNED_OUT') {
+        clearSavedReports();
         void clearSupabaseResponseCache();
       }
       if (event === 'SIGNED_IN') {

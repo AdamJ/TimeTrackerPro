@@ -14,6 +14,9 @@ import { useSidebar } from '@/components/ui/sidebar';
 import { NavButton } from '@/components/navigation/NavRow';
 import { SignOutDialog } from '@/components/SignOutDialog';
 import { toast } from '@/hooks/use-toast';
+import { useTimeTracking } from '@/hooks/useTimeTracking';
+
+const SAVE_TIMEOUT_MS = 10_000;
 
 interface UserMenuProps {
   onSignInClick: () => void;
@@ -22,9 +25,37 @@ interface UserMenuProps {
 export const UserMenu: React.FC<UserMenuProps> = ({ onSignInClick }) => {
   const { user, signOut, isAuthenticated } = useAuth();
   const { isMobile } = useSidebar()
+  const { hasUnsavedChanges, forceSyncToDatabase } = useTimeTracking();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+
+  // Signing out clears this device, so anything unsaved goes to the account first.
+  const saveBeforeSignOut = async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(false), SAVE_TIMEOUT_MS);
+    });
+    try {
+      return await Promise.race([forceSyncToDatabase(), timeout]);
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
   const handleSignOut = async (keepLocalCopy: boolean) => {
+    setIsSigningOut(true);
+    // After a failed save the button says "Sign out anyway".
+    if (hasUnsavedChanges && !saveFailed && !(await saveBeforeSignOut())) {
+      setSaveFailed(true);
+      setIsSigningOut(false);
+      return;
+    }
     const { error } = await signOut({ keepLocalCopy });
+    setIsSigningOut(false);
+    setConfirmOpen(false);
     if (error) {
       toast({
         title: "Couldn't sign out",
@@ -73,7 +104,10 @@ export const UserMenu: React.FC<UserMenuProps> = ({ onSignInClick }) => {
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            onSelect={() => setConfirmOpen(true)}
+            onSelect={() => {
+              setSaveFailed(false);
+              setConfirmOpen(true);
+            }}
             className="flex items-center gap-2 hover:cursor-pointer"
           >
             <LogOut className="h-4 w-4" />
@@ -81,7 +115,13 @@ export const UserMenu: React.FC<UserMenuProps> = ({ onSignInClick }) => {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <SignOutDialog open={confirmOpen} onOpenChange={setConfirmOpen} onSignOut={handleSignOut} />
+      <SignOutDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        onSignOut={handleSignOut}
+        isSigningOut={isSigningOut}
+        saveFailed={saveFailed}
+      />
     </li>
   );
 };

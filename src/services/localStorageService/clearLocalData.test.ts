@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { clearLocalAppData, clearSupabaseResponseCache, SUPABASE_API_CACHE } from "@/services/localStorageService/clearLocalData";
+import { clearLocalAppData, clearSavedReports, clearSupabaseResponseCache, SUPABASE_API_CACHE } from "@/services/localStorageService/clearLocalData";
 import { STORAGE_KEYS } from "@/services/localStorageService/constants";
 
 describe("clearLocalAppData", () => {
@@ -28,6 +28,20 @@ describe("clearLocalAppData", () => {
 		expect(localStorage.getItem("timetracker_task_board_view")).toBe("{}");
 		expect(localStorage.getItem("timetracker_background_notifications_enabled")).toBe("true");
 		expect(localStorage.getItem(STORAGE_KEYS.TODOS)).toBeNull();
+	});
+});
+
+describe("clearSavedReports", () => {
+	it("removes reports and notes and leaves a kept copy of the data alone", () => {
+		localStorage.clear();
+		localStorage.setItem(STORAGE_KEYS.PROJECTS, "{}");
+		localStorage.setItem("ttp_report_2026-12-13_client", "{}");
+		localStorage.setItem("ttp_report_2026-12-13_Site_report", "{}");
+		localStorage.setItem("ttp_report_notes_2026-12-13", "Shipped");
+
+		clearSavedReports();
+
+		expect(Object.keys(localStorage)).toEqual([STORAGE_KEYS.PROJECTS]);
 	});
 });
 

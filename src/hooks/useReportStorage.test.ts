@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { clearSavedReports } from "@/services/localStorageService/clearLocalData";
 import {
   adoptOldRangeReports,
   getOpeningReport,
@@ -50,6 +51,17 @@ describe("useReportStorage", () => {
     act(() => result.current.put(id, report("Too big")));
     expect(result.current.get(id)?.text).toBe("Too big");
     expect(result.current.isStored(id)).toBe(false);
+  });
+
+  it("saves nothing after a sign-out, such as a report that was still being written", () => {
+    const { result } = renderHook(() => useReportStorage());
+    clearSavedReports();
+    act(() => result.current.put(id, report("Too late")));
+    expect(localStorage).toHaveLength(0);
+
+    const next = renderHook(() => useReportStorage());
+    act(() => next.result.current.put(id, report("Signed in again")));
+    expect(next.result.current.get(id)?.text).toBe("Signed in again");
   });
 
   it("ignores an entry it can't read", () => {

@@ -87,6 +87,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Signing out leaves nothing on the device unless you ask.** The dialog has one **Sign out** button, and **Keep a copy of my time on this device** is a checkbox that starts off, in place of two buttons with "Keep a copy" as the main one. Weekly reports and their notes are cleared on every sign-out, also when a session expires. Unsaved changes are saved to your account first (the same save as the sidebar's, only when something is unsaved), and if that fails the dialog says so before you sign out
+  — `src/components/{SignOutDialog,UserMenu}.tsx`, `src/contexts/AuthContext.tsx`, `src/services/localStorageService/clearLocalData.ts` (`clearSavedReports`), `src/hooks/useReportStorage.ts`
 - Durations read the same everywhere, as "1h 27m", "2h", or "45m". The Dashboard, sidebar, Archive, and past-day dialogs used to show "1:27", and 45 minutes as "45:00", which looked like a stopwatch. Three separate formatters are now one. Partial minutes are dropped, so a report total can read a minute lower than before
   — `src/utils/timeUtil.ts` (`formatDuration`), `src/utils/reportUtils.ts`, `src/components/PlannedTaskCard.tsx`, `src/components/ArchiveItem.tsx`, `src/components/BackgroundTimerNotifier.tsx`, `src/pages/Report.tsx`
 - Styling rules are now "Radix for behavior, our components for appearance", and hand-authored CSS is not restyled unless asked
@@ -176,6 +178,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- On phones the More panel covered the sign-out dialog's buttons, so they worked but couldn't be seen
+  — `src/components/SignOutDialog.tsx`
 - **Weekly Report: Previous and custom dates.** Previous did nothing on the first press when the current week had tracked time. Custom dates started and ended a day early in time zones west of UTC, and to-dos finished on the last day were left out. Reports for custom dates also no longer share a slot with the week that starts the same day
   — `src/utils/reportWeeks.ts`, `src/utils/reportUtils.ts` (`groupByDateRange`), `src/hooks/useReportStorage.ts` (`adoptOldRangeReports`)
 - The Archive's category filter now finds days. It compared category names with ids, so picking a category always showed no results
