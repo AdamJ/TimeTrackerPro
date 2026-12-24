@@ -31,7 +31,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 - When fixing a bug, add a regression test as part of the same change.
 - Verify version alignment between related dev tools (e.g., vitest + @vitest/coverage) when test errors appear.
 
-### Test File Inventory (~818 JS/TS tests across 77 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
+### Test File Inventory (~828 JS/TS tests across 77 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
 
 | File | Coverage |
 |---|---|
@@ -88,7 +88,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 | `src/hooks/useTaskBoardView.test.ts` | Default sort, `doneRange` default/persist/invalid fallback, legacy `priority` sort migration, batched filter updates, persisted active status tab with invalid-value fallback, persisted `groupBy` (none/initiative), persisted `hiddenBadges` with unknown values dropped |
 | `src/components/BulkEditTasksDialog.test.tsx` | Bulk edit: active clients/projects only, nothing-chosen error, client-only change and field-level Undo, project brings its client and unlinks other projects' initiatives, picked client wins |
 | `src/components/KanbanColumn.test.tsx` | "Show N hidden tasks" button only when tasks are hidden, "Add task" in every column opens the new-task dialog with that column's status, labelled sections when `groups` is given |
-| `src/components/ArchiveEditDialog.test.tsx` | Archive edit dialog render, task editing flow, and end-before-start validation (day form and Add Task) |
+| `src/components/ArchiveEditDialog.test.tsx` | Archive edit dialog render, task editing flow, end-before-start validation (day form and Add Task), saved status, an added task surviving a later save, edits kept on failure, open row saved with the day, cleared notes, and the prompt before closing with unsaved changes |
 | `src/components/ArchivedTaskRow.test.tsx` | Inline expandable archived task row editing, including end-before-start validation |
 | `src/components/dateParsing.test.ts` | Date parsing utilities |
 | `src/components/BackgroundTimerNotifier.test.tsx` | Document title/OS notification updates while a timer runs in the background |
@@ -299,6 +299,7 @@ export const MyComponent = () => {
 - `reconcileCurrentDay` (signed-in only) compares the local open day with the server's by `dayStartTime`. On a mismatch it adopts the server's day only if the local day has no tasks or its tasks are archived; otherwise it keeps the local day. It runs before the Unfinished Work Day prompt opens (`isDayStale` waits for it), on returning to the app with a day open (throttled to 30s), before `discardDay`, and when a save hits `CurrentDayArchivedError`.
 - `postDay`, `discardDay`, and adopted server days overwrite the signed-in localStorage crash copy, since signed-in loads upload that copy when it has more tasks than the server.
 - The full guest migration (`migrateFromLocalStorage`) runs once per sign-in: `localStorageService/guestMigration.ts` stores the migrated user id under `timetracker_guest_migrated_user`, cleared on any guest-mode load and on restoring a local backup. Other signed-in loads call `recoverLocalCurrentDay(serverDay)` with the day `loadData` already read (no extra reads); it goes through `migrateLocalCurrentDay`, so the archived-day guard still applies.
+- `ArchiveEditDialog` keeps its own `day` state, the day as last saved, because the prop is a snapshot from when it opened. After any save, update that state; `updateArchivedDay` deletes tasks missing from the list it gets, so saving from an old copy loses tasks. Pass `notes: ""` (not `undefined`) to clear notes.
 - `restoreArchivedDay` calls `deleteArchivedDay` before `saveCurrentDay`, and puts the day back in the archive if the save fails.
 
 ## Initiative Progress (Planning ↔ Task board)

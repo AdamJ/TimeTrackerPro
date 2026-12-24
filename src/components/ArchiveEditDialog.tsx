@@ -52,6 +52,7 @@ import {
 } from "@/components/ui/table";
 import {
   Calendar,
+  Check,
   Clock,
   Save,
   Loader2,
@@ -73,7 +74,8 @@ import {
 } from "@/utils/timeUtil";
 import { DayRecord, Task } from "@/contexts/TimeTrackingContext";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
-import { ArchivedTaskRow } from "@/components/ArchivedTaskRow";
+import { ArchivedTaskRow, type ArchivedTaskDraft } from "@/components/ArchivedTaskRow";
+import { ReturnFocus } from "@/components/ReturnFocus";
 import { useToast } from "@/hooks/use-toast";
 import { useUndoableDelete } from "@/hooks/useUndoableDelete";
 
@@ -101,6 +103,12 @@ function formatTime12Hour(date: Date | undefined): string {
   return `${hours}:${minutes.toString().padStart(2, "0")} ${ampm}`;
 }
 
+const INVALID_TASK_TOAST = {
+  title: "Not saved yet",
+  description: "The open task needs a title, and an end time after its start time.",
+  variant: "destructive",
+} as const;
+
 const dayFormSchema = z.object({
   date: z.string().min(1, "Date is required"),
   startTime: z
@@ -118,7 +126,7 @@ const dayFormSchema = z.object({
 type DayFormValues = z.infer<typeof dayFormSchema>;
 
 export const ArchiveEditDialog: React.FC<ArchiveEditDialogProps> = ({
-  day,
+  day: initialDay,
   isOpen,
   onClose,
 }) => {
@@ -134,6 +142,15 @@ export const ArchiveEditDialog: React.FC<ArchiveEditDialogProps> = ({
   } = useTimeTracking();
   const { toast } = useToast();
   const { confirmDelete } = useUndoableDelete<DayRecord>();
+  // The day as last saved. The `day` prop is what the dialog opened with, so it
+  // goes out of date after a save; comparing against it kept calling saved
+  // changes unsaved, and dropped tasks added since.
+  const [day, setDay] = useState(initialDay);
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
+  // What is typed in the open task row but not yet staged.
+  const [taskDraft, setTaskDraft] = useState<ArchivedTaskDraft | null>(null);
+  // What to do if the user agrees to lose their unsaved changes.
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
   const [isSummaryEditing, setIsSummaryEditing] = useState(false);
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
   const [isAddingTask, setIsAddingTask] = useState(false);
@@ -190,14 +207,14 @@ export const ArchiveEditDialog: React.FC<ArchiveEditDialogProps> = ({
   // Resets the form/tasks back to the saved day. Only the displayed/staged
   // last-task end time is rounded — its duration is left untouched (no
   // silent recompute).
-  const resetFormState = () => {
+  const resetFormState = (source: DayRecord) => {
     dayForm.reset({
-      date: formatDateForInput(day.startTime),
-      startTime: formatTimeForInput(day.startTime),
-      endTime: formatTimeForInput(day.endTime),
-      notes: day.notes || "",
+      date: formatDateForInput(source.startTime),
+      startTime: formatTimeForInput(source.startTime),
+      endTime: formatTimeForInput(source.endTime),
+      notes: source.notes || "",
     });
-    setTasks(getRoundedTasks(day.tasks));
+    setTasks(getRoundedTasks(source.tasks));
     setIsSummaryEditing(false);
     setExpandedTaskId(null);
     setShowDeleteConfirm(false);
@@ -206,12 +223,14 @@ export const ArchiveEditDialog: React.FC<ArchiveEditDialogProps> = ({
 
   // Initialize form data when dialog opens
   useEffect(() => {
-    if (isOpen && day) {
-      resetFormState();
+    if (isOpen && initialDay) {
+      setDay(initialDay);
+      setSavedAt(null);
+      resetFormState(initialDay);
     }
     // dayForm/resetFormState are stable across renders; only re-run when the dialog/day changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [day, isOpen]);
+  }, [initialDay, isOpen]);
 
   // Any staged edit — day form or task rows — enables Save Changes, regardless
   // of whether the day-summary editor was ever opened. Tasks are compared
@@ -229,7 +248,20 @@ export const ArchiveEditDialog: React.FC<ArchiveEditDialogProps> = ({
     () => JSON.stringify(tasks) !== JSON.stringify(roundedBaselineTasks),
     [tasks, roundedBaselineTasks],
   );
-  const hasChanges = dayFormIsDirty || tasksChanged;
+  const hasChanges = dayFormIsDirty || tasksChanged || taskDraft !== null;
+  const hasUnsavedInput =
+    hasChanges ||
+    (isAddingTask && Boolean(newTaskData.title.trim() || newTaskData.description.trim()));
+
+  // Runs `leave` right away, or asks first when it would lose unsaved changes.
+  const leaveWithCheck = (leave: () => void) => {
+    if (isSaving) return;
+    if (hasUnsavedInput) {
+      setPendingLeave(() => leave);
+    } else {
+      leave();
+    }
+  };
 
   const parseTimeInput = (timeStr: string, baseDate: Date): Date => {
     if (!timeStr || !timeStr.includes(":")) {
@@ -254,6 +286,15 @@ export const ArchiveEditDialog: React.FC<ArchiveEditDialogProps> = ({
   };
 
   const handleSaveDay = async (dayData: DayFormValues) => {
+    if (taskDraft && !taskDraft.isValid) {
+      toast(INVALID_TASK_TOAST);
+      return;
+    }
+    // Text typed in the open task row counts, even without pressing its Save.
+    const stagedTasks = taskDraft
+      ? tasks.map((t) => (t.id === taskDraft.task.id ? taskDraft.task : t))
+      : tasks;
+
     // Parse the new date from the input (same as StartDayDialog)
     const [year, month, dayOfMonth] = dayData.date.split("-").map(Number);
     const selectedDate = new Date(year, month - 1, dayOfMonth);
@@ -273,7 +314,7 @@ export const ArchiveEditDialog: React.FC<ArchiveEditDialogProps> = ({
     // date hasn't changed) and always send the full staged tasks array — the
     // currently-staged tasks include the last task's rounded end time, which
     // must persist together with the day even if only the day fields changed.
-    const updatedTasks = tasks.map((task) => {
+    const updatedTasks = stagedTasks.map((task) => {
       const newTaskStartTime = new Date(task.startTime);
       newTaskStartTime.setFullYear(selectedDate.getFullYear());
       newTaskStartTime.setMonth(selectedDate.getMonth());
@@ -297,7 +338,8 @@ export const ArchiveEditDialog: React.FC<ArchiveEditDialogProps> = ({
       date: newStartTime.toDateString(),
       startTime: newStartTime,
       endTime: newEndTime,
-      notes: dayData.notes || undefined,
+      // An empty string, not undefined, which the services read as "unchanged".
+      notes: dayData.notes ?? "",
       totalDuration: calculateTotalDuration(updatedTasks),
       tasks: updatedTasks,
     };
@@ -305,6 +347,12 @@ export const ArchiveEditDialog: React.FC<ArchiveEditDialogProps> = ({
     setIsSaving(true);
     try {
       await updateArchivedDay(day.id, updatedDay);
+      const savedDay = { ...day, ...updatedDay };
+      setDay(savedDay);
+      dayForm.reset(dayData);
+      setTasks(getRoundedTasks(savedDay.tasks));
+      setTaskDraft(null);
+      setSavedAt(new Date());
       setIsSummaryEditing(false);
       setExpandedTaskId(null);
     } catch (error) {
@@ -328,14 +376,14 @@ export const ArchiveEditDialog: React.FC<ArchiveEditDialogProps> = ({
     onClose();
   };
 
-  const handleRestoreDay = () => {
+  const handleRestoreDay = () => leaveWithCheck(() => {
     if (isDayStarted) {
       setShowRestoreDialog(true);
     } else {
       restoreArchivedDay(day.id);
       onClose();
     }
-  };
+  });
 
   const handleRestoreConfirm = () => {
     restoreArchivedDay(day.id);
@@ -362,13 +410,24 @@ export const ArchiveEditDialog: React.FC<ArchiveEditDialogProps> = ({
     [tasks],
   );
 
-  const handleToggleExpand = useCallback((id: string) => {
-    setExpandedTaskId((cur) => (cur === id ? null : id));
-  }, []);
+  const handleToggleExpand = useCallback(
+    (id: string) => {
+      // Opening another task keeps what was typed in this one.
+      if (taskDraft && taskDraft.task.id !== id) {
+        if (!taskDraft.isValid) {
+          toast(INVALID_TASK_TOAST);
+          return;
+        }
+        setTasks((prev) => prev.map((t) => (t.id === taskDraft.task.id ? taskDraft.task : t)));
+      }
+      setExpandedTaskId((cur) => (cur === id ? null : id));
+    },
+    [taskDraft, toast],
+  );
 
   const newTaskEndBeforeStart = isEndBeforeStart(newTaskTimes.startTime, newTaskTimes.endTime);
 
-  const handleAddTask = () => {
+  const handleAddTask = async () => {
     const selectedProject =
       newTaskData.project !== "none"
         ? projects.find((p) => p.id === newTaskData.project)
@@ -398,15 +457,25 @@ export const ArchiveEditDialog: React.FC<ArchiveEditDialogProps> = ({
         : undefined,
     };
 
-    handleCancelNewTask();
     setIsSaving(true);
-    addTaskToArchivedDay(day.id, newTask)
-      .catch((error) => {
-        console.error("Failed to add task to archived day:", error);
-      })
-      .finally(() => {
-        setIsSaving(false);
+    try {
+      await addTaskToArchivedDay(day.id, newTask);
+      const savedTasks = [...day.tasks, newTask];
+      setDay({ ...day, tasks: savedTasks });
+      // Other edits stay unsaved, with the new task added to them.
+      setTasks(hasChanges ? [...tasks, newTask] : getRoundedTasks(savedTasks));
+      setSavedAt(new Date());
+      handleCancelNewTask();
+    } catch (error) {
+      console.error("Failed to add task to archived day:", error);
+      toast({
+        title: "Task not added",
+        description: "Failed to save the new task. Please try again.",
+        variant: "destructive",
       });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleCancelNewTask = () => {
@@ -416,11 +485,11 @@ export const ArchiveEditDialog: React.FC<ArchiveEditDialogProps> = ({
   };
 
   const handleCancel = () => {
-    resetFormState();
+    resetFormState(day);
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && leaveWithCheck(onClose)}>
       <DialogContent
         className="md:max-w-[90dvw] md:max-h-[90dvh] md:overflow-y-auto"
       >
@@ -433,8 +502,17 @@ export const ArchiveEditDialog: React.FC<ArchiveEditDialogProps> = ({
           </div>
         </DialogHeader>
 
-        <div className="space-y-6 overflow-x-hidden">
+        {/* Disabled while saving, so nothing typed meanwhile is overwritten. */}
+        <fieldset disabled={isSaving} className="min-w-0 space-y-6 overflow-x-hidden">
           <div className="flex flex-wrap justify-center sm:justify-end items-center gap-3 my-4">
+            <p role="status" className="text-sm font-medium text-chart-2 max-sm:w-full max-sm:text-center">
+              {savedAt && !hasChanges && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Check aria-hidden="true" className="w-4 h-4" />
+                  Saved {formatTime12Hour(savedAt)}
+                </span>
+              )}
+            </p>
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -733,6 +811,7 @@ export const ArchiveEditDialog: React.FC<ArchiveEditDialogProps> = ({
                         onToggleExpand={handleToggleExpand}
                         onSave={handleTaskSave}
                         onDelete={handleTaskDelete}
+                        onDraftChange={setTaskDraft}
                         categories={categories}
                         projects={projects}
                       />
@@ -957,7 +1036,28 @@ export const ArchiveEditDialog: React.FC<ArchiveEditDialogProps> = ({
               </CardContent>
             </Card>
           )}
-        </div>
+        </fieldset>
+
+        <AlertDialog
+          open={pendingLeave !== null}
+          onOpenChange={(open) => !open && setPendingLeave(null)}
+        >
+          <AlertDialogContent>
+            <ReturnFocus />
+            <AlertDialogHeader>
+              <AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Your changes to {formatDate(day.startTime)} haven't been saved.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Keep editing</AlertDialogCancel>
+              <AlertDialogAction onClick={() => pendingLeave?.()}>
+                Discard changes
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         <AlertDialog
           open={showRestoreDialog}

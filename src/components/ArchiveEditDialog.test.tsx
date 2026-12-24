@@ -17,6 +17,13 @@ const updateArchivedDay = vi.fn().mockResolvedValue(undefined);
 const deleteArchivedDay = vi.fn();
 const restoreArchivedDay = vi.fn();
 const restoreDeletedArchivedDay = vi.fn();
+const addTaskToArchivedDay = vi.fn().mockResolvedValue(undefined);
+
+// Kept stable between renders, like the real context's state.
+const { categories, projects } = vi.hoisted(() => ({
+  categories: [{ id: "cat1", name: "Development", color: "#0f0", isBillable: true }],
+  projects: [{ id: "proj1", name: "Project A", client: "Client X" }],
+}));
 
 vi.mock("@/hooks/useTimeTracking", () => ({
   useTimeTracking: () => ({
@@ -24,8 +31,9 @@ vi.mock("@/hooks/useTimeTracking", () => ({
     deleteArchivedDay,
     restoreArchivedDay,
     restoreDeletedArchivedDay,
-    categories: [{ id: "cat1", name: "Development", color: "#0f0", isBillable: true }],
-    projects: [{ id: "proj1", name: "Project A", client: "Client X" }],
+    addTaskToArchivedDay,
+    categories,
+    projects,
     isDayStarted: false,
   }),
 }));
@@ -77,6 +85,7 @@ describe("ArchiveEditDialog", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     updateArchivedDay.mockResolvedValue(undefined);
+    addTaskToArchivedDay.mockResolvedValue(undefined);
   });
 
   it("rounds the last task's end time to match the day's rounded end time on open", () => {
@@ -250,5 +259,169 @@ describe("ArchiveEditDialog", () => {
     });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add Task" })).toBeEnabled();
+  });
+
+  describe("saving", () => {
+    type User = ReturnType<typeof userEvent.setup>;
+
+    const openTask = async (user: User, title: string) => {
+      const row = screen.getByText(title).closest("tr")!;
+      await user.click(within(row).getByRole("button", { name: "Edit task" }));
+    };
+    const retitle = async (user: User, title: string) => {
+      const input = screen.getByLabelText(/Task Title/);
+      await user.clear(input);
+      if (title) await user.type(input, title);
+    };
+    const addTask = async (user: User, title: string) => {
+      await user.click(screen.getByRole("button", { name: "Add Task" }));
+      await user.type(screen.getByLabelText(/Task Title/), title);
+      await user.click(screen.getByRole("button", { name: "Add Task" }));
+    };
+    const saveChanges = (user: User) =>
+      user.click(screen.getByRole("button", { name: /save changes/i }));
+    const savedTitles = (call = 0) =>
+      updateArchivedDay.mock.calls[call][1].tasks.map((t: { title: string }) => t.title);
+
+    it("says the day is saved and stops calling the changes unsaved", async () => {
+      const user = userEvent.setup();
+      renderDialog({ day: buildDay(), isOpen: true, onClose: vi.fn() });
+
+      await user.click(screen.getByRole("button", { name: "Edit day summary" }));
+      await user.type(screen.getByLabelText("Notes"), "Good day");
+      await saveChanges(user);
+
+      expect(await screen.findByText(/^Saved \d/)).toBeInTheDocument();
+      expect(screen.queryByText(/you have unsaved changes/i)).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /no changes/i })).toBeDisabled();
+      expect(screen.getByText("Good day")).toBeInTheDocument();
+
+      // Undoing later edits goes back to what was saved, not to the original.
+      await openTask(user, "Task Two");
+      await retitle(user, "Draft");
+      expect(screen.queryByText(/^Saved \d/)).not.toBeInTheDocument();
+      await user.click(screen.getAllByRole("button", { name: "Cancel" })[0]);
+      expect(screen.getByText("Good day")).toBeInTheDocument();
+    });
+
+    it("keeps an added task when another edit is saved afterwards", async () => {
+      const user = userEvent.setup();
+      renderDialog({ day: buildDay(), isOpen: true, onClose: vi.fn() });
+
+      await addTask(user, "Added later");
+      expect(await screen.findByText("Added later")).toBeInTheDocument();
+      expect(screen.queryByText(/you have unsaved changes/i)).not.toBeInTheDocument();
+
+      await openTask(user, "Task One");
+      await retitle(user, "Renamed");
+      await saveChanges(user);
+
+      expect(savedTitles()).toEqual(["Renamed", "Task Two", "Added later"]);
+    });
+
+    it("keeps unsaved edits when a task is added", async () => {
+      const user = userEvent.setup();
+      renderDialog({ day: buildDay(), isOpen: true, onClose: vi.fn() });
+
+      await openTask(user, "Task One");
+      await retitle(user, "Renamed");
+      await user.click(screen.getByRole("button", { name: "Save" }));
+      await addTask(user, "Added later");
+      await screen.findByText("Added later");
+      await saveChanges(user);
+
+      expect(savedTitles()).toEqual(["Renamed", "Task Two", "Added later"]);
+    });
+
+    it("keeps the typed task and says so when adding it fails", async () => {
+      const user = userEvent.setup();
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      addTaskToArchivedDay.mockRejectedValueOnce(new Error("offline"));
+      renderDialog({ day: buildDay(), isOpen: true, onClose: vi.fn() });
+
+      await addTask(user, "Added later");
+
+      expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Task not added" }));
+      expect(screen.getByLabelText(/Task Title/)).toHaveValue("Added later");
+    });
+
+    it("keeps the edits when saving fails", async () => {
+      const user = userEvent.setup();
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      updateArchivedDay.mockRejectedValueOnce(new Error("offline"));
+      renderDialog({ day: buildDay(), isOpen: true, onClose: vi.fn() });
+
+      await openTask(user, "Task One");
+      await retitle(user, "Renamed");
+      await saveChanges(user);
+
+      expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Save failed" }));
+      expect(screen.queryByText(/^Saved \d/)).not.toBeInTheDocument();
+      await saveChanges(user);
+      expect(savedTitles(1)).toEqual(["Renamed", "Task Two"]);
+    });
+
+    it("keeps what was typed in one task when another is opened", async () => {
+      const user = userEvent.setup();
+      renderDialog({ day: buildDay(), isOpen: true, onClose: vi.fn() });
+
+      await openTask(user, "Task One");
+      await retitle(user, "Renamed");
+      await openTask(user, "Task Two");
+      await saveChanges(user);
+
+      expect(savedTitles()).toEqual(["Renamed", "Task Two"]);
+    });
+
+    it("does not save while the open task has no title", async () => {
+      const user = userEvent.setup();
+      renderDialog({ day: buildDay(), isOpen: true, onClose: vi.fn() });
+
+      await openTask(user, "Task One");
+      await retitle(user, "");
+      await saveChanges(user);
+
+      expect(updateArchivedDay).not.toHaveBeenCalled();
+      expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Not saved yet" }));
+    });
+
+    it("sends cleared notes as an empty string so they are cleared in storage", async () => {
+      const user = userEvent.setup();
+      renderDialog({ day: { ...buildDay(), notes: "Old" }, isOpen: true, onClose: vi.fn() });
+
+      await user.click(screen.getByRole("button", { name: "Edit day summary" }));
+      await user.clear(screen.getByLabelText("Notes"));
+      await saveChanges(user);
+
+      expect(updateArchivedDay.mock.calls[0][1].notes).toBe("");
+    });
+
+    it("asks before closing with unsaved changes, and not otherwise", async () => {
+      const user = userEvent.setup();
+      const onClose = vi.fn();
+      renderDialog({ day: buildDay(), isOpen: true, onClose });
+
+      await openTask(user, "Task One");
+      await retitle(user, "Renamed");
+      await user.click(screen.getByRole("button", { name: "Close" }));
+      expect(onClose).not.toHaveBeenCalled();
+      await user.click(screen.getByRole("button", { name: "Keep editing" }));
+      expect(screen.getByLabelText(/Task Title/)).toHaveValue("Renamed");
+
+      await user.click(screen.getByRole("button", { name: "Close" }));
+      await user.click(screen.getByRole("button", { name: "Discard changes" }));
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(updateArchivedDay).not.toHaveBeenCalled();
+    });
+
+    it("closes right away when nothing changed", async () => {
+      const user = userEvent.setup();
+      const onClose = vi.fn();
+      renderDialog({ day: buildDay(), isOpen: true, onClose });
+
+      await openTask(user, "Task One");
+      await user.click(screen.getByRole("button", { name: "Close" }));
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
   });
 });

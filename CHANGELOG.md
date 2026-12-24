@@ -172,6 +172,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Archive: a task you added is no longer lost, and saves say so.** Adding a task to an archived day and then saving another edit without closing the day deleted the added task. After a save, the editor now shows **Saved** with the time instead of still warning about unsaved changes. Save Changes also keeps what you typed in an open task row, opening another task no longer drops it, closing or restoring a day with unsaved changes asks first, a new task that fails to save stays in the form with an error, and clearing a day's notes is now saved for signed-in users. No schema changes and no extra Supabase calls
+  — `src/components/{ArchiveEditDialog,ArchivedTaskRow}.tsx`
 - **Keyboard focus is no longer lost when a dialog closes.** Closing a create, edit, or delete dialog sent focus to the top of the page; it now returns to the button that opened it
   — `src/components/ReturnFocus.tsx` (new), `src/components/{FormDialog,DeleteConfirmationDialog,CommandPalette,PlannedTaskActions}.tsx`
 - Pages with wide tables no longer stretch past the screen on phones. The Archive page was about 100px too wide; its table now scrolls inside the card

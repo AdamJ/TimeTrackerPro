@@ -56,7 +56,7 @@ For the main overview, see [README.md](README.md).
 
 **Ongoing:**
 
-- View archived days on the **Archive** page. When editing an archived day, task, or new task, an end time before the start time is flagged inline and Save/Add Task stays disabled until it is corrected.
+- View archived days on the **Archive** page. When editing an archived day, task, or new task, an end time before the start time is flagged inline and Save/Add Task stays disabled until it is corrected. **Save Changes** saves the whole day, including a task you still have open, and then shows **Saved** with the time. Closing a day with unsaved changes asks first.
 - Manage projects and rates via **Archive → Projects**.
 - Customize categories on the **Categories** page.
 - Export data via **Archive → Export**.
