@@ -107,6 +107,51 @@ describe("SupabaseService — upsert-only bulk saves (#215)", () => {
 		});
 	});
 
+	describe("archived projects", () => {
+		const archived: Project = { id: "p1", name: "Alpha", client: "Acme", archived: true };
+		const missingColumn = {
+			error: { code: "PGRST204", message: "Could not find the 'archived' column of 'projects' in the schema cache" }
+		};
+
+		beforeEach(() => {
+			(SupabaseService as unknown as { projectArchivedColumn: boolean | null }).projectArchivedColumn = null;
+		});
+
+		it("saves archived, and false once restored", async () => {
+			await service.saveProjects([archived]);
+			expect(builder.upsert).toHaveBeenLastCalledWith([expect.objectContaining({ archived: true })], { onConflict: "id" });
+			await service.saveProjects([{ ...archived, archived: undefined }]);
+			expect(builder.upsert).toHaveBeenLastCalledWith([expect.objectContaining({ archived: false })], { onConflict: "id" });
+			expect(builder.upsert).toHaveBeenCalledTimes(2);
+		});
+
+		// It wasn't read back, so archived projects became active on the next load.
+		it("reads archived back, and null as active", async () => {
+			const row = { name: "Alpha", client: "Acme", hourly_rate: null, color: null, is_billable: true };
+			builder.order.mockReturnValueOnce(Promise.resolve({
+				data: [{ ...row, id: "p1", archived: true }, { ...row, id: "p2" }],
+				error: null
+			}) as never);
+			expect((await service.getProjects()).map((p) => p.archived)).toEqual([true, false]);
+		});
+
+		it("retries once without the column when the migration hasn't run, then stops sending it", async () => {
+			builder.upsert.mockReturnValueOnce(Promise.resolve(missingColumn) as never);
+			await service.saveProjects([archived]);
+			expect(builder.upsert).toHaveBeenCalledTimes(2);
+			expect(builder.upsert.mock.calls[1][0][0]).not.toHaveProperty("archived");
+
+			await service.saveProjects([archived]);
+			expect(builder.upsert).toHaveBeenCalledTimes(3);
+			expect(builder.upsert.mock.calls[2][0][0]).not.toHaveProperty("archived");
+		});
+
+		it("still throws other errors", async () => {
+			builder.upsert.mockReturnValueOnce(Promise.resolve({ error: { code: "42501", message: "permission denied" } }) as never);
+			await expect(service.saveProjects([archived])).rejects.toMatchObject({ code: "42501" });
+		});
+	});
+
 	describe("deleteProject", () => {
 		it("deletes a single project by id and prunes the cache", async () => {
 			getCachedProjectsMock.mockReturnValue([

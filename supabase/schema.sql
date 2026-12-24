@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS projects (
   hourly_rate numeric(10,2),
   color text,
   is_billable boolean DEFAULT true,
+  archived boolean NOT NULL DEFAULT false,
   inserted_at timestamptz DEFAULT now(),
   updated_at timestamptz DEFAULT now()
 );
@@ -34,7 +35,15 @@ CREATE TABLE IF NOT EXISTS clients (
   user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE,
   name text NOT NULL,
   archived boolean DEFAULT false,
-  created_at timestamptz DEFAULT now()
+  created_at timestamptz DEFAULT now(),
+  address_street text,
+  address_city text,
+  address_state text,
+  address_zip text,
+  address_country text,
+  contact_name text,
+  contact_email text,
+  contact_website text
 );
 
 CREATE INDEX IF NOT EXISTS idx_clients_user_id ON clients(user_id);

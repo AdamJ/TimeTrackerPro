@@ -30,8 +30,9 @@ src/.DS_Store
 "Icon\r"
 
 # Supabase
+# Everything the Supabase CLI writes, but not the migrations people need to run
 supabase/*
-supabase/**
+!supabase/migrations/
 supabase/.DS_Store
 /supabase/.temp/
 
