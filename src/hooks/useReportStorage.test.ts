@@ -6,6 +6,7 @@ import {
   getOpeningReport,
   getReportId,
   listWrittenKinds,
+  renameReportProject,
   type SavedReport,
   useReportNotes,
   useReportStorage,
@@ -141,5 +142,34 @@ describe("useReportNotes", () => {
 
     act(() => result.current[1](" "));
     expect(localStorage.getItem("ttp_report_notes_2026-01-11")).toBeNull();
+  });
+});
+
+describe("renameReportProject", () => {
+  it("moves the project's reports and notes, and only those", () => {
+    store("2026-01-11_Site_standup", report("Week"));
+    store("2026-01-11_to_2026-01-20_Site_client", report("Range"));
+    store("2026-01-11_Site_two_standup", report("Other project"));
+    store("2026-01-11_standup", report("Every project"));
+    localStorage.setItem("ttp_report_notes_2026-01-11_Site", "Remember");
+
+    renameReportProject("Site", "Website");
+
+    expect(Object.keys(localStorage).sort()).toEqual([
+      "ttp_report_2026-01-11_Site_two_standup",
+      "ttp_report_2026-01-11_Website_standup",
+      "ttp_report_2026-01-11_standup",
+      "ttp_report_2026-01-11_to_2026-01-20_Website_client",
+      "ttp_report_notes_2026-01-11_Website",
+    ]);
+    expect(localStorage.getItem("ttp_report_notes_2026-01-11_Website")).toBe("Remember");
+  });
+
+  it("never replaces a report already kept under the new name", () => {
+    store("2026-01-11_Site_standup", report("Old"));
+    store("2026-01-11_Website_standup", report("Kept"));
+    renameReportProject("Site", "Website");
+    expect(localStorage.getItem("ttp_report_2026-01-11_Website_standup")).toContain("Kept");
+    expect(localStorage.getItem("ttp_report_2026-01-11_Site_standup")).toContain("Old");
   });
 });

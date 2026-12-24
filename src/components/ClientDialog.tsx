@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Client } from "@/contexts/TimeTrackingContext";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
 import { toast } from "@/hooks/use-toast";
+import { isNameTaken } from "@/utils/settingsUtils";
 
 interface ClientDialogProps {
   open: boolean;
@@ -38,6 +39,8 @@ const clientFormSchema = z.object({
   contactWebsite: z.string().trim(),
 });
 
+const NAME_TAKEN_MESSAGE = "Another client already has this name";
+
 type ClientFormValues = z.infer<typeof clientFormSchema>;
 
 const defaultFormValues: ClientFormValues = {
@@ -58,7 +61,8 @@ export const ClientDialog: React.FC<ClientDialogProps> = ({
   mode,
   client,
 }) => {
-  const { projects, addClient, updateClient, persistClient, updateProject, forceSyncToDatabase } = useTimeTracking();
+  const { clients, addClient, updateClient, persistClient, renameClientEverywhere, forceSyncToDatabase } =
+    useTimeTracking();
 
   const [isSaving, setIsSaving] = React.useState(false);
   // A new client whose save failed, so trying again doesn't add it twice.
@@ -92,6 +96,12 @@ export const ClientDialog: React.FC<ClientDialogProps> = ({
   }, [open, mode, client, form]);
 
   const onSubmit = async (values: ClientFormValues) => {
+    // Projects and tasks find their client by name, so two can't share one.
+    const own = client?.id ?? unsavedRef.current?.id;
+    if (values.name !== client?.name && isNameTaken(clients, values.name, own)) {
+      form.setError("name", { message: NAME_TAKEN_MESSAGE }, { shouldFocus: true });
+      return;
+    }
     const data = {
       name: values.name,
       addressStreet: values.addressStreet || undefined,
@@ -133,11 +143,17 @@ export const ClientDialog: React.FC<ClientDialogProps> = ({
           failed();
           return;
         }
-        // Projects name their client, so they have to follow a new name.
-        const renamed = client.name === values.name ? [] : projects.filter((p) => p.client === client.name);
-        if (renamed.length > 0) {
-          renamed.forEach((p) => updateProject(p.id, { client: values.name }));
-          await forceSyncToDatabase();
+        // Projects and tasks name their client, so they have to follow a new name.
+        if (client.name !== values.name && renameClientEverywhere(client.name, values.name)) {
+          if ((await forceSyncToDatabase()) === false) {
+            toast({
+              title: "Not everything was saved",
+              description: "Your changes are still here. Check your connection, then save again from the sidebar.",
+              variant: "destructive",
+            });
+            onOpenChange(false);
+            return;
+          }
         }
         toast({
           title: "Client saved",

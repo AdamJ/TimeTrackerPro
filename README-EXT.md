@@ -140,7 +140,7 @@ Above Settings and Support, the task being timed shows with its time on every pa
    - Hourly rate
    - Billable / non-billable flag
 3. Assign projects to tasks when creating or editing them.
-4. Press a project's row to edit it. Its More menu can archive or delete it.
+4. Press a project's row to edit it. Its More menu can archive or delete it. A new name also goes to the project's past tasks, today's tasks, and board tasks, so their hours and revenue stay together. Two projects can't share a name.
 5. **Archive / Restore** — archived projects move under **Archived** at the end of the list; restore them from there at any time. Archiving keeps historical data intact while hiding the project from the active list. Cloud sync needs the `projects.archived` column: run `supabase/migrations/20261224_project_archived.sql` on existing Supabase projects. Until then, archived projects come back as active when the app next loads them.
 
 Projects enable automatic revenue calculation, per-client invoice exports, and archive filtering.
@@ -176,7 +176,7 @@ Hours come from your archived days, so editing a past day's times updates them e
 ### Client Management
 
 1. Go to **Settings → Projects** and click **Add client** at the end of the list. Only a name is required; an address and a contact are optional.
-2. A client's More menu edits it, adds a project under it, or archives it. It can also email the contact, open the website, or show the address on a map when those are filled in. Renaming a client renames it on its projects.
+2. A client's More menu edits it, adds a project under it, or archives it. It can also email the contact, open the website, or show the address on a map when those are filled in. Renaming a client renames it on its projects and their tasks, so invoices under the new name include past work.
 3. A client can't be archived while it still has active projects; the menu says so. Archived clients are under **Archived** at the end of the list, with a Restore button.
 
 Clients populate the project form's client dropdown. On first run the client list is seeded automatically from the client names already referenced by existing projects.

@@ -82,6 +82,22 @@ export function adoptOldRangeReports(oldKey: string, newKey: string, labels: str
   }
 }
 
+/** Moves a project's reports and notes to its new name, so they still open with it. */
+export function renameReportProject(from: string, to: string): void {
+  try {
+    const endings = ["", ...TONES.map((tone) => `_${tone}`)];
+    for (const key of Object.keys(localStorage)) {
+      const dates = key.match(/^ttp_report_(?:notes_)?\d{4}-\d{2}-\d{2}(?:_to_\d{4}-\d{2}-\d{2})?_/)?.[0];
+      const ending = dates && endings.find((end) => key === dates + from + end);
+      if (!dates || ending === undefined || localStorage.getItem(`${dates}${to}${ending}`)) continue;
+      localStorage.setItem(`${dates}${to}${ending}`, localStorage.getItem(key) ?? "");
+      localStorage.removeItem(key);
+    }
+  } catch {
+    // Out of room: the report stays where it was.
+  }
+}
+
 export interface ReportStorage {
   get: (id: string) => SavedReport | null;
   /** Kept in memory when the device is out of room; `isStored` is then false. */

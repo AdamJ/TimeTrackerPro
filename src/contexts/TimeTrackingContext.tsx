@@ -31,6 +31,7 @@ import { parseTaskChecklist } from '@/utils/checklistUtils';
 import { roundToNearest15Minutes, formatDate, elapsedMs } from '@/utils/timeUtil';
 import { SCHEMA_VERSION } from '@/services/localStorageService';
 import { clearLocalAppData } from '@/services/localStorageService/clearLocalData';
+import { renameReportProject } from '@/hooks/useReportStorage';
 import {
   clearGuestMigrationMarker,
   isGuestDataMigrated,
@@ -224,6 +225,7 @@ interface TimeTrackingContextType {
 
   // Project management
   addProject: (project: Omit<Project, 'id'>) => Project;
+  /** A new name also goes to the project's past, open, and board tasks. Save with forceSyncToDatabase. */
   updateProject: (projectId: string, updates: Partial<Project>) => void;
   deleteProject: (projectId: string) => void;
   restoreDeletedProject: (project: Project) => void;
@@ -234,6 +236,8 @@ interface TimeTrackingContextType {
   // Client management
   addClient: (data: { name: string; addressStreet?: string; addressCity?: string; addressState?: string; addressZip?: string; addressCountry?: string; contactName?: string; contactEmail?: string; contactWebsite?: string }) => Client | null;
   updateClient: (id: string, data: Partial<Omit<Client, "id" | "createdAt" | "archived">>) => Client | null;
+  /** Gives a client's projects and tasks its new name. True when there is something to save with forceSyncToDatabase. */
+  renameClientEverywhere: (from: string, to: string) => boolean;
   archiveClient: (clientId: string) => string | null;
   restoreClient: (clientId: string) => void;
   /** Both resolve to false when the save failed. */
@@ -404,6 +408,12 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
   // client mutation (and at load) so a save fired immediately after a mutation
   // still sees the change.
   const clientsRef = useRef<Client[]>([]);
+  // Mirrors the archive for the same reason: a rename changes archived tasks and
+  // is saved right away, before React re-renders.
+  const archivedDaysRef = useRef<DayRecord[]>([]);
+  useEffect(() => {
+    archivedDaysRef.current = archivedDays;
+  }, [archivedDays]);
 
   // Set when the cloud → localStorage copy already ran before a user-initiated
   // sign-out, so the logout transition below doesn't retry it without a session.
@@ -812,11 +822,11 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     currentDay: { ...latestStateRef.current, _v: SCHEMA_VERSION },
     projects: projectsRef.current,
     categories,
-    archivedDays,
+    archivedDays: archivedDaysRef.current,
     todoItems,
     plannedTasks: plannedTasksRef.current,
     clients: clientsRef.current
-  }), [categories, archivedDays, todoItems]);
+  }), [categories, todoItems]);
 
   const handleQuitFlush = useCallback(async () => {
     // Mirrors the existing beforeunload synchronous write, plus a final disk backup.
@@ -849,11 +859,15 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     try {
       // Save all data types in parallel; use allSettled so a single failure
       // doesn't silently leave other saves in an unknown state.
+      // Timed tasks are saved with their project's id, looked up by name, so
+      // they wait for the projects: a new name is only known after that save.
+      const projectsSaved = dataService.saveProjects(projectsRef.current);
+      const afterProjects = (save: () => Promise<void>) => projectsSaved.then(save, save);
       const results = await Promise.allSettled([
-        stableSaveCurrentDay(),
-        dataService.saveProjects(projectsRef.current),
+        projectsSaved,
+        afterProjects(stableSaveCurrentDay),
+        afterProjects(() => dataService.saveArchivedDays(archivedDaysRef.current)),
         dataService.saveCategories(categories),
-        dataService.saveArchivedDays(archivedDays),
         dataService.saveTodos(todoItems),
         dataService.savePlannedTasks(plannedTasksRef.current)
       ]);
@@ -878,7 +892,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     } finally {
       setIsSyncing(false);
     }
-  }, [dataService, stableSaveCurrentDay, categories, archivedDays, todoItems, writeBackupDebounced, buildFullSnapshot]);
+  }, [dataService, stableSaveCurrentDay, categories, todoItems, writeBackupDebounced, buildFullSnapshot]);
 
   // Load current day data (for periodic sync)
   const loadCurrentDay = useCallback(async () => {
@@ -1450,14 +1464,81 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     return newProject;
   }, []);
 
+  // Tasks store the names of their project and client, so past, open, and board
+  // tasks have to follow a rename. Changes state only: the caller saves with
+  // forceSyncToDatabase, which already sends all of these. Leaves board tasks'
+  // updatedAt alone, or old Done tasks would come back into view.
+  const renameInTasks = useCallback((
+    matches: (task: { project?: string; client?: string }) => boolean,
+    names: { project?: string; client?: string }
+  ) => {
+    const rename = <T extends { project?: string; client?: string }>(items: T[]): T[] =>
+      items.some(matches) ? items.map(item => (matches(item) ? { ...item, ...names } : item)) : items;
+
+    const days = archivedDaysRef.current;
+    const nextDays = days.map(day => {
+      const dayTasks = rename(day.tasks);
+      return dayTasks === day.tasks ? day : { ...day, tasks: dayTasks };
+    });
+    const daysChanged = nextDays.some((day, i) => day !== days[i]);
+    if (daysChanged) {
+      archivedDaysRef.current = nextDays;
+      setArchivedDays(nextDays);
+    }
+
+    const current = latestStateRef.current;
+    const nextTasks = rename(current.tasks);
+    const nextCurrentTask = current.currentTask && rename([current.currentTask])[0];
+    const dayChanged = nextTasks !== current.tasks || nextCurrentTask !== current.currentTask;
+    if (dayChanged) {
+      latestStateRef.current = { ...current, tasks: nextTasks, currentTask: nextCurrentTask };
+      setTasks(nextTasks);
+      setCurrentTask(nextCurrentTask);
+    }
+
+    const nextPlanned = rename(plannedTasksRef.current);
+    const plannedChanged = nextPlanned !== plannedTasksRef.current;
+    if (plannedChanged) {
+      plannedTasksRef.current = nextPlanned;
+      setPlannedTasks(nextPlanned);
+    }
+    return daysChanged || dayChanged || plannedChanged;
+  }, []);
+
   const updateProject = useCallback((projectId: string, updates: Partial<Project>) => {
+    const before = projectsRef.current.find(project => project.id === projectId);
     const next = projectsRef.current.map(project =>
       project.id === projectId ? { ...project, ...updates } : project
     );
     projectsRef.current = next;
     setProjects(next);
     setHasUnsavedChanges(true);
-  }, []);
+
+    if (!before || !updates.name || updates.name === before.name) return;
+    // Two projects can share a name. Then only the client tells their tasks apart.
+    const isShared = next.some(project => project.id !== projectId && project.name === before.name);
+    renameInTasks(
+      task => task.project === before.name && (!isShared || task.client === before.client),
+      { project: updates.name }
+    );
+    renameReportProject(before.name, updates.name);
+  }, [renameInTasks]);
+
+  // For the projects and tasks of a client that got a new name. Returns whether
+  // there was anything to change, and so to save.
+  const renameClientEverywhere = useCallback((from: string, to: string): boolean => {
+    const hasProjects = projectsRef.current.some(project => project.client === from);
+    if (hasProjects) {
+      const next = projectsRef.current.map(project =>
+        project.client === from ? { ...project, client: to } : project
+      );
+      projectsRef.current = next;
+      setProjects(next);
+    }
+    const hasTasks = renameInTasks(task => task.client === from, { client: to });
+    if (hasProjects || hasTasks) setHasUnsavedChanges(true);
+    return hasProjects || hasTasks;
+  }, [renameInTasks]);
 
   // Deletes immediately and explicitly rather than relying on the next
   // forceSyncToDatabase()'s saveProjects() to infer the removal from a
@@ -2396,6 +2477,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     restoreProject,
     addClient,
     updateClient,
+    renameClientEverywhere,
     archiveClient,
     restoreClient,
     persistClients,
@@ -2474,6 +2556,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     restoreProject,
     addClient,
     updateClient,
+    renameClientEverywhere,
     archiveClient,
     restoreClient,
     persistClients,
