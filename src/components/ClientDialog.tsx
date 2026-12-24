@@ -2,21 +2,15 @@ import React, { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { NameField } from "@/components/entity-form/NameField";
+import { showNotSavedToast } from "@/components/entity-form/notSavedToast";
+import { TextField } from "@/components/entity-form/TextField";
 import { FormDialog } from "@/components/FormDialog";
-import {
-  Form,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormControl,
-  FormMessage,
-} from "@/components/ui/form";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Form } from "@/components/ui/form";
 import { Client } from "@/contexts/TimeTrackingContext";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
 import { toast } from "@/hooks/use-toast";
-import { isNameTaken } from "@/utils/settingsUtils";
+import { isNameTaken, plural } from "@/utils/settingsUtils";
 
 interface ClientDialogProps {
   open: boolean;
@@ -26,7 +20,7 @@ interface ClientDialogProps {
 }
 
 const clientFormSchema = z.object({
-  name: z.string().trim().min(1, "Client name is required"),
+  name: z.string().trim().min(1, "Give the client a name"),
   addressStreet: z.string().trim(),
   addressCity: z.string().trim(),
   addressState: z.string().trim(),
@@ -34,7 +28,7 @@ const clientFormSchema = z.object({
   addressCountry: z.string().trim(),
   contactName: z.string().trim(),
   contactEmail: z.string().trim().refine((val) => !val || z.string().email().safeParse(val).success, {
-    message: "Enter a valid email address",
+    message: "Enter an email like name@example.com",
   }),
   contactWebsite: z.string().trim(),
 });
@@ -61,8 +55,15 @@ export const ClientDialog: React.FC<ClientDialogProps> = ({
   mode,
   client,
 }) => {
-  const { clients, addClient, updateClient, persistClient, renameClientEverywhere, forceSyncToDatabase } =
-    useTimeTracking();
+  const {
+    projects,
+    clients,
+    addClient,
+    updateClient,
+    persistClient,
+    renameClientEverywhere,
+    forceSyncToDatabase,
+  } = useTimeTracking();
 
   const [isSaving, setIsSaving] = React.useState(false);
   // A new client whose save failed, so trying again doesn't add it twice.
@@ -70,9 +71,12 @@ export const ClientDialog: React.FC<ClientDialogProps> = ({
 
   const form = useForm<ClientFormValues>({
     resolver: zodResolver(clientFormSchema),
-    mode: "onBlur",
+    // Not on blur: an error appearing there would move the button being pressed.
+    mode: "onSubmit",
     defaultValues: defaultFormValues,
   });
+
+  const { control } = form;
 
   useEffect(() => {
     if (!open) return;
@@ -132,7 +136,7 @@ export const ClientDialog: React.FC<ClientDialogProps> = ({
         }
         toast({
           title: "Client added",
-          description: `"${values.name}" has been added.`,
+          description: `"${values.name}"`,
         });
       } else if (mode === "edit" && client) {
         const updated = updateClient(client.id, data);
@@ -146,18 +150,14 @@ export const ClientDialog: React.FC<ClientDialogProps> = ({
         // Projects and tasks name their client, so they have to follow a new name.
         if (client.name !== values.name && renameClientEverywhere(client.name, values.name)) {
           if ((await forceSyncToDatabase()) === false) {
-            toast({
-              title: "Not everything was saved",
-              description: "Your changes are still here. Check your connection, then save again from the sidebar.",
-              variant: "destructive",
-            });
+            showNotSavedToast();
             onOpenChange(false);
             return;
           }
         }
         toast({
           title: "Client saved",
-          description: `"${values.name}" has been saved.`,
+          description: `"${values.name}"`,
         });
       }
       onOpenChange(false);
@@ -166,149 +166,81 @@ export const ClientDialog: React.FC<ClientDialogProps> = ({
     }
   };
 
+  const projectCount = client ? projects.filter((p) => p.client === client.name).length : 0;
+
   return (
     <Form {...form}>
       <FormDialog
+        titleBar
+        wide
         open={open}
         onClose={() => onOpenChange(false)}
-        title={mode === "add" ? "Add Client" : "Edit Client"}
-        description={mode === "add" ? "Add a client to bill your projects to." : "Update this client's details."}
-        submitLabel={mode === "add" ? "Add Client" : "Save Changes"}
+        title={mode === "add" ? "New client" : "Edit client"}
+        description="Only a name is required."
+        submitLabel={mode === "add" ? "Add client" : "Save client"}
         isSubmitting={isSaving}
         onSubmit={form.handleSubmit(onSubmit)}
       >
-        <div className="space-y-5">
-          <FormField
-            control={form.control}
-            name="name"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  Client Name <span className="text-destructive" aria-hidden="true">*</span>
-                </FormLabel>
-                <FormControl>
-                  <Input autoComplete="section-client organization" placeholder="Enter client name" required {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <div className="space-y-3">
-            <p className="text-sm font-medium border-b">Address</p>
-            <FormField
-              control={form.control}
-              name="addressStreet"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Street</FormLabel>
-                  <FormControl>
-                    <Input autoComplete="section-client address-line1" placeholder="123 Main St" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <div className="grid grid-cols-2 gap-3">
-              <FormField
-                control={form.control}
-                name="addressCity"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>City</FormLabel>
-                    <FormControl>
-                      <Input autoComplete="section-client address-level2" placeholder="Springfield" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="addressState"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>State / Province</FormLabel>
-                    <FormControl>
-                      <Input autoComplete="section-client address-level1" placeholder="IL" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <FormField
-                control={form.control}
-                name="addressZip"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>ZIP / Postal Code</FormLabel>
-                    <FormControl>
-                      <Input autoComplete="section-client postal-code" placeholder="62701" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="addressCountry"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Country</FormLabel>
-                    <FormControl>
-                      <Input autoComplete="section-client country-name" placeholder="USA" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            <p className="text-sm font-medium border-b">Contact</p>
-            <FormField
-              control={form.control}
-              name="contactName"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Name</FormLabel>
-                  <FormControl>
-                    <Input autoComplete="section-client name" placeholder="Jane Doe" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
+        <NameField
+          control={control}
+          name="name"
+          label="Client name"
+          placeholder="Who the work is for"
+          autoComplete="section-client organization"
+          hint={
+            mode === "edit" && projectCount > 0
+              ? `A new name also updates its ${plural(projectCount, "project")} and their tasks.`
+              : undefined
+          }
+        />
+        <div data-slot="entity-columns" data-part="client">
+          <section aria-labelledby="client-contact">
+            <h3 id="client-contact">Contact</h3>
+            <TextField control={control} name="contactName" label="Name" autoComplete="section-client name" />
+            <TextField
+              control={control}
               name="contactEmail"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Email</FormLabel>
-                  <FormControl>
-                    <Input type="email" autoComplete="section-client email" spellCheck={false} placeholder="jane@example.com" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+              label="Email"
+              type="email"
+              autoComplete="section-client email"
+              spellCheck={false}
             />
-            <FormField
-              control={form.control}
+            <TextField
+              control={control}
               name="contactWebsite"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Website</FormLabel>
-                  <FormControl>
-                    <Input type="url" autoComplete="section-client url" spellCheck={false} placeholder="https://example.com" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+              label="Website"
+              type="url"
+              autoComplete="section-client url"
+              spellCheck={false}
             />
-          </div>
+          </section>
+          <section aria-labelledby="client-address">
+            <h3 id="client-address">Address</h3>
+            <TextField control={control} name="addressStreet" label="Street" autoComplete="section-client address-line1" />
+            <div data-slot="entity-pair">
+              <TextField control={control} name="addressCity" label="City" autoComplete="section-client address-level2" />
+              <TextField
+                control={control}
+                name="addressState"
+                label="State or province"
+                autoComplete="section-client address-level1"
+              />
+            </div>
+            <div data-slot="entity-pair">
+              <TextField
+                control={control}
+                name="addressZip"
+                label="ZIP or postal code"
+                autoComplete="section-client postal-code"
+              />
+              <TextField
+                control={control}
+                name="addressCountry"
+                label="Country"
+                autoComplete="section-client country-name"
+              />
+            </div>
+          </section>
         </div>
       </FormDialog>
     </Form>

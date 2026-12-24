@@ -135,10 +135,11 @@ Above Settings and Support, the task being timed shows with its time on every pa
 
 1. Go to **Settings → Projects**. Projects are listed under their client.
 2. Click **Add project** (or **Add project** in a client's More menu, which fills in the client) and enter:
-   - Project name
-   - **Client** — choose an existing client from the dropdown, or pick **+ Add new client** to create one inline without leaving the form. Projects whose client was set before client management existed show their client as a disabled "(unmanaged)" entry so the legacy value stays visible.
-   - Hourly rate
-   - Billable / non-billable flag
+   - Project name, written beside the project's mark
+   - **Client**: pick one, or **New client…** to type a new one, which is saved with the project
+   - **Billable** or **Not billable**, and an hourly rate when it's billable. Revenue uses the project's current rate, so a new rate changes past days too
+   - A color: one of ten named colors, or **Custom**
+   - **Full Report style** (signed in only)
 3. Assign projects to tasks when creating or editing them.
 4. Press a project's row to edit it. Its More menu can archive or delete it. A new name also goes to the project's past tasks, today's tasks, and board tasks, so their hours and revenue stay together. Two projects can't share a name.
 5. **Archive / Restore** — archived projects move under **Archived** at the end of the list; restore them from there at any time. Archiving keeps historical data intact while hiding the project from the active list. Cloud sync needs the `projects.archived` column: run `supabase/migrations/20261224_project_archived.sql` on existing Supabase projects. Until then, archived projects come back as active when the app next loads them.
@@ -184,7 +185,9 @@ Clients populate the project form's client dropdown. On first run the client lis
 ### Category Management
 
 1. Go to **Settings → Categories**.
-2. Click **Add category** to create a custom category with a name, color, and billable flag.
+2. Click **Add category** to create a category with a name, a short description, a color, and whether it's billable.
+
+Cloud sync of descriptions needs the `categories.description` column: run `supabase/migrations/20261225_category_description.sql` on existing Supabase projects. Until then categories keep syncing without them.
 
 **Default categories:** Meeting, Development, Design, Research, Administration, Testing, Documentation, Client Communication.
 

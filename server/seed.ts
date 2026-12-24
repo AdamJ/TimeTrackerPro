@@ -20,6 +20,7 @@ async function seedCategories() {
 	const rows = DEFAULT_CATEGORIES.map((category) => ({
 		id: category.id,
 		name: category.name,
+		description: category.description || null,
 		color: category.color,
 		is_billable: category.isBillable !== false
 	}));

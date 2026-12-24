@@ -21,10 +21,16 @@ export async function ensureSchema(db: Knex): Promise<void> {
 		await db.schema.createTable("categories", (t) => {
 			t.string("id").primary();
 			t.string("name").notNullable();
+			t.text("description");
 			t.string("color");
 			t.boolean("is_billable").defaultTo(true);
 			t.timestamp("inserted_at").defaultTo(db.fn.now());
 			t.timestamp("updated_at").defaultTo(db.fn.now());
+		});
+	} else if (!(await db.schema.hasColumn("categories", "description"))) {
+		// Databases created before category descriptions were saved.
+		await db.schema.alterTable("categories", (t) => {
+			t.text("description");
 		});
 	}
 

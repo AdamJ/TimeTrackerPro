@@ -23,6 +23,13 @@ interface FormDialogProps {
   submitIcon?: React.ReactNode;
   /** Decorative art behind the title, edge to edge. Styled in `src/styles/form-dialog.css`. */
   cover?: React.ReactNode;
+  /**
+   * A title bar above fields that scroll on their own, so the title, Close, and the buttons stay put.
+   * The description is then for screen readers only. Styled in `src/styles/entity-form.css`.
+   */
+  titleBar?: boolean;
+  /** Room for two columns of fields. Goes with `titleBar`. */
+  wide?: boolean;
   submitDisabled?: boolean;
   /** While true both buttons are disabled and the submit button shows a spinner and `submittingLabel`. */
   isSubmitting?: boolean;
@@ -49,6 +56,8 @@ export const FormDialog: React.FC<FormDialogProps> = ({
   submitLabel,
   submitIcon,
   cover,
+  titleBar = false,
+  wide = false,
   submitDisabled = false,
   isSubmitting = false,
   submittingLabel = "Saving...",
@@ -71,7 +80,14 @@ export const FormDialog: React.FC<FormDialogProps> = ({
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent
         data-cover={cover ? "" : undefined}
-        className={cn("md:max-h-[90dvh] md:max-w-xl md:overflow-y-auto", cover && "md:max-w-[37.5rem] md:p-7")}
+        data-title-bar={titleBar ? "" : undefined}
+        className={cn(
+          "md:max-h-[90dvh] md:max-w-xl md:overflow-y-auto",
+          cover && "md:max-w-[37.5rem] md:p-7",
+          titleBar &&
+            "gap-0 overflow-hidden p-0 md:flex md:max-h-[calc(100dvh-1.5rem)] md:max-w-[37.5rem] md:overflow-hidden md:p-0",
+          titleBar && wide && "md:max-w-[48.75rem]"
+        )}
         onOpenAutoFocus={openWithoutFieldFocus ? focusDialog : undefined}
       >
         <ReturnFocus />
@@ -84,9 +100,9 @@ export const FormDialog: React.FC<FormDialogProps> = ({
             </div>
           </div>
         ) : (
-          <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>{description}</DialogDescription>
+          <DialogHeader className={titleBar ? "space-y-0 text-left" : undefined}>
+            <DialogTitle className={titleBar ? "text-2xl leading-[1.2] tracking-normal" : undefined}>{title}</DialogTitle>
+            <DialogDescription className={titleBar ? "sr-only" : undefined}>{description}</DialogDescription>
           </DialogHeader>
         )}
         {/* noValidate: the fields validate themselves and explain errors inline,
@@ -96,10 +112,14 @@ export const FormDialog: React.FC<FormDialogProps> = ({
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="flex flex-1 flex-col gap-3 md:block md:flex-none md:space-y-3"
+          className={
+            titleBar
+              ? "flex min-h-0 flex-1 flex-col"
+              : "flex flex-1 flex-col gap-3 md:block md:flex-none md:space-y-3"
+          }
         >
-          {children}
-          <DialogFooter>
+          {titleBar ? <div data-slot="form-fields">{children}</div> : children}
+          <DialogFooter className={titleBar ? "static m-0 gap-3 border-t p-0 sm:space-x-0" : undefined}>
             {secondaryAction}
             <Button
               type="button"

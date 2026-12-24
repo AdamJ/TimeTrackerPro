@@ -185,6 +185,43 @@ describe("SupabaseService — upsert-only bulk saves (#215)", () => {
 			);
 		});
 
+		describe("descriptions", () => {
+			const described: TaskCategory = { id: "c1", name: "Dev", color: "#000", description: "Building" };
+
+			beforeEach(() => {
+				(SupabaseService as unknown as { categoryDescriptionColumn: boolean | null }).categoryDescriptionColumn = null;
+			});
+
+			// They were never sent, so a signed-in user's descriptions were gone on the next load.
+			it("saves them, and null once cleared", async () => {
+				await service.saveCategories([described]);
+				expect(builder.upsert).toHaveBeenLastCalledWith([expect.objectContaining({ description: "Building" })], { onConflict: "id" });
+				await service.saveCategories([{ ...described, description: undefined }]);
+				expect(builder.upsert).toHaveBeenLastCalledWith([expect.objectContaining({ description: null })], { onConflict: "id" });
+			});
+
+			it("reads them back", async () => {
+				builder.order.mockReturnValueOnce(Promise.resolve({
+					data: [{ id: "c1", name: "Dev", color: "#000", is_billable: true, description: "Building" }],
+					error: null
+				}) as never);
+				expect((await service.getCategories())[0].description).toBe("Building");
+			});
+
+			it("retries once without the column when the migration hasn't run, then stops sending it", async () => {
+				builder.upsert.mockReturnValueOnce(Promise.resolve({
+					error: { code: "PGRST204", message: "Could not find the 'description' column of 'categories' in the schema cache" }
+				}) as never);
+				await service.saveCategories([described]);
+				expect(builder.upsert).toHaveBeenCalledTimes(2);
+				expect(builder.upsert.mock.calls[1][0][0]).not.toHaveProperty("description");
+
+				await service.saveCategories([described]);
+				expect(builder.upsert).toHaveBeenCalledTimes(3);
+				expect(builder.upsert.mock.calls[2][0][0]).not.toHaveProperty("description");
+			});
+		});
+
 		it("is a no-op for an empty array", async () => {
 			await service.saveCategories([]);
 			expect(fromMock).not.toHaveBeenCalled();

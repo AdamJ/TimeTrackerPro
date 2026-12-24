@@ -475,32 +475,27 @@ export const REPORT_CONTEXTS = [
   {
     id: "general",
     label: "General",
-    description: "professional knowledge work",
-    help: "Professional knowledge work that doesn't fit one industry. Full Reports stay in plain, executive language with no industry-specific framing."
+    description: "professional knowledge work"
   },
   {
     id: "software",
     label: "Software & product",
-    description: "software development and product teams",
-    help: "Software development and product team work. Full Reports use product and engineering framing: shipped features, technical decisions, and outcomes."
+    description: "software development and product teams"
   },
   {
     id: "construction",
     label: "Construction management",
-    description: "construction management and construction technology",
-    help: "Construction management and construction technology work. Full Reports use construction framing: schedules, sites, and project delivery."
+    description: "construction management and construction technology"
   },
   {
     id: "design",
     label: "Design & creative",
-    description: "design and creative work",
-    help: "Design and creative work. Full Reports use design framing: creative direction, iterations, and final work."
+    description: "design and creative work"
   },
   {
     id: "consulting",
     label: "Consulting & client services",
-    description: "consulting and client services",
-    help: "Consulting and client services work. Full Reports use client-facing framing: engagements, recommendations, and deliverables."
+    description: "consulting and client services"
   }
 ] as const;
 
@@ -510,11 +505,6 @@ export const DEFAULT_REPORT_CONTEXT: ReportContextId = "general";
 
 export function isReportContextId(value: unknown): value is ReportContextId {
   return REPORT_CONTEXTS.some(c => c.id === value);
-}
-
-/** User-facing help for a report context: what it covers and how it shapes the Full Report. */
-export function getReportContextHelp(context: ReportContextId): string {
-  return (REPORT_CONTEXTS.find(c => c.id === context) ?? REPORT_CONTEXTS[0]).help;
 }
 
 /** Longest notes the user can add to a report's prompt. */

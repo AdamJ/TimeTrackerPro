@@ -9,13 +9,11 @@ import {
   buildFullReportPrompt,
   getFullReportSystemPrompt,
   getProjectHours,
-  getReportContextHelp,
   getToneSystemPrompt,
   getWeekInitiatives,
   isReportContextId,
   parseFullReport,
   stripReportTitleBlock,
-  REPORT_CONTEXTS,
   REPORT_NOTES_MAX_LENGTH,
 } from "@/utils/reportUtils";
 
@@ -74,13 +72,6 @@ describe("Full Report context", () => {
     expect(isReportContextId("design")).toBe(true);
     expect(isReportContextId("nope")).toBe(false);
     expect(isReportContextId(undefined)).toBe(false);
-  });
-
-  it("gives every context user-facing help that explains the Full Report link", () => {
-    for (const ctx of REPORT_CONTEXTS) {
-      expect(ctx.help).toMatch(/Full Report/);
-      expect(getReportContextHelp(ctx.id)).toBe(ctx.help);
-    }
   });
 });
 

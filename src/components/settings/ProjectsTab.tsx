@@ -2,6 +2,7 @@ import React, { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Archive, Globe, Mail, MapPin, Pencil, Plus, RotateCcw, Target, Trash2 } from "lucide-react";
 import { ClientDialog } from "@/components/ClientDialog";
+import { ProjectTrail } from "@/components/EntityMark";
 import { SettingsConfirm } from "@/components/settings/SettingsConfirm";
 import { SettingsMenu, type SettingsMenuItem } from "@/components/settings/SettingsMenu";
 import { Button } from "@/components/ui/button";
@@ -18,14 +19,6 @@ interface ProjectsTabProps {
 const NOT_SAVED = "Your account didn’t accept the change. Check your connection and try again.";
 
 const joinPresent = (parts: (string | undefined)[]): string => parts.filter(Boolean).join(", ");
-
-/** A short dashed trail in the project's color. */
-const ProjectTrail: React.FC<{ color: string }> = ({ color }) => (
-  <svg data-slot="project-trail" aria-hidden="true" viewBox="0 0 34 20" fill="none" stroke={color}>
-    <path d="M2 15C9 15 9 6 17 6S25 13 32 11" />
-    <circle cx="17" cy="6" r="4" />
-  </svg>
-);
 
 /** Projects listed under their client, with both archives at the end. */
 export const ProjectsTab: React.FC<ProjectsTabProps> = ({ onAddProject, onEditProject }) => {

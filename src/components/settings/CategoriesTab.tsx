@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
+import { CategoryBlaze } from "@/components/EntityMark";
 import { SettingsConfirm } from "@/components/settings/SettingsConfirm";
 import { SettingsMenu } from "@/components/settings/SettingsMenu";
 import { Button } from "@/components/ui/button";
@@ -38,7 +39,7 @@ export const CategoriesTab: React.FC<CategoriesTabProps> = ({ onAddCategory, onE
         <ul data-slot="category-list" aria-label="Categories" style={{ "--category-rows": Math.ceil(categories.length / 2) } as React.CSSProperties}>
           {categories.map((category) => (
             <li key={category.id} data-slot="settings-row">
-              <span data-slot="category-mark" aria-hidden="true" style={{ backgroundColor: category.color }} />
+              <CategoryBlaze color={category.color} />
               <div>
                 <h2 data-slot="settings-row-name">
                   <button type="button" onClick={() => onEditCategory(category)}>

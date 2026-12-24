@@ -414,6 +414,12 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(() => {
     archivedDaysRef.current = archivedDays;
   }, [archivedDays]);
+  // Same for categories. Saving right after an edit used to send the list from
+  // before it, so the edit was gone on the next load.
+  const categoriesRef = useRef<TaskCategory[]>([]);
+  useEffect(() => {
+    categoriesRef.current = categories;
+  }, [categories]);
 
   // Set when the cloud → localStorage copy already ran before a user-initiated
   // sign-out, so the logout transition below doesn't retry it without a session.
@@ -821,12 +827,12 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
   const buildFullSnapshot = useCallback(() => ({
     currentDay: { ...latestStateRef.current, _v: SCHEMA_VERSION },
     projects: projectsRef.current,
-    categories,
+    categories: categoriesRef.current,
     archivedDays: archivedDaysRef.current,
     todoItems,
     plannedTasks: plannedTasksRef.current,
     clients: clientsRef.current
-  }), [categories, todoItems]);
+  }), [todoItems]);
 
   const handleQuitFlush = useCallback(async () => {
     // Mirrors the existing beforeunload synchronous write, plus a final disk backup.
@@ -867,7 +873,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
         projectsSaved,
         afterProjects(stableSaveCurrentDay),
         afterProjects(() => dataService.saveArchivedDays(archivedDaysRef.current)),
-        dataService.saveCategories(categories),
+        dataService.saveCategories(categoriesRef.current),
         dataService.saveTodos(todoItems),
         dataService.savePlannedTasks(plannedTasksRef.current)
       ]);
@@ -892,7 +898,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     } finally {
       setIsSyncing(false);
     }
-  }, [dataService, stableSaveCurrentDay, categories, todoItems, writeBackupDebounced, buildFullSnapshot]);
+  }, [dataService, stableSaveCurrentDay, todoItems, writeBackupDebounced, buildFullSnapshot]);
 
   // Load current day data (for periodic sync)
   const loadCurrentDay = useCallback(async () => {
@@ -1950,49 +1956,51 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
   }, [archivedDays, updateArchivedDay]);
 
   // Category management functions - NO AUTOMATIC SAVING
+  const changeCategories = useCallback((next: TaskCategory[]) => {
+    categoriesRef.current = next;
+    setCategories(next);
+  }, []);
+
   const addCategory = useCallback((category: Omit<TaskCategory, 'id'>) => {
     const newCategory: TaskCategory = {
       ...category,
       id: crypto.randomUUID()
     };
-    setCategories(prev => [...prev, newCategory]);
+    changeCategories([...categoriesRef.current, newCategory]);
     setHasUnsavedChanges(true);
-  }, []);
+  }, [changeCategories]);
 
   const updateCategory = useCallback((
     categoryId: string,
     updates: Partial<TaskCategory>
   ) => {
-    setCategories(prev =>
-      prev.map(category =>
+    changeCategories(
+      categoriesRef.current.map(category =>
         category.id === categoryId ? { ...category, ...updates } : category
       )
     );
     setHasUnsavedChanges(true);
-  }, []);
+  }, [changeCategories]);
 
   // Deletes immediately and explicitly rather than relying on the next
   // forceSyncToDatabase()'s saveCategories() to infer the removal from a
   // full-list diff — that diff is gone (see supabaseService.saveCategories),
   // so deletion must be a single-row operation triggered by this action.
   const deleteCategory = useCallback((categoryId: string) => {
-    setCategories(prev => prev.filter(category => category.id !== categoryId));
+    changeCategories(categoriesRef.current.filter(category => category.id !== categoryId));
     setHasUnsavedChanges(true);
     void dataServiceRef.current?.deleteCategory(categoryId);
-  }, []);
+  }, [changeCategories]);
 
   // Re-inserts a category removed by deleteCategory (Undo). Persists
   // immediately via upsert so the row reappears even if it was already
   // deleted server-side by the explicit deleteCategory call above.
   const restoreDeletedCategory = useCallback((category: TaskCategory) => {
-    let next: TaskCategory[] = [];
-    setCategories(prev => {
-      next = [...prev, category];
-      return next;
-    });
+    const next = [...categoriesRef.current, category];
+    changeCategories(next);
     setHasUnsavedChanges(true);
     void dataServiceRef.current?.saveCategories(next);
-  }, []);
+  }, [changeCategories]);
 
   // Time adjustment function (rounds to nearest 15 minutes)
   const adjustTaskTime = useCallback((taskId: string, startTime: Date, endTime?: Date) => {

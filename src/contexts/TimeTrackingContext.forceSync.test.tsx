@@ -85,6 +85,21 @@ describe("forceSyncToDatabase", () => {
 		expect(result.current.hasUnsavedChanges).toBe(false);
 	});
 
+	// The list from before the edit was sent, so the edit was gone on the next load.
+	it("saves a category added or changed right before it", async () => {
+		mockDataService.getCategories.mockResolvedValue([{ id: "c1", name: "Dev", color: "#000" }]);
+		const { result } = renderHook(() => useTimeTracking(), { wrapper });
+		await waitFor(() => expect(result.current.loading).toBe(false));
+
+		await act(async () => {
+			result.current.updateCategory("c1", { name: "Code" });
+			result.current.addCategory({ name: "Design", color: "#111" });
+			await result.current.forceSyncToDatabase();
+		});
+
+		expect(mockDataService.saveCategories.mock.lastCall?.[0].map((c: { name: string }) => c.name)).toEqual(["Code", "Design"]);
+	});
+
 	it("resolves false when a save call rejects", async () => {
 		mockDataService.saveProjects.mockRejectedValue(new Error("network error"));
 		const { result } = renderHook(() => useTimeTracking(), { wrapper });

@@ -1,24 +1,19 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { BillingField } from "@/components/entity-form/BillingField";
+import { ColorField } from "@/components/entity-form/ColorField";
+import { NameField } from "@/components/entity-form/NameField";
+import { showNotSavedToast } from "@/components/entity-form/notSavedToast";
+import { TextField } from "@/components/entity-form/TextField";
+import { CategoryBlaze } from "@/components/EntityMark";
 import { FormDialog } from "@/components/FormDialog";
-import {
-  Form,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormControl,
-  FormMessage,
-} from "@/components/ui/form";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
-import { TaskCategory } from "@/config/categories";
-import { useTimeTracking } from "@/hooks/useTimeTracking";
+import { Form } from "@/components/ui/form";
+import type { TaskCategory } from "@/config/categories";
 import { toast } from "@/hooks/use-toast";
+import { useTimeTracking } from "@/hooks/useTimeTracking";
+import { ENTITY_COLORS, getUnusedColor } from "@/utils/entityColors";
 
 interface CategoryDialogProps {
   open: boolean;
@@ -27,52 +22,34 @@ interface CategoryDialogProps {
   category?: TaskCategory;
 }
 
-const predefinedColors = [
-  "#3B82F6",
-  "#8B5CF6",
-  "#10B981",
-  "#F59E0B",
-  "#EF4444",
-  "#06B6D4",
-  "#84CC16",
-  "#F97316",
-  "#6B7280",
-  "#EC4899",
-];
-
 const categoryFormSchema = z.object({
-  name: z.string().trim().min(1, "Category name is required"),
+  name: z.string().trim().min(1, "Give the category a name"),
   description: z.string().trim(),
-  color: z.string().min(1, "Color is required"),
+  color: z.string(),
   isBillable: z.boolean(),
 });
 
 type CategoryFormValues = z.infer<typeof categoryFormSchema>;
 
-const defaultFormValues: CategoryFormValues = {
+const emptyValues: CategoryFormValues = {
   name: "",
   description: "",
-  color: "#3B82F6",
+  color: ENTITY_COLORS[0].value,
   isBillable: true,
 };
 
-export const CategoryDialog: React.FC<CategoryDialogProps> = ({
-  open,
-  onOpenChange,
-  mode,
-  category,
-}) => {
-  const { addCategory, updateCategory, forceSyncToDatabase } = useTimeTracking();
-
-  const [isSaving, setIsSaving] = React.useState(false);
+export const CategoryDialog: React.FC<CategoryDialogProps> = ({ open, onOpenChange, mode, category }) => {
+  const { categories, addCategory, updateCategory, forceSyncToDatabase } = useTimeTracking();
+  const [isSaving, setIsSaving] = useState(false);
 
   const form = useForm<CategoryFormValues>({
     resolver: zodResolver(categoryFormSchema),
-    mode: "onBlur",
-    defaultValues: defaultFormValues,
+    // Not on blur: an error appearing there would move the button being pressed.
+    mode: "onSubmit",
+    defaultValues: emptyValues,
   });
-
-  const colorValue = form.watch("color");
+  const { control, setValue } = form;
+  const [color, isBillable] = form.watch(["color", "isBillable"]);
 
   useEffect(() => {
     if (!open) return;
@@ -80,40 +57,30 @@ export const CategoryDialog: React.FC<CategoryDialogProps> = ({
       form.reset({
         name: category.name,
         description: category.description || "",
-        color: category.color,
+        color: category.color || ENTITY_COLORS[0].value,
         isBillable: category.isBillable !== false,
       });
     } else {
-      form.reset(defaultFormValues);
+      form.reset({ ...emptyValues, color: getUnusedColor(categories) });
     }
     setIsSaving(false);
+    // The list is read once on open: a change mid-edit must not reset the form.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, mode, category, form]);
 
   const onSubmit = async (values: CategoryFormValues) => {
-    const data = {
-      name: values.name,
-      description: values.description || undefined,
-      color: values.color,
-      isBillable: values.isBillable,
-    };
+    const data = { ...values, description: values.description || undefined };
 
     setIsSaving(true);
     try {
-      if (mode === "add") {
-        addCategory(data);
-        toast({
-          title: "Category added",
-          description: `"${values.name}" has been added.`,
-        });
-      } else if (mode === "edit" && category) {
-        updateCategory(category.id, data);
-        toast({
-          title: "Category updated",
-          description: `"${values.name}" has been updated.`,
-        });
-      }
+      if (mode === "add") addCategory(data);
+      else if (category) updateCategory(category.id, data);
 
-      await forceSyncToDatabase();
+      if ((await forceSyncToDatabase()) === false) {
+        showNotSavedToast();
+      } else {
+        toast({ title: mode === "add" ? "Category added" : "Category saved", description: `"${values.name}"` });
+      }
       onOpenChange(false);
     } finally {
       setIsSaving(false);
@@ -123,125 +90,32 @@ export const CategoryDialog: React.FC<CategoryDialogProps> = ({
   return (
     <Form {...form}>
       <FormDialog
+        titleBar
         open={open}
         onClose={() => onOpenChange(false)}
-        title={mode === "add" ? "Add Category" : "Edit Category"}
-        description={mode === "add" ? "Add a category to organize your tasks." : "Update this category's details."}
-        submitLabel={mode === "add" ? "Add Category" : "Save Changes"}
+        title={mode === "add" ? "New category" : "Edit category"}
+        description="Categories sort your tasks by the kind of work."
+        submitLabel={mode === "add" ? "Add category" : "Save category"}
         isSubmitting={isSaving}
         onSubmit={form.handleSubmit(onSubmit)}
       >
-        <div className="space-y-5">
-          <FormField
-            control={form.control}
-            name="name"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  Category Name <span className="text-destructive" aria-hidden="true">*</span>
-                </FormLabel>
-                <FormControl>
-                  <Input placeholder="Enter category name" required {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="description"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Description</FormLabel>
-                <FormControl>
-                  <Textarea
-                    placeholder="Enter category description (optional)"
-                    className="min-h-[80px] resize-none"
-                    {...field}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="color"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Category Color</FormLabel>
-                <div className="space-y-3">
-                  <div className="flex items-center space-x-2">
-                    <FormControl>
-                      <Input
-                        type="color"
-                        className="w-16 h-10"
-                        {...field}
-                      />
-                    </FormControl>
-                    <span className="text-sm text-muted-foreground">{colorValue}</span>
-                    <div
-                      className="w-8 h-8 rounded-full border-2 border-border"
-                      style={{ backgroundColor: colorValue }}
-                    />
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    <span className="text-sm text-muted-foreground w-full">
-                      Quick colors:
-                    </span>
-                    {predefinedColors.map((c) => (
-                      <button
-                        key={c}
-                        type="button"
-                        onClick={() => field.onChange(c)}
-                        aria-label={`Set color to ${c}`}
-                        aria-pressed={colorValue === c}
-                        className="w-11 h-11 flex items-center justify-center rounded-full"
-                      >
-                        <span
-                          aria-hidden="true"
-                          className={`w-6 h-6 rounded-full border-2 hover:scale-110 transition-transform ${
-                            colorValue === c ? "border-foreground" : "border-border"
-                          }`}
-                          style={{ backgroundColor: c }}
-                        />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="isBillable"
-            render={({ field }) => (
-              <FormItem>
-                <div className="flex items-center space-x-2">
-                  <FormControl>
-                    <Checkbox
-                      id="category-billable"
-                      checked={field.value}
-                      onCheckedChange={(checked) => field.onChange(checked === true)}
-                      aria-describedby="category-billable-hint"
-                    />
-                  </FormControl>
-                  <Label htmlFor="category-billable" className="text-sm font-medium">
-                    Billable category
-                  </Label>
-                  <span id="category-billable-hint" className="text-xs text-muted-foreground">
-                    (Tasks in this category can generate revenue)
-                  </span>
-                </div>
-              </FormItem>
-            )}
-          />
+        <NameField
+          control={control}
+          name="name"
+          label="Category name"
+          placeholder="A kind of work"
+          mark={<CategoryBlaze color={color} />}
+        />
+        <div data-slot="entity-columns">
+          <TextField control={control} name="description" label="Description" autoComplete="off" />
+          <BillingField isBillable={isBillable} onChange={(value) => setValue("isBillable", value, { shouldDirty: true })} />
         </div>
+        <ColorField
+          key={open ? "open" : "closed"}
+          color={color}
+          onChange={(value) => setValue("color", value, { shouldDirty: true })}
+          mark={CategoryBlaze}
+        />
       </FormDialog>
     </Form>
   );
