@@ -28,6 +28,7 @@ vi.mock("@/hooks/usePageTitle", () => ({
   usePageTitle: () => ({
     setTitle: vi.fn(),
     setBadge: vi.fn(),
+    setDescription: vi.fn(),
     setActions: vi.fn(),
   }),
 }));

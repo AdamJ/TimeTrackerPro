@@ -55,7 +55,7 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
 };
 
 const AppShell = () => {
-  const { title, actions, badge } = usePageTitle();
+  const { title, actions, badge, description } = usePageTitle();
   const { forceSyncToDatabase } = useTimeTracking();
   const [showCommandPalette, setShowCommandPalette] = useState(false);
   const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
@@ -103,9 +103,14 @@ const AppShell = () => {
       <AppSidebar onOpenSearch={openCommandPalette} />
       {/* min-w-0 lets wide tables scroll inside the page. Without it they widen the page and push the More tab off the screen. */}
       <SidebarInset className="min-w-0">
-        <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3 pb-1 md:px-6 md:pt-5">
-          <h1 data-slot="page-title">{title}</h1>
-          {badge}
+        <header className="flex h-auto! min-h-14 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3 pb-1 md:px-6 md:pt-5">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h1 data-slot="page-title">{title}</h1>
+              {badge}
+            </div>
+            {description && <p data-slot="page-description">{description}</p>}
+          </div>
           <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
             {actions}
           </div>

@@ -109,7 +109,7 @@ On the Tauri desktop build, `Cmd/Ctrl+S`/`Cmd/Ctrl+K` are native menu accelerato
 
 1. On the **Tasks** page, choose **Table**. It lists tasks of every status, using the same sort and filters as the board.
 2. Use **Filter** if you need to, for example by a client marked "(archived)", and tick the tasks to change. The checkbox at the top selects every listed task. Done tasks older than the "Completed tasks" filter are left out until you choose to show them.
-3. Click **Edit selected**, pick a new project, client, status, or category, and update. Fields left at "No change" stay as they are.
+3. Click **Edit N tasks**, pick a new project, client, status, or category, and update. Fields left at "No change" stay as they are.
 
 A new project brings its client along unless you pick a different one. A new client applies to time you track from then on; time already tracked keeps its client. **Undo** in the confirmation puts the previous values back.
 
@@ -117,7 +117,7 @@ A new project brings its client along unless you pick a different one. A new cli
 
 The layout adapts below the `md` breakpoint (768px):
 
-- **Task Board** — shows one status column at a time. Pick To Do, In Progress, Blocked, or Done from the tab bar (each shows a live count), or swipe left or right on the column. The last tab you used is remembered on that device. The **Filter** button (with a count of active filters) and the **Display** menu (sort, grouping, and which badges the cards show) sit under the tabs. In the table view that menu is named **Sort**.
+- **Task Board** — shows one status column at a time. Pick To Do, In Progress, Blocked, or Done from the tab bar (each shows a live count), or swipe left or right on the column. The last tab you used is remembered on that device. The **Filter** button (with a count of active filters) and the **Display** menu (sort, grouping, and which details the cards show) sit above the tabs. In the table view that menu is named **Sort**.
 - **Forms and dialogs** — every form, confirmation, and alert opens full screen, sized to the visible area so the on-screen keyboard never covers the fields, with Cancel and the main action side by side at the bottom of the screen. The field you are typing in scrolls clear of the buttons, even on very short screens such as a foldable's outer display. On larger screens they are the usual centered dialogs.
 - **Navigation** — a tab bar for Dashboard, Tasks, Initiatives, and Archive. **More** opens everything else: Weekly Report (signed in), Search, Settings, Support, save status, and your account. While a task is being timed, it shows above the tabs on every page but the Dashboard; tap it to go back there.
 - **Touch targets** — on touch devices (including tablets) buttons and fields are at least 44×44 px; with a mouse they keep their compact size at any window width.
@@ -163,7 +163,7 @@ Select an initiative's name (or its timeline row) to open its details: goal, dea
 #### Linking tasks to initiatives
 
 - In a Task board task's form, pick a **Project**, then an **Initiative** from that project's open initiatives. Changing the project clears a link to another project's initiative (the form tells you).
-- Linked cards show the initiative as a badge (unless it is unchecked under **Show on cards** in the **Display** menu). The board's **Initiative** filter shows one initiative's tasks, or **Unlinked** to find loose ones. **Group by** Initiative in the **Display** menu splits each status column into sections, one per initiative, with tasks that have none last. The choice is remembered on that device.
+- Linked cards show the initiative (unless it is unchecked under **Show on cards** in the **Display** menu). The board's **Initiative** filter shows one initiative's tasks, or **Unlinked** to find loose ones. **Group by** Initiative in the **Display** menu splits each status column into sections, one per initiative, with tasks that have none last. The choice is remembered on that device.
 - On the Dashboard, **Start new task** has a **From your board** switch that lists your open board tasks, so time you start there counts toward that task and its initiative. On phones the form then opens without the keyboard, so the switch is visible first.
 - Deleting an initiative unlinks its tasks; **Undo** links them again.
 
@@ -497,7 +497,7 @@ src/
 │   ├── navigation/               # Shared nav rows, page list, running task link
 │   ├── Navigation.tsx
 │   ├── NewTaskForm.tsx
-│   ├── PageLayout.tsx             # Delegates title/badge/actions to PageTitleContext
+│   ├── PageLayout.tsx             # Delegates title/badge/description/actions to PageTitleContext
 │   ├── PlannedTaskCard.tsx
 │   ├── PlannedTaskDialog.tsx
 │   ├── PlannedTaskPicker.tsx

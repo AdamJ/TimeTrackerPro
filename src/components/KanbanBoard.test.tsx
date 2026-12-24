@@ -30,6 +30,9 @@ vi.mock("@/hooks/useTimeTracking", () => ({
     initiatives,
     projects,
     loading,
+    tasks: [],
+    currentTask: null,
+    movePlannedTask: vi.fn(),
     isDayStarted: false,
     isDayStale: false,
   }),
@@ -133,20 +136,20 @@ describe("KanbanBoard", () => {
 
     it.each([["desktop", false], ["mobile", true]])("selects one or all listed tasks (%s)", async (_, mobile) => {
       const user = await setup(mobile);
-      expect(screen.queryByRole("button", { name: "Edit selected" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Edit \d+ tasks?$/ })).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Clear" })).not.toBeInTheDocument();
 
       await user.click(screen.getByRole("checkbox", { name: "Select Alpha" }));
       const all = screen.getByRole("checkbox", { name: "Select all listed tasks" });
       expect(screen.getByText("1 of 3 selected")).toBeInTheDocument();
       expect(all).toHaveAttribute("aria-checked", "mixed");
-      expect(screen.getByRole("button", { name: "Edit selected" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /^Edit \d+ tasks?$/ })).toBeInTheDocument();
 
       await user.click(all);
       expect(screen.getByText("3 of 3 selected")).toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: "Clear" }));
       expect(screen.getByText("3 tasks")).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Edit selected" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Edit \d+ tasks?$/ })).not.toBeInTheDocument();
       await waitFor(() => expect(all).toHaveFocus());
     });
 
@@ -156,7 +159,7 @@ describe("KanbanBoard", () => {
       openFilters();
       await user.selectOptions(filterField("Client"), "Old Co");
       expect(screen.getByText("2 of 2 selected")).toBeInTheDocument();
-      await user.click(screen.getByRole("button", { name: "Edit selected" }));
+      await user.click(screen.getByRole("button", { name: /^Edit \d+ tasks?$/ }));
       const dialog = screen.getByRole("dialog", { name: "Edit 2 tasks" });
       await user.selectOptions(within(dialog).getByLabelText("Client"), "Acme Co");
       await user.click(within(dialog).getByRole("button", { name: "Update 2 tasks" }));

@@ -77,6 +77,9 @@ interface KanbanBoardControlsProps {
   onClearFilters: () => void;
 }
 
+// As tall as the Board / Table switch beside them.
+const BAR_BUTTON = "h-11 border px-3.5";
+
 function withAll(options: FilterOption[], allLabel: string): ResponsiveSelectOption[] {
   return [{ value: "all", label: allLabel }, ...options];
 }
@@ -141,7 +144,7 @@ export const KanbanBoardControls: React.FC<KanbanBoardControlsProps> = ({
     <div className="mb-4 flex flex-wrap items-center gap-2">
       <Popover>
         <PopoverTrigger asChild>
-          <Button ref={filterButtonRef} type="button" variant="outline" size="sm">
+          <Button ref={filterButtonRef} type="button" variant="outline" className={BAR_BUTTON}>
             <ListFilter className="h-4 w-4" aria-hidden="true" />
             Filter
             {/* Phones have no room for the chips, so the count says filters are on. */}
@@ -190,6 +193,60 @@ export const KanbanBoardControls: React.FC<KanbanBoardControlsProps> = ({
           </div>
         </PopoverContent>
       </Popover>
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button type="button" variant="outline" className={BAR_BUTTON}>
+            <DisplayIcon className="h-4 w-4" aria-hidden="true" />
+            <span className="max-[22.5rem]:sr-only">{displayLabel}</span>
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-64 gap-3 p-4" aria-label={`${displayLabel} options`}>
+          <div className="space-y-1">
+            <Label htmlFor="display-sort">Sort by</Label>
+            <ResponsiveSelect
+              id="display-sort"
+              value={sortBy}
+              onValueChange={(value) => onSortChange(value as TaskSortOption)}
+              options={SORT_OPTIONS}
+              className="w-full"
+            />
+          </div>
+          {viewMode === "board" && (
+            <>
+              <div className="space-y-1">
+                <Label htmlFor="display-group">Group by</Label>
+                <ResponsiveSelect
+                  id="display-group"
+                  value={groupBy}
+                  onValueChange={(value) => onGroupByChange(value as TaskGroupBy)}
+                  options={GROUP_BY_OPTIONS}
+                  className="w-full"
+                />
+              </div>
+              <div role="group" aria-labelledby="display-badges" className="space-y-1">
+                <p id="display-badges" className="font-medium">
+                  Show on cards
+                </p>
+                {BADGE_OPTIONS.map(({ value, label }) => (
+                  <div key={value} className="flex items-center gap-2">
+                    <Checkbox
+                      id={`display-badge-${value}`}
+                      checked={!hiddenBadges.includes(value)}
+                      onCheckedChange={(checked) => onBadgeVisibleChange(value, checked === true)}
+                    />
+                    <Label
+                      htmlFor={`display-badge-${value}`}
+                      className="flex min-h-8 flex-1 items-center font-normal pointer-coarse:min-h-11"
+                    >
+                      {label}
+                    </Label>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </PopoverContent>
+      </Popover>
       <p className="sr-only" aria-live="polite">
         {chips.length > 0 && `Showing ${visibleCount} of ${totalCount} tasks`}
       </p>
@@ -199,7 +256,7 @@ export const KanbanBoardControls: React.FC<KanbanBoardControlsProps> = ({
             key={chip.key}
             type="button"
             variant="secondary"
-            size="sm"
+            className="h-11"
             aria-label={`Remove filter ${chip.text}`}
             onClick={() => {
               chip.remove();
@@ -211,74 +268,19 @@ export const KanbanBoardControls: React.FC<KanbanBoardControlsProps> = ({
           </Button>
         ))}
       </div>
-      <div className="ml-auto flex items-center gap-2">
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button type="button" variant="outline" size="sm">
-              <DisplayIcon className="h-4 w-4" aria-hidden="true" />
-              {displayLabel}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-64 gap-3 p-4" aria-label={`${displayLabel} options`}>
-            <div className="space-y-1">
-              <Label htmlFor="display-sort">Sort by</Label>
-              <ResponsiveSelect
-                id="display-sort"
-                value={sortBy}
-                onValueChange={(value) => onSortChange(value as TaskSortOption)}
-                options={SORT_OPTIONS}
-                className="w-full"
-              />
-            </div>
-            {viewMode === "board" && (
-              <>
-                <div className="space-y-1">
-                  <Label htmlFor="display-group">Group by</Label>
-                  <ResponsiveSelect
-                    id="display-group"
-                    value={groupBy}
-                    onValueChange={(value) => onGroupByChange(value as TaskGroupBy)}
-                    options={GROUP_BY_OPTIONS}
-                    className="w-full"
-                  />
-                </div>
-                <div role="group" aria-labelledby="display-badges" className="space-y-1">
-                  <p id="display-badges" className="font-medium">
-                    Show on cards
-                  </p>
-                  {BADGE_OPTIONS.map(({ value, label }) => (
-                    <div key={value} className="flex items-center gap-2">
-                      <Checkbox
-                        id={`display-badge-${value}`}
-                        checked={!hiddenBadges.includes(value)}
-                        onCheckedChange={(checked) => onBadgeVisibleChange(value, checked === true)}
-                      />
-                      <Label
-                        htmlFor={`display-badge-${value}`}
-                        className="flex min-h-8 flex-1 items-center font-normal pointer-coarse:min-h-11"
-                      >
-                        {label}
-                      </Label>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-          </PopoverContent>
-        </Popover>
-        <div role="group" aria-label="View" className="flex gap-1">
+      <div className="ml-auto">
+        <div role="group" aria-label="View" data-slot="view-switch">
           {VIEWS.map(({ mode, label, icon: Icon }) => (
-            <Button
+            <button
               key={mode}
               type="button"
-              size="sm"
-              variant={viewMode === mode ? "secondary" : "ghost"}
+              data-slot="view-switch-option"
               aria-pressed={viewMode === mode}
               onClick={() => onViewModeChange(mode)}
             >
-              <Icon className="h-4 w-4" aria-hidden="true" />
+              <Icon className="size-4" aria-hidden="true" />
               <span className="sr-only sm:not-sr-only">{label}</span>
-            </Button>
+            </button>
           ))}
         </div>
       </div>

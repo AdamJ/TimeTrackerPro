@@ -1,5 +1,6 @@
+import React from "react";
 import { describe, it, expect, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FormDialog } from "@/components/FormDialog";
 
@@ -80,5 +81,31 @@ describe("FormDialog", () => {
     renderDialog({ secondaryAction: <button type="button">Delete</button> });
     const footerButtons = screen.getAllByRole("button").filter((b) => ["Delete", "Cancel", "Do it"].includes(b.textContent ?? ""));
     expect(footerButtons.map((b) => b.textContent)).toEqual(["Delete", "Cancel", "Do it"]);
+  });
+
+  it("gives focus back to the button that opened it", async () => {
+    const user = userEvent.setup();
+    const Opener = () => {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Open form</button>
+          <FormDialog
+            open={open}
+            onClose={() => setOpen(false)}
+            title="Shell"
+            description="d"
+            submitLabel="Save"
+            onSubmit={vi.fn()}
+          >
+            <input aria-label="Name" />
+          </FormDialog>
+        </>
+      );
+    };
+    render(<Opener />);
+    await user.click(screen.getByRole("button", { name: "Open form" }));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Open form" })).toHaveFocus());
   });
 });

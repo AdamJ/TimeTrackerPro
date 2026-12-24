@@ -1,5 +1,6 @@
 import React from "react";
 import { Loader2 } from "lucide-react";
+import { ReturnFocus } from "@/components/ReturnFocus";
 import { cn } from "@/lib/util";
 import { Button } from "@/components/ui/button";
 import {
@@ -73,6 +74,7 @@ export const FormDialog: React.FC<FormDialogProps> = ({
         className={cn("md:max-h-[90dvh] md:max-w-xl md:overflow-y-auto", cover && "md:max-w-[37.5rem] md:p-7")}
         onOpenAutoFocus={openWithoutFieldFocus ? focusDialog : undefined}
       >
+        <ReturnFocus />
         {cover ? (
           <div data-slot="form-cover">
             {cover}

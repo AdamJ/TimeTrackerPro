@@ -2,10 +2,9 @@ import React, { useState } from "react";
 import { PlannedTask, PlannedTaskStatus } from "@/contexts/TimeTrackingContext";
 import type { CardBadge } from "@/hooks/useTaskBoardView";
 import { PlannedTaskCard } from "@/components/PlannedTaskCard";
+import { StatusSign } from "@/components/StatusSign";
 import { PlannedTaskDialog } from "@/components/PlannedTaskDialog";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Plus } from "lucide-react";
 
 export interface KanbanTaskGroup {
@@ -30,20 +29,7 @@ interface KanbanColumnProps {
   hiddenBadges?: CardBadge[];
 }
 
-const COLUMN_BADGE_COLORS: Record<PlannedTaskStatus, string> = {
-  todo: "bg-muted text-muted-foreground border-border/40",
-  in_progress: "bg-chart-1/15 text-foreground border-chart-1/40",
-  done: "bg-chart-2/15 text-chart-2 border-chart-2/40",
-  blocked: "bg-destructive/10 text-destructive border-destructive/40",
-};
-
-const COLUMN_BG_COLOR: Record<PlannedTaskStatus, string> = {
-  todo: "bg-muted/40",
-  in_progress: "bg-chart-1/10",
-  done: "bg-chart-2/10",
-  blocked: "bg-chart-5/10",
-};
-
+/** One status on the board. Styled in `src/styles/tasks.css`. */
 export const KanbanColumn: React.FC<KanbanColumnProps> = ({
   status,
   title,
@@ -71,62 +57,53 @@ export const KanbanColumn: React.FC<KanbanColumnProps> = ({
 
   return (
     <>
-      <Card className={`flex flex-col h-full ${COLUMN_BG_COLOR[status]}`}>
-        <CardHeader className="pb-2 pt-3 px-3">
-          <CardTitle className="flex items-center justify-between text-sm font-semibold">
-            <span className="text-foreground">{title}</span>
-            <Badge
-              variant="outline"
-              aria-label={`${tasks.length} ${tasks.length === 1 ? "task" : "tasks"}`}
-              className={COLUMN_BADGE_COLORS[status]}
-            >
-              {tasks.length}
-            </Badge>
-          </CardTitle>
-        </CardHeader>
+      <section data-slot="board-column" aria-label={title}>
+        <h2 data-slot="board-column-title">
+          <StatusSign status={status} />
+          {title}
+          <span data-slot="board-column-count">
+            {tasks.length}
+            <span className="sr-only"> {tasks.length === 1 ? "task" : "tasks"}</span>
+          </span>
+        </h2>
 
-        <CardContent className="flex-1 space-y-2 px-3 pb-3 overflow-y-auto">
-          {groups
-            ? groups.map((group) => (
-                <section key={group.key} aria-label={`${title}: ${group.label}`} className="space-y-2">
-                  <h3 className="flex items-center justify-between gap-2 pt-1 text-xs font-medium text-muted-foreground">
-                    <span className="truncate">{group.label}</span>
-                    <span className="tabular-nums">{group.tasks.length}</span>
-                  </h3>
-                  {renderCards(group.tasks)}
-                </section>
-              ))
-            : renderCards(tasks)}
+        {tasks.length === 0 ? (
+          <p data-slot="board-empty">{emptyMessage}</p>
+        ) : groups ? (
+          groups.map((group) => (
+            <section key={group.key} data-slot="board-group" aria-label={`${title}: ${group.label}`}>
+              <h3 data-slot="board-group-title">
+                <span>{group.label}</span>
+                <span className="tabular-nums">{group.tasks.length}</span>
+              </h3>
+              <ul>{renderCards(group.tasks)}</ul>
+            </section>
+          ))
+        ) : (
+          <ul>{renderCards(tasks)}</ul>
+        )}
 
+        <div data-slot="board-column-foot">
           <Button
             variant="ghost"
-            size="sm"
             onClick={() => setShowAddSheet(true)}
             aria-label={`Add task to ${title}`}
-            className="w-full text-muted-foreground hover:text-foreground border border-dashed border-border"
+            className="h-11 px-3 text-primary"
           >
-            <Plus className="w-3 h-3 mr-1" />
+            <Plus aria-hidden="true" />
             Add task
           </Button>
-
-          {tasks.length === 0 && (
-            <p className="text-xs text-muted-foreground text-center py-4">
-              {emptyMessage}
-            </p>
-          )}
-
           {hiddenCount > 0 && onShowAll && (
             <Button
               variant="link"
-              size="sm"
               onClick={onShowAll}
-              className="w-full text-xs text-muted-foreground"
+              className="h-11 px-3 font-medium text-muted-foreground underline"
             >
               Show {hiddenCount} hidden {hiddenCount === 1 ? "task" : "tasks"}
             </Button>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
       <PlannedTaskDialog
         isOpen={showAddSheet}

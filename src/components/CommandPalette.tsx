@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { ReturnFocus } from "@/components/ReturnFocus";
 import { useNavigate } from "react-router-dom";
 import {
   CommandDialog,
@@ -46,20 +46,6 @@ const destinations = [
   { title: "Archive", to: "/archive", icon: Archive },
   { title: "Settings", to: "/settings", icon: CogIcon },
 ];
-
-/** The palette has no trigger for Radix to return focus to, so give it back to whatever had it. */
-const ReturnFocus = () => {
-  useEffect(() => {
-    const opener = document.activeElement;
-    return () => {
-      setTimeout(() => {
-        // Leave focus alone if a command moved it, such as into another dialog.
-        if (opener instanceof HTMLElement && document.activeElement === document.body) opener.focus();
-      });
-    };
-  }, []);
-  return null;
-};
 
 export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onOpenChange, onSave, onOpenShortcutsHelp }) => {
   const navigate = useNavigate();

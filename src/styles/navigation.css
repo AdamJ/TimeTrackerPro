@@ -48,6 +48,19 @@
     }
   }
 
+  [data-slot="page-description"] {
+    margin-top: 0.125rem;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted-foreground);
+  }
+
+  @media (width >= 48rem) {
+    [data-slot="page-description"] {
+      font-size: 1rem;
+    }
+  }
+
   /* ---------- Rows, in the sidebar and under More ---------- */
 
   [data-slot="nav-row"] {
