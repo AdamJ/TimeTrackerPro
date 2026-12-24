@@ -1,202 +1,150 @@
-import React, { useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
-import { Initiative, InitiativeStatus } from "@/contexts/TimeTrackingContext";
-import {
-  INITIATIVE_STATUS_LABELS,
-  resolveInitiativeDeadline,
-  resolveInitiativeStart,
-} from "@/utils/initiativeUtils";
-import { formatDuration } from "@/utils/timeUtil";
-import { DEFAULT_TIMELINE_TIMEFRAME, getTimelineWindow, type TimelineWindow } from "@/utils/progressUtils";
+import React from "react";
+import { StatusSign } from "@/components/StatusSign";
+import type { Project } from "@/contexts/TimeTrackingContext";
+import { INITIATIVE_STATUS_LABELS, resolveInitiativeStart } from "@/utils/initiativeUtils";
+import { formatDeadline, RISK_LABELS, type InitiativeProgress, type TimelineWindow } from "@/utils/progressUtils";
 
-export interface InitiativeRowSummary {
-  doneCount: number;
-  totalCount: number;
-  msTotal: number;
+export interface InitiativeTimelineGroup {
+  project: Project;
+  rows: InitiativeProgress[];
 }
 
 interface InitiativeTimelineProps {
-  initiatives: Initiative[];
-  onSelect: (initiative: Initiative) => void;
-  /** Optional per-initiative progress, keyed by initiative id, shown under the name. */
-  summaries?: Record<string, InitiativeRowSummary>;
-  /** The span to draw, in whole months. Defaults to last month through four months ahead. */
-  timelineWindow?: TimelineWindow;
+  groups: InitiativeTimelineGroup[];
+  onOpen: (id: string) => void;
+  /** The span to draw, in whole months. */
+  timelineWindow: TimelineWindow;
 }
-
-const STATUS_ORDER: InitiativeStatus[] = ["in_progress", "not_started", "on_hold", "blocked", "done", "cancelled"];
-
-const STATUS_LABELS = INITIATIVE_STATUS_LABELS;
-
-// Theme tokens from src/index.css, set inline because the bar's color is
-// picked at runtime from its status.
-const STATUS_BAR_COLOR: Record<InitiativeStatus, string> = {
-  in_progress: "var(--chart-1)",
-  done: "var(--chart-4)",
-  blocked: "var(--destructive)",
-  not_started: "var(--chart-5)",
-  on_hold: "var(--chart-3)",
-  cancelled: "var(--chart-5)",
-};
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
-const TRACK_OFFSET = "12rem"; // matches the w-48 fixed name column
+/** Percent of the chart a deadline label needs beside its bar. */
+const LABEL_ROOM = 24;
 
-function formatDeadlineLabel(initiative: Initiative): string {
-  if (initiative.deadlineType === "quarter" && initiative.deadlineQuarter && initiative.deadlineYear) {
-    return `Q${initiative.deadlineQuarter} ${initiative.deadlineYear}`;
-  }
-  const deadline = resolveInitiativeDeadline(initiative);
-  if (!deadline) return "No deadline";
-  return deadline.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-}
+const formatDay = (date: Date, withYear: boolean) =>
+  date.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(withYear && { year: "numeric" }) });
 
-// "Start – Deadline" when an explicit start date is set; deadline alone otherwise.
-function formatSpanLabel(initiative: Initiative): string {
-  const deadlineLabel = formatDeadlineLabel(initiative);
-  if (!initiative.startDate) return deadlineLabel;
-  const startLabel = resolveInitiativeStart(initiative).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
+/** About a dozen months at most. January and the first one carry the year when the span crosses one. */
+const getMonths = ({ start, end }: TimelineWindow) => {
+  const count = (end.getFullYear() - start.getFullYear()) * 12 + end.getMonth() - start.getMonth() + 1;
+  const step = Math.max(1, Math.ceil(count / 12));
+  const crossesYear = start.getFullYear() !== end.getFullYear();
+  return Array.from({ length: Math.ceil(count / step) }, (_, i) => {
+    const date = new Date(start.getFullYear(), start.getMonth() + i * step, 1);
+    const showYear = crossesYear && (i === 0 || date.getMonth() < step);
+    return {
+      date,
+      label: date.toLocaleDateString("en-US", { month: "short", ...(showYear && { year: "numeric" }) }),
+    };
   });
-  return `${startLabel} – ${deadlineLabel}`;
-}
+};
 
-export const InitiativeTimeline: React.FC<InitiativeTimelineProps> = ({
-  initiatives,
-  onSelect,
-  summaries,
-  timelineWindow,
-}) => {
-  const [collapsed, setCollapsed] = useState<Set<InitiativeStatus>>(new Set());
+/**
+ * Every project's initiatives against the same months. The chart is hidden from
+ * screen readers, and each row says the same thing in words. Styled in
+ * `src/styles/initiatives.css`.
+ */
+export const InitiativeTimeline: React.FC<InitiativeTimelineProps> = ({ groups, onOpen, timelineWindow }) => {
+  const { start: windowStart, end: windowEnd } = timelineWindow;
+  const today = new Date();
+  const toPercent = (date: Date) => {
+    const share = (date.getTime() - windowStart.getTime()) / (windowEnd.getTime() - windowStart.getTime());
+    return Math.min(Math.max(share, 0), 1) * 100;
+  };
+  const months = getMonths(timelineWindow);
+  const showToday = today >= windowStart && today <= windowEnd;
 
-  if (initiatives.length === 0) {
+  const renderBar = (row: InitiativeProgress) => {
+    const start = resolveInitiativeStart(row.initiative);
+    const deadline = row.deadline ?? new Date(start.getTime() + MS_PER_DAY);
+    const left = toPercent(start);
+    const right = toPercent(deadline);
+    const startsBefore = start < windowStart;
+    const endsAfter = deadline > windowEnd;
+    const label =
+      row.deadline && row.initiative.deadlineType === "date" ? formatDay(row.deadline, endsAfter) : formatDeadline(row);
+    const labelAt = right <= 100 - LABEL_ROOM ? "after" : right - left >= LABEL_ROOM ? "inside" : "before";
+
     return (
-      <div className="text-center py-8 text-muted-foreground">
-        No initiatives yet.
+      <div data-slot="timeline-track" aria-hidden="true">
+        <div
+          data-slot="timeline-bar"
+          data-starts-before={startsBefore ? "" : undefined}
+          data-ends-after={endsAfter ? "" : undefined}
+          style={{ left: `${left}%`, width: `${right - left}%` }}
+        >
+          <div data-part="done" style={{ width: `${row.percentDone}%` }} />
+        </div>
+        <span
+          data-slot="timeline-deadline"
+          data-at={labelAt}
+          style={labelAt === "after" ? { left: `${right}%` } : { right: `${100 - (labelAt === "inside" ? right : left)}%` }}
+        >
+          {label}
+        </span>
       </div>
     );
-  }
-
-  const today = new Date();
-  const { start: windowStart, end: windowEnd } = timelineWindow ?? getTimelineWindow(DEFAULT_TIMELINE_TIMEFRAME);
-  const windowMs = windowEnd.getTime() - windowStart.getTime();
-
-  const toPercent = (date: Date) => {
-    const clamped = Math.min(Math.max(date.getTime(), windowStart.getTime()), windowEnd.getTime());
-    return ((clamped - windowStart.getTime()) / windowMs) * 100;
-  };
-
-  const trackLeft = (percent: number) => `calc(${TRACK_OFFSET} + (100% - ${TRACK_OFFSET}) * ${percent / 100})`;
-
-  const todayInWindow = today >= windowStart && today <= windowEnd;
-  const todayPercent = toPercent(today);
-
-  // One label per month, thinned to about a dozen on long spans. January
-  // carries its year once the window crosses a year boundary.
-  const monthCount =
-    (windowEnd.getFullYear() - windowStart.getFullYear()) * 12 + windowEnd.getMonth() - windowStart.getMonth() + 1;
-  const step = Math.max(1, Math.ceil(monthCount / 12));
-  const crossesYear = windowStart.getFullYear() !== windowEnd.getFullYear();
-  const months: { label: string; percent: number }[] = [];
-  for (let i = 0; i < monthCount; i += step) {
-    const monthDate = new Date(windowStart.getFullYear(), windowStart.getMonth() + i, 1);
-    const showYear = crossesYear && (monthDate.getMonth() === 0 || i === 0);
-    months.push({
-      label: monthDate.toLocaleDateString("en-US", showYear ? { month: "short", year: "numeric" } : { month: "short" }),
-      percent: toPercent(monthDate),
-    });
-  }
-
-  const groups = STATUS_ORDER
-    .map((status) => ({ status, items: initiatives.filter((i) => i.status === status) }))
-    .filter((group) => group.items.length > 0);
-
-  const toggleCollapsed = (status: InitiativeStatus) => {
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(status)) next.delete(status);
-      else next.add(status);
-      return next;
-    });
   };
 
   return (
-    <div className="relative">
-      <div className="relative h-6 text-xs text-muted-foreground border-b mb-2">
-        {months.map((month, i) => (
-          <div key={i} className="absolute" style={{ left: trackLeft(month.percent) }}>
-            {month.label}
+    <div data-slot="task-sheet">
+      <div data-slot="timeline">
+        <div data-slot="timeline-months" data-many={months.length > 6 ? "" : undefined} aria-hidden="true">
+          <div data-slot="timeline-scale">
+            {months.map(({ date, label }) => (
+              <span key={date.getTime()} style={{ left: `${toPercent(date)}%` }}>
+                {label}
+              </span>
+            ))}
+            {showToday && (
+              <span data-slot="timeline-today" style={{ "--today": `${toPercent(today)}%` } as React.CSSProperties}>
+                Today
+              </span>
+            )}
           </div>
-        ))}
-      </div>
-      <div className="relative">
-        {todayInWindow && (
-          <div
-            className="absolute top-0 bottom-0 w-px bg-destructive z-10"
-            style={{ left: trackLeft(todayPercent) }}
-            aria-hidden="true"
-          />
-        )}
-        {groups.map(({ status, items }) => {
-          const isCollapsed = collapsed.has(status);
-          return (
-            <div key={status} className="mb-4">
-              <button
-                type="button"
-                className="flex items-center gap-1 text-sm font-medium px-2 py-1 bg-muted w-full text-left"
-                onClick={() => toggleCollapsed(status)}
-                aria-expanded={!isCollapsed}
-              >
-                {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                {STATUS_LABELS[status]} <span className="text-muted-foreground">{items.length}</span>
-              </button>
-              {!isCollapsed && items.map((initiative) => {
-                const start = resolveInitiativeStart(initiative);
-                const deadline = resolveInitiativeDeadline(initiative) ?? new Date(start.getTime() + MS_PER_DAY);
-                const left = toPercent(start);
-                const right = toPercent(deadline);
-                const width = Math.max(right - left, 1);
-
-                return (
-                  <div
-                    key={initiative.id}
-                    role="button"
-                    tabIndex={0}
-                    className="flex items-center py-2 cursor-pointer"
-                    onClick={() => onSelect(initiative)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        onSelect(initiative);
-                      }
-                    }}
-                  >
-                    <div className="w-48 shrink-0 text-sm pr-2">
-                      <div>{initiative.name}</div>
-                      {summaries?.[initiative.id] && (
-                        <div className="text-xs text-muted-foreground tabular-nums">
-                          {summaries[initiative.id].doneCount} of {summaries[initiative.id].totalCount} done
-                          {" · "}
-                          {formatDuration(summaries[initiative.id].msTotal)}
-                        </div>
+        </div>
+        <div data-slot="timeline-body">
+          <div data-slot="timeline-lines" aria-hidden="true">
+            {months.map(({ date }) => (
+              <span key={date.getTime()} style={{ left: `${toPercent(date)}%` }} />
+            ))}
+            {showToday && <span data-part="today" style={{ left: `${toPercent(today)}%` }} />}
+          </div>
+          {groups.map(({ project, rows }) => (
+            <section key={project.id} data-slot="timeline-project" aria-label={`${project.name} timeline`}>
+              <h3 data-slot="timeline-project-name">{project.name}</h3>
+              <ul>
+                {rows.map((row) => (
+                  <li key={row.initiative.id} data-slot="timeline-row">
+                    <div data-slot="initiative-main">
+                      <h4 data-slot="initiative-name">
+                        <button type="button" onClick={() => onOpen(row.initiative.id)}>
+                          {row.initiative.name}
+                        </button>
+                      </h4>
+                      <p data-slot="initiative-meta">
+                        {INITIATIVE_STATUS_LABELS[row.initiative.status]}
+                        {row.totalCount > 0 && `, ${row.doneCount} of ${row.totalCount} done`}
+                        <span className="sr-only">
+                          , {formatDay(resolveInitiativeStart(row.initiative), true)} to {formatDeadline(row)}
+                        </span>
+                      </p>
+                      {row.risk && (
+                        <p data-slot="initiative-risk">
+                          <StatusSign status="blocked" />
+                          <span>
+                            <span className="sr-only">At risk: </span>
+                            {RISK_LABELS[row.risk]}
+                          </span>
+                        </p>
                       )}
                     </div>
-                    <div className="relative flex-1 h-6">
-                      <div
-                        className="absolute h-6 rounded text-primary-foreground text-xs flex items-center px-2 whitespace-nowrap overflow-hidden"
-                        style={{ left: `${left}%`, width: `${width}%`, backgroundColor: STATUS_BAR_COLOR[status] }}
-                      >
-                        {initiative.name} · {formatSpanLabel(initiative)}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          );
-        })}
+                    {renderBar(row)}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
       </div>
     </div>
   );

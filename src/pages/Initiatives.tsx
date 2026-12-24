@@ -1,47 +1,37 @@
 import React, { useCallback, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { ChartNoAxesGantt, List, Plus, type LucideIcon } from "lucide-react";
 import { PageLayout } from "@/components/PageLayout";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { InitiativeDetailDialog } from "@/components/InitiativeDetailDialog";
 import { InitiativeDialog } from "@/components/InitiativeDialog";
-import { InitiativeTimeline, type InitiativeRowSummary } from "@/components/InitiativeTimeline";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress as ProgressBar } from "@/components/ui/progress";
+import { InitiativeList } from "@/components/InitiativeList";
+import { InitiativeTimeline } from "@/components/InitiativeTimeline";
 import { ResponsiveSelect, type ResponsiveSelectOption } from "@/components/ui/responsive-select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import type { Initiative } from "@/contexts/TimeTrackingContext";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
 import { useInitiativeProgress } from "@/hooks/useInitiativeProgress";
 import { formatDuration } from "@/utils/timeUtil";
-import { INITIATIVE_STATUS_LABELS } from "@/utils/initiativeUtils";
 import {
   DEFAULT_TIMELINE_TIMEFRAME,
   getTimelineWindow,
   overlapsTimelineWindow,
   TIMELINE_TIMEFRAME_LABELS,
-  type TimelineTimeframe,
-  formatDaysRemaining,
-  formatDeadline,
   getRangeWindow,
   PROGRESS_RANGE_LABELS,
-  RISK_LABELS,
-  type InitiativeProgress,
   type ProgressRange,
+  type TimelineTimeframe,
 } from "@/utils/progressUtils";
 
 const ALL_PROJECTS = "all";
 
 type InitiativesView = "table" | "timeline";
-const VIEW_LABELS: Record<InitiativesView, string> = { table: "Table", timeline: "Timeline" };
+// "table" is the list's name in saved links.
+const VIEWS: { view: InitiativesView; label: string; icon: LucideIcon }[] = [
+  { view: "table", label: "List", icon: List },
+  { view: "timeline", label: "Timeline", icon: ChartNoAxesGantt },
+];
+const BAR_SELECT = "h-11 w-full gap-2 rounded-[12px] border-border bg-card px-3.5 font-medium md:w-auto";
 
 const TIMEFRAME_OPTIONS: ResponsiveSelectOption[] = (
   Object.keys(TIMELINE_TIMEFRAME_LABELS) as TimelineTimeframe[]
@@ -54,52 +44,22 @@ const RANGE_OPTIONS: ResponsiveSelectOption[] = (
   Object.keys(PROGRESS_RANGE_LABELS) as ProgressRange[]
 ).map((value) => ({ value, label: PROGRESS_RANGE_LABELS[value] }));
 
-const TaskProgress: React.FC<{ row: InitiativeProgress }> = ({ row }) => {
-  const label = `${row.initiative.name}: ${row.doneCount} of ${row.totalCount} tasks done`;
-  return (
-    <div className="space-y-1 min-w-32">
-      <div className="text-sm tabular-nums">
-        {row.doneCount} of {row.totalCount} done
-        {row.totalCount > 0 && <span className="text-muted-foreground"> ({row.percentDone}%)</span>}
-      </div>
-      <ProgressBar
-        value={row.percentDone}
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={row.percentDone}
-        aria-valuetext={`${row.percentDone}%`}
-        className="h-2"
-      />
-    </div>
-  );
-};
-
-const RiskBadge: React.FC<{ row: InitiativeProgress }> = ({ row }) =>
-  row.risk ? <Badge variant="destructive">At risk: {RISK_LABELS[row.risk]}</Badge> : null;
-
-const InitiativeName: React.FC<{ row: InitiativeProgress; onOpen: (id: string) => void }> = ({ row, onOpen }) => (
-  <Button
-    variant="link"
-    className="h-auto p-0 font-medium text-foreground whitespace-normal text-left"
-    onClick={() => onOpen(row.initiative.id)}
-  >
-    {row.initiative.name}
-  </Button>
-);
-
-const SummaryCard: React.FC<{ label: string; value: string; detail?: string }> = ({
+const Figure: React.FC<{ label: string; shortLabel: string; value: string; detail?: string }> = ({
   label,
+  shortLabel,
   value,
   detail,
 }) => (
-  <Card>
-    <CardHeader>
-      <CardDescription>{label}</CardDescription>
-      <CardTitle className="text-2xl font-semibold tabular-nums">{value}</CardTitle>
-      {detail && <p className="text-xs text-muted-foreground">{detail}</p>}
-    </CardHeader>
-  </Card>
+  <div>
+    <dt>
+      <span data-part="long">{label}</span>
+      <span data-part="short">{shortLabel}</span>
+    </dt>
+    <dd>
+      {value}
+      {detail && <span data-part="detail">{detail}</span>}
+    </dd>
+  </div>
 );
 
 /**
@@ -156,9 +116,11 @@ const Initiatives: React.FC = () => {
 
   const pageActions = useMemo(
     () => (
-      <Button onClick={openAdd} size="sm">
-        <Plus className="w-4 h-4 sm:mr-1" aria-hidden="true" />
-        <span className="sr-only sm:not-sr-only">New initiative</span>
+      <Button onClick={openAdd}>
+        <Plus className="mr-1 size-4" aria-hidden="true" />
+        <span>
+          New <span className="sr-only sm:not-sr-only">initiative</span>
+        </span>
       </Button>
     ),
     [openAdd]
@@ -178,26 +140,16 @@ const Initiatives: React.FC = () => {
     [projects]
   );
 
+  const unplannedMs = summary.trackedMs - summary.linkedMs;
   const rangeLabel = PROGRESS_RANGE_LABELS[range].toLowerCase();
 
-  const summaries = useMemo(
-    () =>
-      Object.fromEntries(
-        rows.map((row) => [
-          row.initiative.id,
-          { doneCount: row.doneCount, totalCount: row.totalCount, msTotal: row.msTotal },
-        ])
-      ) as Record<string, InitiativeRowSummary>,
-    [rows]
-  );
-
-  // One shared window, so every project's timeline lines up on the same months.
+  // One shared window, so every project lines up on the same months.
   const timelineWindow = useMemo(
     () => getTimelineWindow(timeframe, rows.map((r) => r.initiative)),
     [timeframe, rows]
   );
 
-  // One timeline per project, in project order, so "All projects" stays readable.
+  // Grouped by project, in project order.
   // Only initiatives whose span touches the window are drawn.
   const { timelineGroups, hiddenByTimeframe } = useMemo(() => {
     const visible = rows.filter((r) => overlapsTimelineWindow(r.initiative, timelineWindow));
@@ -206,9 +158,9 @@ const Initiatives: React.FC = () => {
       timelineGroups: projects
         .map((project) => ({
           project,
-          initiatives: visible.filter((r) => r.initiative.projectId === project.id).map((r) => r.initiative),
+          rows: visible.filter((r) => r.initiative.projectId === project.id),
         }))
-        .filter((group) => group.initiatives.length > 0),
+        .filter((group) => group.rows.length > 0),
     };
   }, [projects, rows, timelineWindow]);
 
@@ -221,222 +173,127 @@ const Initiatives: React.FC = () => {
   }
 
   return (
-    <PageLayout title="Initiatives" actions={pageActions}>
-      <div className="max-w-7xl mx-auto px-4 py-4 md:p-6 space-y-6">
-        <div className="grid grid-cols-2 gap-2 md:flex md:items-center">
-          <ResponsiveSelect
-            value={range}
-            onValueChange={(v) => setRange(v as ProgressRange)}
-            options={RANGE_OPTIONS}
-            aria-label="Date range"
-            className="w-full md:w-[160px]"
-          />
-          <ResponsiveSelect
-            value={projectId}
-            onValueChange={setProjectId}
-            options={projectOptions}
-            aria-label="Filter by project"
-            className="w-full md:w-[200px]"
-          />
-          <div role="group" aria-label="View" className="col-span-2 flex gap-2 md:col-span-1">
-            {(Object.keys(VIEW_LABELS) as InitiativesView[]).map((v) => (
-              <Button
-                key={v}
-                type="button"
-                size="sm"
-                variant={view === v ? "default" : "outline"}
-                aria-pressed={view === v}
-                onClick={() => setView(v)}
-              >
-                {VIEW_LABELS[v]}
-              </Button>
-            ))}
-          </div>
-          {view === "timeline" && (
+    <PageLayout title="Initiatives" description="Goals your board tasks add up to" actions={pageActions}>
+      <div className="mx-auto max-w-7xl px-4 py-4 md:p-6">
+        <div data-slot="initiatives-page" className="space-y-6">
+          <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center">
             <ResponsiveSelect
-              value={timeframe}
-              onValueChange={setTimeframe}
-              options={TIMEFRAME_OPTIONS}
-              aria-label="Timeline timeframe"
-              className="col-span-2 w-full md:col-span-1 md:w-[160px]"
+              value={range}
+              onValueChange={(v) => setRange(v as ProgressRange)}
+              options={RANGE_OPTIONS}
+              aria-label="Date range"
+              className={BAR_SELECT}
             />
-          )}
-          <p className="col-span-2 text-sm text-muted-foreground md:col-span-1" aria-live="polite">
-            {rows.length} {rows.length === 1 ? "initiative" : "initiatives"}
-          </p>
-        </div>
-
-        <section aria-labelledby="progress-summary-heading">
-          <h2 id="progress-summary-heading" className="sr-only">Summary</h2>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <SummaryCard label={`Tracked ${rangeLabel}`} value={formatDuration(summary.trackedMs)} />
-            <SummaryCard
-              label="Counted toward initiatives"
-              value={`${summary.linkedPercent}%`}
-              detail={`${formatDuration(summary.linkedMs)} of ${formatDuration(summary.trackedMs)}`}
+            <ResponsiveSelect
+              value={projectId}
+              onValueChange={setProjectId}
+              options={projectOptions}
+              aria-label="Filter by project"
+              className={BAR_SELECT}
             />
-            <SummaryCard label="Active initiatives" value={String(summary.activeInitiatives)} />
-            <SummaryCard label="At risk" value={String(summary.atRiskInitiatives)} />
-          </div>
-        </section>
-
-        <section aria-labelledby="progress-initiatives-heading" className="space-y-3">
-          <div>
-            <h2 id="progress-initiatives-heading" className="text-lg font-semibold">Initiatives</h2>
-            <p className="text-sm text-muted-foreground">
-              Counts the Task board tasks linked to each initiative. Link a task from its edit form or from the
-              initiative.
+            {view === "timeline" && (
+              <ResponsiveSelect
+                value={timeframe}
+                onValueChange={setTimeframe}
+                options={TIMEFRAME_OPTIONS}
+                aria-label="Timeline timeframe"
+                className={`${BAR_SELECT} col-span-2`}
+              />
+            )}
+            <div role="group" aria-label="View" data-slot="view-switch" className="col-span-2 md:ml-auto">
+              {VIEWS.map(({ view: option, label, icon: Icon }) => (
+                <button
+                  key={option}
+                  type="button"
+                  data-slot="view-switch-option"
+                  className="max-md:flex-1"
+                  aria-pressed={view === option}
+                  onClick={() => setView(option)}
+                >
+                  <Icon className="size-4 shrink-0" aria-hidden="true" />
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="sr-only" aria-live="polite">
+              {rows.length} {rows.length === 1 ? "initiative" : "initiatives"}
             </p>
           </div>
 
-          {rows.length === 0 ? (
-            <Card>
-              <CardContent className="flex flex-col items-center gap-3 py-8 text-center text-muted-foreground">
-                <p>No initiatives yet. Plan an outcome for a project to start tracking progress toward it.</p>
-                <Button onClick={openAdd}>
-                  <Plus className="w-4 h-4 mr-1" aria-hidden="true" />
-                  New initiative
-                </Button>
-              </CardContent>
-            </Card>
-          ) : view === "timeline" ? (
-            <div className="space-y-6">
-              {hiddenByTimeframe > 0 && (
-                <p className="text-sm text-muted-foreground">
-                  {hiddenByTimeframe} {hiddenByTimeframe === 1 ? "initiative falls" : "initiatives fall"} outside{" "}
-                  {TIMELINE_TIMEFRAME_LABELS[timeframe].toLowerCase()}.{" "}
-                  <Button variant="link" className="h-auto p-0" onClick={() => setTimeframe("all")}>
-                    Show all dates
-                  </Button>
-                </p>
-              )}
-              {timelineGroups.map(({ project, initiatives: groupInitiatives }) => (
-                <section key={project.id} aria-label={`${project.name} timeline`} className="space-y-2">
-                  {projectId === ALL_PROJECTS && <h3 className="text-base font-semibold">{project.name}</h3>}
-                  <InitiativeTimeline
-                    initiatives={groupInitiatives}
-                    onSelect={(initiative) => setDetailId(initiative.id)}
-                    summaries={summaries}
-                    timelineWindow={timelineWindow}
-                  />
-                </section>
-              ))}
-            </div>
-          ) : (
-            <>
-              <div className="hidden md:block rounded-md border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead scope="col">Initiative</TableHead>
-                      <TableHead scope="col">Status</TableHead>
-                      <TableHead scope="col">Deadline</TableHead>
-                      <TableHead scope="col">Tasks</TableHead>
-                      <TableHead scope="col" className="text-right">Hours {rangeLabel}</TableHead>
-                      <TableHead scope="col" className="text-right">Hours all time</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {rows.map((row) => (
-                      <TableRow key={row.initiative.id}>
-                        <TableCell>
-                          <div className="space-y-1">
-                            <InitiativeName row={row} onOpen={setDetailId} />
-                            <div className="text-xs text-muted-foreground">
-                              {row.project?.name ?? "Unknown project"}
-                            </div>
-                            <RiskBadge row={row} />
-                          </div>
-                        </TableCell>
-                        <TableCell>{INITIATIVE_STATUS_LABELS[row.initiative.status]}</TableCell>
-                        <TableCell>
-                          <div>{formatDeadline(row)}</div>
-                          <div className="text-xs text-muted-foreground">{formatDaysRemaining(row)}</div>
-                        </TableCell>
-                        <TableCell><TaskProgress row={row} /></TableCell>
-                        <TableCell className="text-right tabular-nums">{formatDuration(row.msInRange)}</TableCell>
-                        <TableCell className="text-right tabular-nums">{formatDuration(row.msTotal)}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+          <section aria-labelledby="progress-summary-heading">
+            <h2 id="progress-summary-heading" className="sr-only">Summary</h2>
+            <dl data-slot="initiative-figures">
+              <Figure
+                label={`Tracked ${rangeLabel}`}
+                shortLabel="Tracked"
+                value={formatDuration(summary.trackedMs)}
+              />
+              <Figure
+                label="Counted toward initiatives"
+                shortLabel="Toward initiatives"
+                value={`${summary.linkedPercent}%`}
+                detail={`${formatDuration(summary.linkedMs)} of ${formatDuration(summary.trackedMs)}`}
+              />
+              <Figure label="Active initiatives" shortLabel="Active" value={String(summary.activeInitiatives)} />
+              <Figure label="At risk" shortLabel="At risk" value={String(summary.atRiskInitiatives)} />
+            </dl>
+          </section>
 
-              <ul className="md:hidden space-y-3" aria-label="Initiatives">
-                {rows.map((row) => (
-                  <li key={row.initiative.id}>
-                    <Card>
-                      <CardContent className="space-y-3 pt-4">
-                        <div className="space-y-1">
-                          <InitiativeName row={row} onOpen={setDetailId} />
-                          <div className="text-xs text-muted-foreground">
-                            {row.project?.name ?? "Unknown project"} · {INITIATIVE_STATUS_LABELS[row.initiative.status]}
-                          </div>
-                          <RiskBadge row={row} />
-                        </div>
-                        <dl className="grid grid-cols-2 gap-2 text-sm">
-                          <div>
-                            <dt className="text-xs text-muted-foreground">Deadline</dt>
-                            <dd>
-                              {formatDeadline(row)}
-                              {formatDaysRemaining(row) && (
-                                <span className="block text-xs text-muted-foreground">{formatDaysRemaining(row)}</span>
-                              )}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="text-xs text-muted-foreground">Hours</dt>
-                            <dd className="tabular-nums">
-                              {formatDuration(row.msInRange)} {rangeLabel}
-                              <span className="block text-xs text-muted-foreground">
-                                {formatDuration(row.msTotal)} all time
-                              </span>
-                            </dd>
-                          </div>
-                        </dl>
-                        <TaskProgress row={row} />
-                      </CardContent>
-                    </Card>
+          <section aria-labelledby="progress-initiatives-heading" className="space-y-3">
+            <h2 id="progress-initiatives-heading" className="sr-only">Initiatives</h2>
+
+            {rows.length === 0 ? (
+              <div data-slot="task-sheet">
+                <div className="flex flex-col items-center gap-4 px-6 py-10 text-center">
+                  <p>No initiatives yet. Add a goal for a project, then link board tasks to it.</p>
+                  <Button onClick={openAdd}>
+                    <Plus className="mr-1 size-4" aria-hidden="true" />
+                    New initiative
+                  </Button>
+                </div>
+              </div>
+            ) : view === "timeline" ? (
+              <>
+                {hiddenByTimeframe > 0 && (
+                  <p className="text-sm text-muted-foreground">
+                    {hiddenByTimeframe} {hiddenByTimeframe === 1 ? "initiative falls" : "initiatives fall"} outside{" "}
+                    {TIMELINE_TIMEFRAME_LABELS[timeframe].toLowerCase()}.{" "}
+                    <Button variant="link" className="h-auto p-0" onClick={() => setTimeframe("all")}>
+                      Show all dates
+                    </Button>
+                  </p>
+                )}
+                {timelineGroups.length > 0 && (
+                  <InitiativeTimeline groups={timelineGroups} onOpen={setDetailId} timelineWindow={timelineWindow} />
+                )}
+              </>
+            ) : (
+              <InitiativeList rows={rows} range={range} onOpen={setDetailId} />
+            )}
+          </section>
+
+          <section aria-labelledby="progress-unplanned-heading" data-slot="unplanned-time">
+            <div>
+              <h2 id="progress-unplanned-heading">Unplanned time</h2>
+              <p>
+                {unplannedMs > 0
+                  ? `${formatDuration(unplannedMs)} tracked ${rangeLabel} doesn't count toward an initiative.`
+                  : summary.trackedMs > 0
+                    ? `Everything tracked ${rangeLabel} counts toward an initiative.`
+                    : `No time tracked ${rangeLabel}.`}
+              </p>
+            </div>
+            {unplannedMs > 0 && (
+              <ul aria-label="Unplanned time by project">
+                {summary.unplannedByProject.map(({ project, ms }) => (
+                  <li key={project}>
+                    <span>{project}</span> <span>{formatDuration(ms)}</span>
                   </li>
                 ))}
               </ul>
-            </>
-          )}
-        </section>
-
-        <section aria-labelledby="progress-unplanned-heading" className="space-y-3">
-          <div>
-            <h2 id="progress-unplanned-heading" className="text-lg font-semibold">Unplanned time</h2>
-            <p className="text-sm text-muted-foreground">
-              Time tracked {rangeLabel} that doesn&apos;t count toward any initiative.
-            </p>
-          </div>
-          {summary.unplannedByProject.length === 0 ? (
-            <p className="text-sm text-muted-foreground">None. Everything tracked counts toward an initiative.</p>
-          ) : (
-            <div className="rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead scope="col">Project</TableHead>
-                    <TableHead scope="col" className="text-right">Hours</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {summary.unplannedByProject.map(({ project, ms }) => (
-                    <TableRow key={project}>
-                      <TableCell>{project}</TableCell>
-                      <TableCell className="text-right tabular-nums">{formatDuration(ms)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-          <p className="text-sm">
-            <Link to="/tasks" className="underline underline-offset-4">Open the Tasks board</Link>
-          </p>
-        </section>
+            )}
+          </section>
+        </div>
       </div>
 
       <InitiativeDetailDialog

@@ -1,0 +1,615 @@
+/* The Initiatives page: the figures, the list with a trail per initiative, the
+   timeline, and unplanned time. The sheet around the list and the timeline, the
+   lines between rows, and the List / Timeline switch come from `tasks.css`.
+   Parts are selected by `data-slot`. This sits in the components layer, so a
+   Tailwind utility on an element still wins. */
+
+@layer components {
+  [data-slot="initiatives-page"] {
+    --initiative-columns: minmax(0, 1.1fr) minmax(0, 1fr) 8.25rem 7.5rem;
+    --initiative-gap: 1.5rem;
+    --initiative-gutter: 1.5rem;
+
+    container: initiatives / inline-size;
+  }
+
+  [data-slot="initiatives-page"] [data-slot="task-sheet"] {
+    --sheet-gutter: var(--initiative-gutter);
+  }
+
+  /* ---------- Figures ---------- */
+
+  [data-slot="initiative-figures"] {
+    display: grid;
+    grid-template-columns: 1fr 1.5fr 1fr 0.7fr;
+    gap: 1.5rem;
+  }
+
+  [data-slot="initiative-figures"] dt {
+    font-size: 0.9375rem;
+    color: var(--muted-foreground);
+  }
+
+  [data-slot="initiative-figures"] dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.625rem;
+    font-size: 1.875rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.3;
+    letter-spacing: -0.02em;
+  }
+
+  [data-slot="initiative-figures"] [data-part="detail"] {
+    font-size: 0.9375rem;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--muted-foreground);
+  }
+
+  [data-slot="initiative-figures"] [data-part="short"] {
+    display: none;
+  }
+
+  /* ---------- An initiative, in the list and the timeline ---------- */
+
+  [data-slot="initiative-name"] {
+    font-family: var(--font-serif);
+    font-size: 1.25rem;
+    font-weight: 600;
+    font-variant-numeric: lining-nums;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  [data-slot="initiative-name"] > button {
+    /* `pwa.css` makes buttons 44px tall on touch screens. The whole row is the
+       target here, so the text can stay its own height. */
+    min-height: 0 !important;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  /* The name's button covers the whole row, so all of it can be pressed. */
+  [data-slot="initiative-name"] > button::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+
+  [data-slot="initiative-name"] > button:focus-visible {
+    outline: none;
+  }
+
+  [data-slot="initiative-name"] > button:focus-visible::before {
+    outline: 2px solid var(--ring);
+    outline-offset: -5px;
+    border-radius: 14px;
+  }
+
+  @media (hover: hover) {
+    :is([data-slot="initiative-row"], [data-slot="timeline-row"]):hover [data-slot="initiative-name"] {
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 0.2em;
+    }
+  }
+
+  [data-slot="initiative-meta"] {
+    margin-top: 0.1875rem;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted-foreground);
+  }
+
+  [data-slot="initiative-risk"] {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.4375rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--destructive);
+  }
+
+  [data-slot="initiative-risk"] > [data-slot="status-sign"] {
+    width: 15px;
+    height: 1.25rem;
+  }
+
+  /* ---------- List ---------- */
+
+  [data-slot="initiative-columns"],
+  [data-slot="initiative-row"] {
+    display: grid;
+    grid-template-columns: var(--initiative-columns);
+    column-gap: var(--initiative-gap);
+    align-items: center;
+    padding-inline: var(--sheet-gutter);
+  }
+
+  [data-slot="initiative-columns"] {
+    min-height: 48px;
+    border-bottom: var(--sheet-border);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  [data-slot="initiative-columns"] > :last-child {
+    text-align: right;
+  }
+
+  [data-slot="initiative-row"] {
+    position: relative;
+    padding-block: 0.875rem 1rem;
+  }
+
+  [data-slot="initiative-counts"],
+  [data-slot="initiative-deadline"],
+  [data-slot="initiative-hours"] {
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted-foreground);
+  }
+
+  [data-slot="initiative-blocked"] {
+    font-weight: 600;
+    color: var(--destructive);
+  }
+
+  [data-slot="initiative-deadline"] [data-part="date"] {
+    display: block;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--foreground);
+  }
+
+  [data-slot="initiative-hours"] {
+    text-align: right;
+  }
+
+  [data-slot="initiative-hours"] [data-part="range"] {
+    display: block;
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--foreground);
+  }
+
+  /* ---------- The trail ---------- */
+
+  [data-slot="initiative-trail"] {
+    --trail-walked: var(--primary);
+    --trail-ahead: var(--border);
+    --trail-ground: var(--card);
+    --trail-ink: var(--foreground);
+
+    display: block;
+    width: 100%;
+    max-width: 276px;
+    height: auto;
+  }
+
+  [data-slot="initiative-trail"] :is([data-part="walked"], [data-part="ahead"]) {
+    fill: none;
+    stroke-linecap: round;
+  }
+
+  [data-slot="initiative-trail"] [data-part="walked"] {
+    stroke: var(--trail-walked);
+    stroke-width: 3.5;
+  }
+
+  [data-slot="initiative-trail"] [data-part="ahead"] {
+    stroke: var(--trail-ahead);
+    stroke-width: 3;
+    stroke-dasharray: 1 7;
+  }
+
+  [data-slot="initiative-trail"] [data-kind="done"] {
+    fill: var(--trail-walked);
+    stroke: var(--trail-ground);
+    stroke-width: 1.5;
+  }
+
+  [data-slot="initiative-trail"] [data-kind="open"] {
+    fill: var(--trail-ground);
+    stroke: var(--trail-ahead);
+    stroke-width: 2;
+  }
+
+  [data-slot="initiative-trail"] [data-kind="blocked"] > circle {
+    fill: var(--destructive);
+  }
+
+  [data-slot="initiative-trail"] [data-kind="blocked"] > path {
+    stroke: var(--trail-ground);
+    stroke-width: 2.2;
+  }
+
+  [data-slot="initiative-trail"] [data-part="marker"] {
+    fill: var(--trail-ground);
+    stroke: var(--trail-ink);
+    stroke-width: 2.5;
+  }
+
+  [data-slot="initiative-trail"] [data-part="marker-dot"] {
+    fill: var(--trail-walked);
+    stroke: none;
+  }
+
+  [data-slot="initiative-trail"] [data-part="flag"] {
+    fill: var(--trail-ground);
+    stroke: var(--trail-ink);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  [data-slot="initiative-trail"] [data-part="pole"] {
+    stroke-width: 2.2;
+  }
+
+  [data-slot="initiative-trail"][data-complete] [data-part="cloth"] {
+    fill: var(--trail-walked);
+  }
+
+  /* ---------- Timeline ---------- */
+
+  [data-slot="timeline"] {
+    /* Where the months start, past the names. */
+    --chart-start: 17rem;
+    --chart-line: var(--accent);
+    --bar-height: 2rem;
+    --bar-radius: 10px;
+  }
+
+  [data-slot="timeline-months"] {
+    height: 48px;
+    padding-left: var(--chart-start);
+    border-bottom: var(--sheet-border);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  [data-slot="timeline-scale"] {
+    position: relative;
+    height: 100%;
+  }
+
+  [data-slot="timeline-scale"] > span:not([data-slot]) {
+    position: absolute;
+    top: 0.75rem;
+    padding-left: 0.5rem;
+    line-height: 1.15;
+  }
+
+  /* Many months: the year goes under its month, and the header grows to fit. */
+  [data-slot="timeline-months"][data-many] {
+    height: 56px;
+  }
+
+  [data-slot="timeline-months"][data-many] [data-slot="timeline-scale"] > span:not([data-slot]) {
+    top: 0.5rem;
+    width: min-content;
+  }
+
+  [data-slot="timeline-today"] {
+    position: absolute;
+    /* Centered on the line, but never cut off at the edge of the sheet. */
+    left: clamp(1.75rem, var(--today), 100% - 1.75rem);
+    top: 100%;
+    z-index: 2;
+    padding: 0.125rem 0.4375rem;
+    translate: -50% -50%;
+    border-radius: 6px;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font-size: 0.8125rem;
+  }
+
+  [data-slot="timeline-body"] {
+    position: relative;
+  }
+
+  [data-slot="timeline-lines"] {
+    position: absolute;
+    inset: 0 0 0 var(--chart-start);
+  }
+
+  [data-slot="timeline-lines"] > span {
+    position: absolute;
+    inset-block: 0;
+    border-left: 1px solid var(--chart-line);
+  }
+
+  [data-slot="timeline-lines"] > [data-part="today"] {
+    border-left: 2px solid var(--primary);
+    translate: -50%;
+  }
+
+  [data-slot="timeline-project"] {
+    position: relative;
+    padding-block: 1.125rem 0.5rem;
+  }
+
+  [data-slot="timeline-project"] + [data-slot="timeline-project"] {
+    border-top: 1px solid var(--border);
+  }
+
+  [data-slot="timeline-project-name"] {
+    max-width: var(--chart-start);
+    padding-inline: var(--sheet-gutter);
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  [data-slot="timeline-row"] {
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--chart-start) minmax(0, 1fr);
+    align-items: center;
+    padding-block: 0.625rem;
+  }
+
+  [data-slot="timeline-row"] > [data-slot="initiative-main"] {
+    padding-left: var(--sheet-gutter);
+    padding-right: 1rem;
+  }
+
+  [data-slot="timeline-row"] [data-slot="initiative-name"] {
+    font-size: 1.125rem;
+  }
+
+  [data-slot="timeline-row"] [data-slot="initiative-meta"] {
+    margin-top: 0;
+  }
+
+  [data-slot="timeline-track"] {
+    position: relative;
+    height: var(--bar-height);
+  }
+
+  [data-slot="timeline-bar"] {
+    position: absolute;
+    height: 100%;
+    min-width: 0.75rem;
+    overflow: hidden;
+    border: 2px solid var(--border);
+    border-radius: var(--bar-radius);
+    background: var(--card);
+  }
+
+  /* A bar that runs past the months shown is left open on that side. */
+  [data-slot="timeline-bar"][data-starts-before] {
+    border-left: 0;
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+
+  [data-slot="timeline-bar"][data-ends-after] {
+    border-right: 0;
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  [data-slot="timeline-bar"] [data-part="done"] {
+    height: 100%;
+    background: var(--trail-moss-deep);
+  }
+
+  [data-slot="timeline-deadline"] {
+    position: absolute;
+    top: 50%;
+    margin-inline: 0.625rem;
+    padding-inline: 0.25rem;
+    translate: 0 -50%;
+    border-radius: 4px;
+    background: var(--card);
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  /* ---------- Unplanned time ---------- */
+
+  [data-slot="unplanned-time"] {
+    display: grid;
+    /* The list's columns, inside its border and shadow. */
+    grid-template-columns: var(--initiative-columns);
+    column-gap: var(--initiative-gap);
+    padding-inline: calc(var(--initiative-gutter) + 2px) calc(var(--initiative-gutter) + 10px);
+  }
+
+  [data-slot="unplanned-time"] ul {
+    grid-column: 2 / -1;
+  }
+
+  [data-slot="unplanned-time"] h2 {
+    font-family: var(--font-serif);
+    font-size: 1.375rem;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  [data-slot="unplanned-time"] p {
+    margin-top: 0.25rem;
+    font-size: 0.9375rem;
+    color: var(--muted-foreground);
+  }
+
+  [data-slot="unplanned-time"] li {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block: 0.375rem;
+    overflow-wrap: anywhere;
+  }
+
+  [data-slot="unplanned-time"] li > :last-child {
+    flex: none;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- Less room: small laptops, and phones on their side ---------- */
+
+  @container initiatives (width < 56rem) {
+    [data-slot="initiatives-page"] > * {
+      --initiative-columns: minmax(0, 1.1fr) minmax(0, 1fr) 6.5rem 6.25rem;
+      --initiative-gap: 1rem;
+    }
+
+    [data-slot="initiative-figures"] {
+      grid-template-columns: 1fr 1.4fr 1fr 0.5fr;
+      gap: 1rem;
+    }
+
+    [data-slot="timeline"] {
+      --chart-start: 14rem;
+    }
+  }
+
+  /* ---------- Stacked: phones, and tablets with the sidebar open ---------- */
+
+  @container initiatives (width < 42rem) {
+    [data-slot="initiative-figures"] {
+      grid-template-columns: 1fr 1.25fr;
+      gap: 0.375rem 0.875rem;
+    }
+
+    [data-slot="initiative-figures"] > div {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      column-gap: 0.5rem;
+    }
+
+    [data-slot="initiative-figures"] dt {
+      font-size: 0.875rem;
+    }
+
+    [data-slot="initiative-figures"] dd {
+      margin-left: auto;
+      font-size: 1rem;
+      letter-spacing: 0;
+    }
+
+    [data-slot="initiative-figures"] :is([data-part="long"], [data-part="detail"]) {
+      display: none;
+    }
+
+    [data-slot="initiative-figures"] [data-part="short"] {
+      display: inline;
+    }
+
+    [data-slot="initiative-columns"] {
+      display: none;
+    }
+
+    [data-slot="initiative-row"] {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0 0.75rem;
+    }
+
+    [data-slot="initiative-main"] {
+      flex-basis: 100%;
+    }
+
+    [data-slot="initiative-tasks"] {
+      display: contents;
+    }
+
+    [data-slot="initiative-trail"] {
+      flex: 0 0 100%;
+      max-width: none;
+      max-height: 4rem;
+      margin-block: 0.25rem 0.125rem;
+    }
+
+    [data-slot="initiative-counts"][data-blocked] {
+      flex-basis: 100%;
+    }
+
+    /* The days left say it in less space. The date shows when there are none. */
+    [data-slot="initiative-deadline"]:has([data-part="days"]) [data-part="date"],
+    [data-slot="initiative-hours"] [data-part="total"] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    [data-slot="initiative-deadline"] [data-part="date"] {
+      font-size: inherit;
+      font-weight: inherit;
+      color: inherit;
+    }
+
+    [data-slot="initiative-hours"] [data-part="range"] {
+      font-size: inherit;
+      font-weight: 600;
+    }
+
+    /* The name goes above its bar, so the months get the full width. */
+    [data-slot="timeline"] {
+      --chart-start: var(--sheet-gutter);
+      --bar-height: 1.75rem;
+    }
+
+    [data-slot="timeline-months"] {
+      height: 56px;
+      font-size: 0.8125rem;
+    }
+
+    [data-slot="timeline-scale"] > span:not([data-slot]) {
+      top: 0.5rem;
+      width: min-content;
+      padding-left: 0.25rem;
+    }
+
+    [data-slot="timeline-months"][data-many] [data-slot="timeline-scale"] > span:not([data-slot]):nth-child(even) {
+      display: none;
+    }
+
+    [data-slot="timeline-project-name"] {
+      max-width: none;
+      background: var(--card);
+    }
+
+    [data-slot="timeline-row"] {
+      display: block;
+    }
+
+    [data-slot="timeline-row"] > [data-slot="initiative-main"] {
+      padding-bottom: 0.375rem;
+      background: var(--card);
+    }
+
+    [data-slot="timeline-track"] {
+      margin-left: var(--chart-start);
+    }
+
+    [data-slot="unplanned-time"] {
+      display: block;
+    }
+
+    [data-slot="unplanned-time"] ul {
+      margin-top: 0.5rem;
+    }
+  }
+
+  @media (width < 48rem) {
+    [data-slot="initiatives-page"] {
+      --initiative-gutter: 1rem;
+    }
+  }
+}

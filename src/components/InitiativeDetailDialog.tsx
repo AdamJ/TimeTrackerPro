@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Progress as ProgressBar } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PlannedTaskDialog } from "@/components/PlannedTaskDialog";
+import { ReturnFocus } from "@/components/ReturnFocus";
 import type { Initiative, PlannedTask, PlannedTaskStatus } from "@/contexts/TimeTrackingContext";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
 import { INITIATIVE_STATUS_LABELS } from "@/utils/initiativeUtils";
@@ -116,6 +117,7 @@ export const InitiativeDetailDialog: React.FC<InitiativeDetailDialogProps> = ({
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="md:max-h-[85dvh] md:max-w-2xl md:overflow-y-auto content-start">
+          <ReturnFocus />
           <DialogHeader>
             <DialogTitle>{initiative.name}</DialogTitle>
             <DialogDescription>
