@@ -27,22 +27,22 @@ const p = (x: number, y: number): Point => ({ x, y });
 
 export const DESKTOP_MAP: TrailMapShape = {
   width: 936,
-  height: 300,
-  peak: p(690, 140),
-  step: 25,
+  height: 184,
+  peak: p(700, 88),
+  step: 20,
   bands: 11,
   flatShare: 0.35,
-  route: [p(916, 268), p(740, 290), p(820, 150), p(690, 128)],
+  route: [p(916, 158), p(760, 186), p(806, 98), p(700, 80)],
 };
 
 export const PHONE_MAP: TrailMapShape = {
   width: 352,
-  height: 286,
-  peak: p(262, 74),
-  step: 17,
+  height: 196,
+  peak: p(284, 92),
+  step: 13,
   bands: 9,
   flatShare: 0.6,
-  route: [p(330, 196), p(250, 190), p(330, 110), p(262, 66)],
+  route: [p(334, 178), p(262, 190), p(330, 120), p(284, 86)],
 };
 
 const CONTOUR_POINTS = 40;
