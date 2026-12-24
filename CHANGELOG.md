@@ -186,6 +186,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Bullets and numbers show in task descriptions and day notes.** Lists had no markers, and in the Archive, on the board, and in previews an empty line sat between every item. Lists, nested lists, and checklists now look right everywhere, archived days are much shorter, checklist boxes in notes are no longer oversized on phones, and links are underlined
+  — `src/styles/markdown.css` (new), `src/components/MarkdownDisplay.tsx`, `src/styles/{today,archive}.css`
 - **Printed Weekly Reports have their bullets back, without the wide gaps.** Lists printed with no bullets or numbers, and an empty line sat between every item. Lists, nested lists, and paragraphs now print evenly spaced, so a typical report fits on one page instead of two
   — `public/print.css`, `src/components/ReportPrintDocument.tsx`
 - **Category descriptions are saved to your account.** The database had no field for them, so they were gone on the next load. **Run `supabase/migrations/20261225_category_description.sql` on existing Supabase projects**; until then categories keep saving without them. No extra Supabase calls once it has run. The self-hosted SQL backend adds the column on startup

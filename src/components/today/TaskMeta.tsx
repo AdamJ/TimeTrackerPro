@@ -29,8 +29,7 @@ export const TaskMeta: React.FC<TaskMetaProps> = ({ task, category }) => (
     )}
     {task.description && (
       <div data-slot="task-description">
-        {/* Blank lines are already spacing between blocks; pre-wrap would add them twice. */}
-        <MarkdownDisplay content={task.description} className="whitespace-normal!" />
+        <MarkdownDisplay content={task.description} />
       </div>
     )}
   </>
