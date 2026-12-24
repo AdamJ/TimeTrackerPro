@@ -134,7 +134,7 @@ const MyComponent = () => {
 
 - 15-minute intervals via `step={900}` (`:00`, `:15`, `:30`, `:45`)
 - Mobile browsers show native time pickers automatically
-- Used in: `StartDayDialog.tsx`, `TaskEditDialog.tsx`, `ArchiveEditDialog.tsx`
+- Used in: `StartDayDialog.tsx`, `TaskEditDialog.tsx`, `archive/ArchiveEditor.tsx`, `archive/ArchiveTaskFields.tsx`
 
 ---
 

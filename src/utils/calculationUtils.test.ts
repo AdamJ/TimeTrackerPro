@@ -90,7 +90,7 @@ describe("calculationUtils", () => {
       const day = makeDay({ tasks: [negativeTask] });
       expect(getHoursWorkedForDay(day)).toBe(0);
       const stats = getDayStats(day, new Map([[project.name, project]]), new Map([[category.id, category]]));
-      expect(stats).toEqual({ hoursWorked: 0, billableHours: 0, nonBillableHours: 0, revenue: 0 });
+      expect(stats).toEqual({ hoursWorked: 0, billableHours: 0, nonBillableHours: 0, revenue: 0, totalMs: 0, billableMs: 0, nonBillableMs: 0 });
     });
 
     it("getTotalHoursForPeriod ignores a stored negative day total", () => {

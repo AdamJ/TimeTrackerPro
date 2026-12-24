@@ -1,17 +1,12 @@
 /* The Tasks page: the bar above it, the board, and the table, both drawn as one
-   ruled sheet. The Initiatives page uses the same sheet, lines, and switch. Change the tokens at the top first. Parts are selected by
+   ruled sheet. The Initiatives page uses the same sheet, lines, and
+   switch, and the Archive page the same sheet and lines. Change the tokens at the top first. Parts are selected by
    `data-slot`. This sits in the components layer, so a Tailwind utility on an
    element still wins. The colored category blaze is drawn in `today.css`. */
 
 @layer components {
-  [data-slot="task-sheet"] {
-    --sheet-radius: 20px;
-    --sheet-border: 2px solid var(--border);
-    --sheet-shadow: 8px 8px 0 0 var(--shadow-deep);
-    --sheet-shadow-size: 8px;
-    --sheet-margin-line: 2px solid var(--primary);
-    --sheet-gutter: 1.125rem;
-    --sheet-highlight: var(--muted);
+  /* The Archive editor draws the same lines without the sheet. */
+  :is([data-slot="task-sheet"], [data-slot="archive-edit-tasks"]) {
     /* The hand-drawn line between tasks. Three of them, so a column doesn't repeat. */
     --sheet-rule-color: var(--border);
     --rule-1: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 10' preserveAspectRatio='none'%3E%3Cpath d='M0 5Q40 7.5 80 5.6T160 4.6T240 5.4T320 5' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3C/svg%3E");
@@ -20,6 +15,16 @@
     /* One slow bend, for the table's short pieces. */
     --rule-up: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 10' preserveAspectRatio='none'%3E%3Cpath d='M0 5Q160 2.6 320 5' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3C/svg%3E");
     --rule-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 10' preserveAspectRatio='none'%3E%3Cpath d='M0 5Q160 7.4 320 5' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3C/svg%3E");
+  }
+
+  [data-slot="task-sheet"] {
+    --sheet-radius: 20px;
+    --sheet-border: 2px solid var(--border);
+    --sheet-shadow: 8px 8px 0 0 var(--shadow-deep);
+    --sheet-shadow-size: 8px;
+    --sheet-margin-line: 2px solid var(--primary);
+    --sheet-gutter: 1.125rem;
+    --sheet-highlight: var(--muted);
 
     container: task-sheet / inline-size;
     margin-right: var(--sheet-shadow-size);
@@ -200,7 +205,7 @@
 
   /* In the table the line is drawn cell by cell. Every piece starts and ends at
      the same height, so they join up. */
-  :is([data-slot="task-item"], [data-slot="task-row"], [data-slot="initiative-row"]):not(:last-child)::after,
+  :is([data-slot="task-item"], [data-slot="task-row"], [data-slot="initiative-row"], [data-slot="archive-day"], [data-slot="archive-edit-task"]):not(:last-child)::after,
   [data-slot="task-table"] tbody tr:not(:last-child) > td::after {
     content: "";
     position: absolute;
@@ -212,11 +217,11 @@
     pointer-events: none;
   }
 
-  :is([data-slot="task-item"], [data-slot="task-row"], [data-slot="initiative-row"]):nth-child(3n + 2) {
+  :is([data-slot="task-item"], [data-slot="task-row"], [data-slot="initiative-row"], [data-slot="archive-day"], [data-slot="archive-edit-task"]):nth-child(3n + 2) {
     --rule: var(--rule-2);
   }
 
-  :is([data-slot="task-item"], [data-slot="task-row"], [data-slot="initiative-row"]):nth-child(3n) {
+  :is([data-slot="task-item"], [data-slot="task-row"], [data-slot="initiative-row"], [data-slot="archive-day"], [data-slot="archive-edit-task"]):nth-child(3n) {
     --rule: var(--rule-3);
   }
 
