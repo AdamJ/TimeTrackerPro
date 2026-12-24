@@ -8,6 +8,7 @@ Radix for behavior, our components for appearance.
 
 - [Radix](https://www.radix-ui.com) primitives handle focus, keyboard, dismissal, and ARIA. Don't rebuild that by hand.
 - How things look is ours. It does not need to match stock shadcn/ui or Radix Themes.
+- The look of Button, Card, and Dialog (corners, borders, shadows) lives in `src/styles/primitives.css`. Change its tokens there; only the default Button variant is raised, so use one per view.
 - Don't restyle hand-authored CSS, or convert it to utility classes, unless asked.
 - Files in `src/components/ui` are shared by every screen. Ask before editing them.
 

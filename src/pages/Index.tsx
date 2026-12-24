@@ -10,7 +10,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import {
   CirclePlay,
   CircleStop,
-  ClipboardList,
+  Plus,
   Info,
   FileCheck,
 } from "lucide-react";
@@ -375,13 +375,12 @@ const TimeTrackerContent = () => {
                       variant="outline"
                       size="lg"
                       onClick={handleEndDay}
-                      className="font-bold bg-destructive/10 border-destructive text-destructive hover:bg-destructive/20 hover:text-destructive"
                     >
                       <CircleStop className="w-4 h-4" />
                       End Day
                     </Button>
                     <Button size="lg" onClick={() => setShowAddTaskForm(true)} disabled={showAddTaskForm}>
-                      <ClipboardList className="w-4 h-4" />
+                      <Plus className="w-4 h-4" />
                       Add Task
                     </Button>
                   </div>
