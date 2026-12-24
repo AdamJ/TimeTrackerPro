@@ -31,7 +31,10 @@ const chooseMore = async (name: string) => {
 };
 const portal = () => document.body.querySelector(":scope > .summary-print-portal");
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  localStorage.clear();
+});
 afterEach(() => {
   act(() => {
     window.dispatchEvent(new Event("afterprint"));
@@ -149,6 +152,13 @@ describe("copy and share", () => {
   });
 });
 
+const openPrintOptions = () => fireEvent.click(screen.getByRole("button", { name: "Print or PDF" }));
+const printReport = (toggled: string[] = []) => {
+  openPrintOptions();
+  for (const name of toggled) fireEvent.click(screen.getByRole("checkbox", { name }));
+  fireEvent.click(screen.getByRole("button", { name: "Print" }));
+};
+
 describe("printing", () => {
   it("prints only the report document, under the standard header, and names the PDF", () => {
     const originalTitle = document.title;
@@ -158,7 +168,7 @@ describe("printing", () => {
     });
     render(<WrittenReport {...props} />);
     expect(portal()).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Print or PDF" }));
+    printReport(["Client"]);
     expect(print).toHaveBeenCalledTimes(1);
 
     expect(portal()?.querySelector(".report-print-title")).toHaveTextContent("Weekly Report");
@@ -180,7 +190,7 @@ describe("printing", () => {
     const text = "# Website Redesign weekly report\n\n**Jan 11 – Jan 17, 2026** · Sam Rivera\n\n## Overview\n\nShipped it.";
     vi.spyOn(window, "print").mockImplementation(() => undefined);
     render(<WrittenReport {...props} report={{ ...props.report, text }} />);
-    fireEvent.click(screen.getByRole("button", { name: "Print or PDF" }));
+    printReport();
     expect(portal()).toHaveTextContent("Shipped it.");
     expect(portal()).not.toHaveTextContent("Website Redesign weekly report");
   });
@@ -201,7 +211,7 @@ describe("printing", () => {
     try {
       vi.spyOn(window, "print").mockImplementation(() => undefined);
       render(<WrittenReport {...props} report={{ ...props.report, text: "- One\n- Two\n\n1. First" }} />);
-      fireEvent.click(screen.getByRole("button", { name: "Print or PDF" }));
+      printReport();
       // Added last, because the print styles hide buttons.
       document.head.append(style);
       const listStyle = (selector: string) => {
@@ -215,5 +225,51 @@ describe("printing", () => {
     } finally {
       style.remove();
     }
+  });
+
+  it("leaves the client out unless it's picked, also from the file name", () => {
+    const print = vi.spyOn(window, "print").mockImplementation(() => {
+      expect(document.title).toBe("Weekly Report — Jan 11 – Jan 17, 2026");
+    });
+    render(<WrittenReport {...props} />);
+    openPrintOptions();
+    expect(screen.getByRole("checkbox", { name: "Client" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Period" })).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Print" }));
+    expect(print).toHaveBeenCalledTimes(1);
+    expect(portal()).not.toHaveTextContent("Acme Corp");
+  });
+
+  it("leaves out a section, keeps the saved report whole, and remembers it for the browser's shortcut", () => {
+    vi.spyOn(window, "print").mockImplementation(() => undefined);
+    const report = { ...props.report, text: "## Overview\n\nShipped it.\n\n## Time by project\n\n- Website: 4h" };
+    const { unmount } = render(<WrittenReport {...props} report={report} />);
+    printReport(["Time by project"]);
+    expect(portal()).toHaveTextContent("Shipped it.");
+    expect(portal()).not.toHaveTextContent("Website: 4h");
+    act(() => {
+      window.dispatchEvent(new Event("afterprint"));
+    });
+    expect(screen.getByRole("heading", { name: "Time by project" })).toBeInTheDocument();
+    expect(props.onChange).not.toHaveBeenCalled();
+    unmount();
+
+    render(<WrittenReport {...props} report={report} />);
+    act(() => {
+      window.dispatchEvent(new Event("beforeprint"));
+    });
+    expect(portal()).toHaveTextContent("Shipped it.");
+    expect(portal()).not.toHaveTextContent("Website: 4h");
+  });
+
+  it("prints nothing and forgets the choices on Cancel", () => {
+    const print = vi.spyOn(window, "print").mockImplementation(() => undefined);
+    render(<WrittenReport {...props} />);
+    openPrintOptions();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Role" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(print).not.toHaveBeenCalled();
+    openPrintOptions();
+    expect(screen.getByRole("checkbox", { name: "Role" })).toBeChecked();
   });
 });

@@ -242,12 +242,14 @@ The **Weekly Report** page writes a report for any week, or any custom dates, fr
 - **Notes for this week**: time entries don't show blockers or plans, so add them here. Every kind uses them.
 - **Edit and Write again**: edits save as you type. Writing again keeps the earlier version until you leave the week, and Undo brings it back.
 
-Reports and notes stay on the device they were written on, until you write a new version, delete them, or sign out. Every sign-out clears them. A week opens on the report you last had open there, or on one that's already written. **Print or PDF** prints **only the report**, as a templated document:
+Reports and notes stay on the device they were written on, until you write a new version, delete them, or sign out. Every sign-out clears them. A week opens on the report you last had open there, or on one that's already written. **Print or PDF** asks what to include, then prints **only the report**, as a templated document:
 
-- A standard header: the report type as the title (for example "Weekly Client Update"), the client the report is for, the reporting period, and the author with their role. Author name and title are set in **Settings → Preferences**; the client comes from the selected project or the week's tasks.
-- The report body (Overview, What was done, Strategic insights, Challenges, Up next) in normal flow, so multi-page reports paginate instead of clipping.
+- A standard header: the report type as the title (for example "Weekly Client Update"), the reporting period, and the author with their role. The client is left out until you check it. Author name and title are set in **Settings → Preferences**; the client comes from the selected project or the week's tasks.
+- The report body (Overview, What was done, Strategic insights, Challenges, Up next) in normal flow, so multi-page reports paginate instead of clipping. Uncheck any section you don't need, such as Time by project.
 
-Browser print shortcuts (Cmd/Ctrl+P) produce the same document, and the saved PDF is named after the report type, client, and period.
+Your choices are remembered on the device. They change only the printout, not the saved report.
+
+Browser print shortcuts (Cmd/Ctrl+P) produce the same document, and the saved PDF is named after the report type, the client if it's included, and the period.
 
 ---
 

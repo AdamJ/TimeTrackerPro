@@ -308,6 +308,10 @@
     font-size: 10pt;
   }
 
+  body.print-summary-mode .report-print-title + .report-print-meta {
+    margin-top: 8pt;
+  }
+
   body.print-summary-mode .report-print-meta dt {
     font-size: 8.5pt;
     font-weight: bold;

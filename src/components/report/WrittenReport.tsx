@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { Check, CircleAlert, CircleCheck, Copy, Download, MoreHorizontal, Pencil, Printer, Share2, Trash2 } from "lucide-react";
 import { ReportPrintDocument, type ReportPrintMeta } from "@/components/ReportPrintDocument";
+import { PrintOptionsDialog } from "@/components/report/PrintOptionsDialog";
 import { ReportText } from "@/components/report/ReportText";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { SavedReport } from "@/hooks/useReportStorage";
 import { formatClock } from "@/utils/archiveUtils";
+import { getReportSections, readLeftOut, removeDetails, removeSections, saveLeftOut } from "@/utils/reportPrint";
 import { stripReportTitleBlock } from "@/utils/reportUtils";
 
 interface WrittenReportProps {
@@ -81,6 +83,9 @@ export const WrittenReport: React.FC<WrittenReportProps> = ({ report, name, isSt
   const [isCopied, setIsCopied] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const deletingRef = useRef(false);
+  const openingPrintRef = useRef(false);
+  const [isChoosing, setIsChoosing] = useState(false);
+  const [leftOut, setLeftOut] = useState(readLeftOut);
 
   // Edits are saved shortly after typing stops, and right away on leaving.
   const pendingRef = useRef<{ text: string; timer: ReturnType<typeof setTimeout> } | null>(null);
@@ -103,14 +108,20 @@ export const WrittenReport: React.FC<WrittenReportProps> = ({ report, name, isSt
     pendingRef.current = { text: value, timer: setTimeout(savePending, SAVE_DELAY_MS) };
   };
 
-  // Browser print shortcuts print the report too, not the whole page.
+  // Browser print shortcuts print the report too, not the whole page, with the
+  // parts that were left out last time.
   useEffect(() => {
-    const handleBeforePrint = () => beginPrintMode(setIsPrinting, printMeta);
+    const handleBeforePrint = () => beginPrintMode(setIsPrinting, removeDetails(printMeta, leftOut));
     window.addEventListener("beforeprint", handleBeforePrint);
     return () => window.removeEventListener("beforeprint", handleBeforePrint);
-  }, [printMeta]);
-  const print = () => {
-    beginPrintMode(setIsPrinting, printMeta);
+  }, [printMeta, leftOut]);
+  const print = (nextLeftOut: string[]) => {
+    saveLeftOut(nextLeftOut);
+    flushSync(() => {
+      setLeftOut(nextLeftOut);
+      setIsChoosing(false);
+    });
+    beginPrintMode(setIsPrinting, removeDetails(printMeta, nextLeftOut));
     window.print();
   };
 
@@ -163,7 +174,7 @@ export const WrittenReport: React.FC<WrittenReportProps> = ({ report, name, isSt
             {isEditing ? "Done" : "Edit"}
           </Button>
           {!isMobile && (
-            <Button variant="outline" className="h-11 border px-3.5" onClick={print}>
+            <Button variant="outline" className="h-11 border px-3.5" onClick={() => setIsChoosing(true)}>
               <Printer aria-hidden="true" />
               <span data-part="label">Print or PDF</span>
             </Button>
@@ -181,6 +192,12 @@ export const WrittenReport: React.FC<WrittenReportProps> = ({ report, name, isSt
             <DropdownMenuContent
               align="end"
               onCloseAutoFocus={(event) => {
+                if (openingPrintRef.current) {
+                  // Only now, so that focus can come back to the More button.
+                  openingPrintRef.current = false;
+                  setIsChoosing(true);
+                  return;
+                }
                 if (!deletingRef.current) return;
                 // The button goes away with the report, so the page moves the focus.
                 event.preventDefault();
@@ -188,7 +205,11 @@ export const WrittenReport: React.FC<WrittenReportProps> = ({ report, name, isSt
               }}
             >
               {isMobile && (
-                <DropdownMenuItem onClick={print}>
+                <DropdownMenuItem
+                  onClick={() => {
+                    openingPrintRef.current = true;
+                  }}
+                >
                   <Printer className="mr-2 size-4" />
                   Print or PDF
                 </DropdownMenuItem>
@@ -241,12 +262,26 @@ export const WrittenReport: React.FC<WrittenReportProps> = ({ report, name, isSt
         </div>
       )}
 
+      {isChoosing && (
+        <PrintOptionsDialog
+          open
+          onClose={() => setIsChoosing(false)}
+          meta={printMeta}
+          sections={getReportSections(stripReportTitleBlock(text))}
+          leftOut={leftOut}
+          onPrint={print}
+        />
+      )}
+
       {/* A direct child of <body>, mounted only while printing. The templated
           header is the only title, so the generated one is left out. */}
       {isPrinting &&
         createPortal(
           <div className="summary-print-portal hidden">
-            <ReportPrintDocument meta={printMeta} summary={stripReportTitleBlock(text)} />
+            <ReportPrintDocument
+              meta={removeDetails(printMeta, leftOut)}
+              summary={removeSections(stripReportTitleBlock(text), leftOut)}
+            />
           </div>,
           document.body
         )}
