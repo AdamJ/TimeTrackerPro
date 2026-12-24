@@ -1,9 +1,9 @@
-import React from "react";
+import React, { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ResponsiveSelect } from "@/components/ui/responsive-select";
 import { Textarea } from "@/components/ui/textarea";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MarkdownDisplay } from "@/components/MarkdownDisplay";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
 import type { TaskTitleField } from "@/hooks/useTaskTitleField";
@@ -55,13 +55,13 @@ export const TaskFormFields: React.FC<TaskFormFieldsProps> = ({
   const titleId = `${idPrefix}-title`;
   const titleErrorId = `${titleId}-error`;
   const descriptionId = `${idPrefix}-description`;
-  const descriptionHintId = `${descriptionId}-hint`;
+  const [isPreviewing, setIsPreviewing] = useState(false);
 
   return (
     <div className="space-y-3">
-      <div className="space-y-1">
+      <div data-slot="task-title-field" className="space-y-1">
         <Label htmlFor={titleId}>
-          Task Title <span className="text-destructive" aria-hidden="true">*</span>
+          Task title <span className="font-normal text-muted-foreground">(required)</span>
         </Label>
         <Input
           id={titleId}
@@ -87,37 +87,36 @@ export const TaskFormFields: React.FC<TaskFormFieldsProps> = ({
       <div className="space-y-1">
         <div className="flex items-center justify-between">
           <Label htmlFor={descriptionId}>Description</Label>
-          <span id={descriptionHintId} className="text-xs text-muted-foreground">
-            Markdown supported
-          </span>
+          <Button
+            type="button"
+            variant="link"
+            size="sm"
+            className="px-1 underline"
+            onClick={() => setIsPreviewing((previewing) => !previewing)}
+          >
+            {isPreviewing ? "Edit" : "Preview"}{" "}
+            <span className="sr-only">description</span>
+          </Button>
         </div>
-        <Tabs defaultValue="edit" className="w-full">
-          <TabsList className="grid w-full grid-cols-2 min-h-13!" aria-label="Description view">
-            <TabsTrigger value="edit">Edit</TabsTrigger>
-            <TabsTrigger value="preview">Preview</TabsTrigger>
-          </TabsList>
-          <TabsContent value="edit">
-            <Textarea
-              id={descriptionId}
-              value={description}
-              onChange={(e) => onDescriptionChange(e.target.value)}
-              placeholder={descriptionPlaceholder}
-              aria-describedby={descriptionHintId}
-              // rows, not min-height: public/pwa.css sets an unlayered min-height on mobile textareas that beats Tailwind
-              rows={4}
-              className="w-full min-h-[120px] resize-y"
-            />
-          </TabsContent>
-          <TabsContent value="preview">
-            <div className="w-full min-h-[120px] p-3 border rounded-md bg-background">
-              {description.trim() ? (
-                <MarkdownDisplay content={description} />
-              ) : (
-                <p className="text-sm text-muted-foreground">No description to preview</p>
-              )}
-            </div>
-          </TabsContent>
-        </Tabs>
+        {isPreviewing ? (
+          <div className="w-full min-h-[120px] p-3 border rounded-md bg-background">
+            {description.trim() ? (
+              <MarkdownDisplay content={description} />
+            ) : (
+              <p className="text-sm text-muted-foreground">No description to preview</p>
+            )}
+          </div>
+        ) : (
+          <Textarea
+            id={descriptionId}
+            value={description}
+            onChange={(e) => onDescriptionChange(e.target.value)}
+            placeholder={descriptionPlaceholder}
+            // rows, not min-height: public/pwa.css sets an unlayered min-height on mobile textareas that beats Tailwind
+            rows={4}
+            className="w-full min-h-[120px] resize-y"
+          />
+        )}
       </div>
 
       {children}
@@ -137,10 +136,10 @@ export const TaskFormFields: React.FC<TaskFormFieldsProps> = ({
                 textLabel: c.name,
                 label: (
                   <div className="flex items-center space-x-2">
-                    <div
+                    <span
+                      data-slot="blaze"
                       aria-hidden="true"
-                      className="h-3 w-3 rounded-full"
-                      style={{ backgroundColor: c.color }}
+                      style={{ "--blaze": c.color } as React.CSSProperties}
                     />
                     <span>{c.name}</span>
                   </div>

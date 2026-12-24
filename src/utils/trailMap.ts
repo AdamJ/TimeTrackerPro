@@ -45,6 +45,27 @@ export const PHONE_MAP: TrailMapShape = {
   route: [p(334, 178), p(262, 190), p(330, 120), p(284, 86)],
 };
 
+/** The same hills, cropped for the top of a form dialog. */
+export const FORM_MAP: TrailMapShape = {
+  width: 596,
+  height: 132,
+  peak: p(440, 58),
+  step: 19,
+  bands: 9,
+  flatShare: 0.55,
+  route: [p(250, 118), p(330, 130), p(330, 50), p(424, 62)],
+};
+
+export const FORM_PHONE_MAP: TrailMapShape = {
+  width: 390,
+  height: 150,
+  peak: p(292, 66),
+  step: 16,
+  bands: 8,
+  flatShare: 0.55,
+  route: [p(378, 136), p(320, 150), p(345, 96), p(288, 74)],
+};
+
 const CONTOUR_POINTS = 40;
 
 /** One closed contour line around the peak, smoothed through its points. */

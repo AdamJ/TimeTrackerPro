@@ -12,6 +12,7 @@
 @import "tw-animate-css";
 @import "./styles/primitives.css";
 @import "./styles/today.css";
+@import "./styles/form-dialog.css";
 
 /* ---------- Brand fonts ----------
    Copy /fonts from the design system into your project's

@@ -1,5 +1,6 @@
 import React from "react";
 import { Loader2 } from "lucide-react";
+import { cn } from "@/lib/util";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,6 +18,10 @@ interface FormDialogProps {
   title: string;
   description: string;
   submitLabel: string;
+  /** Shown before the submit label. */
+  submitIcon?: React.ReactNode;
+  /** Decorative art behind the title, edge to edge. Styled in `src/styles/form-dialog.css`. */
+  cover?: React.ReactNode;
   submitDisabled?: boolean;
   /** While true both buttons are disabled and the submit button shows a spinner and `submittingLabel`. */
   isSubmitting?: boolean;
@@ -41,6 +46,8 @@ export const FormDialog: React.FC<FormDialogProps> = ({
   title,
   description,
   submitLabel,
+  submitIcon,
+  cover,
   submitDisabled = false,
   isSubmitting = false,
   submittingLabel = "Saving...",
@@ -62,13 +69,24 @@ export const FormDialog: React.FC<FormDialogProps> = ({
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent
-        className="md:max-h-[90dvh] md:max-w-xl md:overflow-y-auto"
+        data-cover={cover ? "" : undefined}
+        className={cn("md:max-h-[90dvh] md:max-w-xl md:overflow-y-auto", cover && "md:max-w-[37.5rem] md:p-7")}
         onOpenAutoFocus={openWithoutFieldFocus ? focusDialog : undefined}
       >
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
+        {cover ? (
+          <div data-slot="form-cover">
+            {cover}
+            <div data-slot="form-cover-text">
+              <DialogTitle className="text-(length:--form-cover-title) leading-[1.15]">{title}</DialogTitle>
+              <DialogDescription data-slot="form-cover-description">{description}</DialogDescription>
+            </div>
+          </div>
+        ) : (
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+            <DialogDescription>{description}</DialogDescription>
+          </DialogHeader>
+        )}
         {/* noValidate: the fields validate themselves and explain errors inline,
             instead of the browser's own pop-up bubbles. On phones the form fills the
             screen so the footer sits at the bottom: an error message appearing on
@@ -100,7 +118,7 @@ export const FormDialog: React.FC<FormDialogProps> = ({
               // Submitting validates anyway and focuses the first invalid field.
               onMouseDown={(e) => e.preventDefault()}
             >
-              {isSubmitting && <Loader2 aria-hidden="true" className="mr-2 h-4 w-4 animate-spin" />}
+              {isSubmitting ? <Loader2 aria-hidden="true" className="mr-2 h-4 w-4 animate-spin" /> : submitIcon}
               {isSubmitting ? submittingLabel : submitLabel}
             </Button>
           </DialogFooter>

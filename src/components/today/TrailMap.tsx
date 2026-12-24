@@ -1,6 +1,8 @@
 import React from "react";
 import {
   DESKTOP_MAP,
+  FORM_MAP,
+  FORM_PHONE_MAP,
   PHONE_MAP,
   contourBands,
   placeTrailStops,
@@ -32,7 +34,14 @@ interface TrailMapProps {
   now: Date;
 }
 
-const MapDrawing = ({ map, size, starts, now }: TrailMapProps & { map: TrailMapShape; size: "wide" | "narrow" }) => {
+interface MapDrawingProps extends TrailMapProps {
+  map: TrailMapShape;
+  size: "wide" | "narrow";
+  /** End the trail on a plus sign (the task about to start) instead of the running task's marker. */
+  next?: boolean;
+}
+
+const MapDrawing = ({ map, size, starts, now, next }: MapDrawingProps) => {
   const stops = placeTrailStops(starts, now, map.route);
   const marker = pointOnRoute(map.route, 1);
   return (
@@ -48,8 +57,12 @@ const MapDrawing = ({ map, size, starts, now }: TrailMapProps & { map: TrailMapS
       {stops.map((stop, i) => (
         <circle key={i} data-slot="trail-stop" cx={stop.x} cy={stop.y} r={6} />
       ))}
-      <circle data-slot="trail-marker" cx={marker.x} cy={marker.y} r={13} />
-      <circle data-slot="trail-marker-dot" cx={marker.x} cy={marker.y} r={6} />
+      <circle data-slot="trail-marker" cx={marker.x} cy={marker.y} r={next ? 15 : 13} />
+      {next ? (
+        <path data-slot="trail-marker-plus" d={`M${marker.x} ${marker.y - 6}v12M${marker.x - 6} ${marker.y}h12`} />
+      ) : (
+        <circle data-slot="trail-marker-dot" cx={marker.x} cy={marker.y} r={6} />
+      )}
     </svg>
   );
 };
@@ -63,5 +76,13 @@ export const TrailMap: React.FC<TrailMapProps> = (props) => (
   <>
     <MapDrawing map={DESKTOP_MAP} size="wide" {...props} />
     <MapDrawing map={PHONE_MAP} size="narrow" {...props} />
+  </>
+);
+
+/** The same trail for the top of a form dialog, ending on the task about to start. Shown by width in `form-dialog.css`. */
+export const NextStopMap: React.FC<TrailMapProps> = (props) => (
+  <>
+    <MapDrawing map={FORM_MAP} size="wide" next {...props} />
+    <MapDrawing map={FORM_PHONE_MAP} size="narrow" next {...props} />
   </>
 );
