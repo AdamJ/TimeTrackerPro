@@ -190,9 +190,9 @@ block returns HTTP 200 with empty `text` — use `classifyFinishReason()`.
 - [ ] Did I read the relevant context file first? (`TimeTrackingContext.tsx` or `AuthContext.tsx`)
 - [ ] Did I read `dataService.ts` if touching data persistence?
 - [ ] Did I check existing patterns in similar components?
-- [ ] Am I using tabs and double quotes?
+- [ ] Am I using spaces and double quotes?
 - [ ] Am I using `@/` import aliases?
-- [ ] Am I using shadcn/ui components (not raw HTML with custom styles)?
+- [ ] Am I using our components for anything interactive (not raw HTML)?
 - [ ] Will this work in both guest and authenticated modes?
 - [ ] Did I update the data service if persistence is involved?
 - [ ] Will `npm run lint` and `npm run build` pass?

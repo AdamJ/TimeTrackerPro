@@ -137,6 +137,6 @@ describe("InitiativeTimeline", () => {
     expect(screen.getByText("Nov 2030")).toBeInTheDocument();
     expect(screen.getByText("Dec")).toBeInTheDocument();
     expect(screen.getByText("Jan 2031")).toBeInTheDocument();
-    expect(container.querySelector(".bg-red-9")).toBeNull();
+    expect(container.querySelector(".bg-destructive")).toBeNull();
   });
 });

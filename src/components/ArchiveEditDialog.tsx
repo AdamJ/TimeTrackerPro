@@ -427,7 +427,7 @@ export const ArchiveEditDialog: React.FC<ArchiveEditDialogProps> = ({
         <DialogHeader>
           <div className="flex items-center justify-between">
             <DialogTitle className="flex items-center space-x-2">
-              <Calendar aria-hidden="true" className="w-5 h-5 text-blue-9" />
+              <Calendar aria-hidden="true" className="w-5 h-5 text-primary" />
               <span>{formatDate(day.startTime)}</span>
             </DialogTitle>
           </div>
@@ -442,7 +442,6 @@ export const ArchiveEditDialog: React.FC<ArchiveEditDialogProps> = ({
                   variant="outline"
                   size="sm"
                   aria-label="Restore this day"
-                  className="text-blue-11 hover:text-blue-12"
                 >
                   <RotateCcw className="w-4 h-4" />
                   <span className="sr-only md:not-sr-only md:ml-2">Restore</span>
@@ -657,8 +656,8 @@ export const ArchiveEditDialog: React.FC<ArchiveEditDialogProps> = ({
                       Total Duration:
                     </span>
                     <div className="flex items-center space-x-2 mt-1">
-                      <Clock aria-hidden="true" className="w-4 h-4 text-green-9" />
-                      <span className="font-semibold text-green-11">
+                      <Clock aria-hidden="true" className="w-4 h-4 text-chart-2" />
+                      <span className="font-semibold text-foreground">
                         {formatDuration(calculateTotalDuration(tasks))}
                       </span>
                     </div>

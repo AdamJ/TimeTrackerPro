@@ -403,14 +403,14 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({
 
                     {/* Import Result Alert */}
                     {importResult && (
-                      <Alert className={`${importResult.success ? 'border-green-6 bg-green-2' : 'border-destructive/20 bg-destructive/5'}`}>
+                      <Alert className={`${importResult.success ? 'border-chart-2 bg-secondary' : 'border-destructive/20 bg-destructive/5'}`}>
                         <div className="flex items-center space-x-2">
                           {importResult.success ? (
-                            <CheckCircle className="h-4 w-4 text-green-9" />
+                            <CheckCircle className="h-4 w-4 text-chart-2" />
                           ) : (
                             <XCircle className="h-4 w-4 text-destructive" />
                           )}
-                          <AlertDescription className={`${importResult.success ? 'text-green-11' : 'text-destructive'}`}>
+                          <AlertDescription className={`${importResult.success ? 'text-foreground' : 'text-destructive'}`}>
                             <strong>{importResult.success ? 'Success!' : 'Error:'}</strong> {importResult.message}
                             {importResult.success && importResult.importedCount > 0 && (
                               <span className="block mt-1 text-sm">
@@ -422,7 +422,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({
                       </Alert>
                     )}
 
-                    <div className="border-2 border-dashed border-mauve-6 rounded-lg p-6 text-center">
+                    <div className="border-2 border-dashed border-border rounded-lg p-6 text-center">
                       <Upload className="w-8 h-8 mx-auto mb-2 text-muted-foreground" />
                       <p className="text-sm text-muted-foreground mb-2">
                         Click to select a CSV file
@@ -443,16 +443,16 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({
                 </CardHeader>
                 <CardContent>
                   <div className="text-sm text-muted-foreground space-y-3">
-                    <div className="bg-blue-2 border border-blue-6 rounded-lg p-3">
+                    <div className="bg-muted border border-border rounded-lg p-3">
                       <div className="flex items-center justify-between">
                         <div>
-                          <p className="font-medium text-blue-11">Need a template?</p>
-                          <p className="text-blue-11">Download a blank CSV template with the correct format</p>
+                          <p className="font-medium text-foreground">Need a template?</p>
+                          <p className="text-foreground">Download a blank CSV template with the correct format</p>
                         </div>
                         <a
                           href="/time-tracker-import-template.csv"
                           download="time-tracker-import-template.csv"
-                          className="inline-flex items-center px-3 py-2 text-sm font-medium text-blue-11 bg-background border border-blue-6 rounded-md hover:bg-blue-2"
+                          className="inline-flex items-center px-3 py-2 text-sm font-medium text-foreground bg-background border border-border rounded-md hover:bg-accent"
                         >
                           <Download className="w-4 h-4 mr-2" />
                           Download Template

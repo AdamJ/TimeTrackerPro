@@ -6,7 +6,7 @@ import {
   resolveInitiativeDeadline,
   resolveInitiativeStart,
 } from "@/utils/initiativeUtils";
-import { formatDuration } from "@/utils/reportUtils";
+import { formatDuration } from "@/utils/timeUtil";
 import { DEFAULT_TIMELINE_TIMEFRAME, getTimelineWindow, type TimelineWindow } from "@/utils/progressUtils";
 
 export interface InitiativeRowSummary {
@@ -28,11 +28,8 @@ const STATUS_ORDER: InitiativeStatus[] = ["in_progress", "not_started", "on_hold
 
 const STATUS_LABELS = INITIATIVE_STATUS_LABELS;
 
-// CSS var references, not Tailwind classes: this project's Tailwind theme
-// (src/index.css) never wires up a Radix 1-12 color scale, so bg-blue-9 /
-// bg-green-9 / etc. match no generated utility and render fully transparent.
-// --chart-1..5 are real tokens defined in that file for exactly this kind
-// of categorical use, just without matching Tailwind utility classes.
+// Theme tokens from src/index.css, set inline because the bar's color is
+// picked at runtime from its status.
 const STATUS_BAR_COLOR: Record<InitiativeStatus, string> = {
   in_progress: "var(--chart-1)",
   done: "var(--chart-4)",
@@ -137,7 +134,7 @@ export const InitiativeTimeline: React.FC<InitiativeTimelineProps> = ({
       <div className="relative">
         {todayInWindow && (
           <div
-            className="absolute top-0 bottom-0 w-px bg-red-9 z-10"
+            className="absolute top-0 bottom-0 w-px bg-destructive z-10"
             style={{ left: trackLeft(todayPercent) }}
             aria-hidden="true"
           />
@@ -148,7 +145,7 @@ export const InitiativeTimeline: React.FC<InitiativeTimelineProps> = ({
             <div key={status} className="mb-4">
               <button
                 type="button"
-                className="flex items-center gap-1 text-sm font-medium px-2 py-1 bg-mauve-2 w-full text-left"
+                className="flex items-center gap-1 text-sm font-medium px-2 py-1 bg-muted w-full text-left"
                 onClick={() => toggleCollapsed(status)}
                 aria-expanded={!isCollapsed}
               >

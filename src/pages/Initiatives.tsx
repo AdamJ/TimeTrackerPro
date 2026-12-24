@@ -21,7 +21,7 @@ import {
 import type { Initiative } from "@/contexts/TimeTrackingContext";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
 import { useInitiativeProgress } from "@/hooks/useInitiativeProgress";
-import { formatDuration } from "@/utils/reportUtils";
+import { formatDuration } from "@/utils/timeUtil";
 import { INITIATIVE_STATUS_LABELS } from "@/utils/initiativeUtils";
 import {
   DEFAULT_TIMELINE_TIMEFRAME,

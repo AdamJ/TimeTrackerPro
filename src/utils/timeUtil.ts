@@ -17,16 +17,18 @@ export const END_BEFORE_START_MESSAGE = "End time must be after start time.";
 export const isEndBeforeStart = (start: string, end: string): boolean =>
   Boolean(start) && Boolean(end) && end < start;
 
+/**
+ * The one way the app shows a duration: "1h 27m", "2h", "45m". Whole minutes
+ * only, rounded down, so a running timer never shows time that hasn't passed.
+ * Use `formatDurationLong` where the text is read as a sentence.
+ */
 export const formatDuration = (milliseconds: number): string => {
-  const totalSeconds = Math.floor(Math.max(0, milliseconds) / 1000);
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const totalMinutes = Math.floor(Math.max(0, milliseconds) / 60000);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
 
-  if (hours > 0) {
-    return `${hours}:${minutes.toString().padStart(2, '0')}`;
-  } else {
-    return `${minutes}:00`;
-  }
+  if (hours === 0) return `${minutes}m`;
+  return minutes === 0 ? `${hours}h` : `${hours}h ${minutes}m`;
 };
 
 export const formatDurationLong = (milliseconds: number): string => {

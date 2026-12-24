@@ -71,7 +71,7 @@ describe("BackgroundTimerNotifier", () => {
 			setHidden(true);
 		});
 
-		expect(document.title).toContain("Write report");
+		expect(document.title).toBe("0m · Write report");
 	});
 
 	it("restores the original title once the tab becomes visible again", () => {

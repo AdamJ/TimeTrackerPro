@@ -71,15 +71,18 @@ pnpm lint
 
 Follow project code style — **non-negotiable**:
 
-- Tabs, not spaces (2-space display width)
+- Spaces, not tabs (width 2)
 - Double quotes `""` always
 - `@/` import alias — never relative paths like `../../`
-- shadcn/ui components — never raw HTML with custom styles
-- Radix/theme color variables — never custom Tailwind colors like `bg-blue-500`
+- Radix for behavior, our components for appearance: use `src/components/ui` for
+  anything interactive, and ask before editing files in it
+- Don't restyle hand-authored CSS unless asked
+- Theme tokens from `src/index.css` for color — never numbered classes like
+  `bg-blue-9` or `bg-blue-500`
 
 Follow project architecture patterns:
 
-- New UI → `src/components/` using shadcn/ui primitives
+- New UI → `src/components/` using the components in `src/components/ui`
 - New page → `src/pages/` with lazy load added in `App.tsx`
 - New state/logic → method on `TimeTrackingContext` consumed via `useTimeTracking()`
 - New persistence → method on `DataService` interface, implemented in both
@@ -131,6 +134,6 @@ After committing, output a brief summary covering:
 - Never implement before tests exist.
 - Never declare success while any test or lint failure remains.
 - Never bypass linting (`--no-verify`, `eslint-disable` without justification).
-- Never introduce new raw HTML elements where a shadcn/ui equivalent exists.
+- Never introduce raw interactive HTML where a component in `src/components/ui` exists.
 - Never use relative import paths.
 - Never commit directly to `main` — always use a feature branch.

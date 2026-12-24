@@ -22,10 +22,10 @@ export const DaySummary: React.FC<DaySummaryProps> = ({
 }) => {
   return (
     <div className="space-y-6">
-      <Card className="bg-linear-to-r from-green-2 to-blue-2 border-green-6">
+      <Card className="bg-secondary border-chart-2">
         <CardHeader>
-          <CardTitle className="flex items-center space-x-2 text-green-11">
-            <Calendar aria-hidden="true" className="w-5 h-5" />
+          <CardTitle className="flex items-center space-x-2">
+            <Calendar aria-hidden="true" className="w-5 h-5 text-chart-2" />
             <span>Day Complete!</span>
           </CardTitle>
         </CardHeader>
@@ -37,8 +37,8 @@ export const DaySummary: React.FC<DaySummaryProps> = ({
             </div>
 
             <div className="flex items-center space-x-2">
-              <Clock aria-hidden="true" className="w-5 h-5 text-blue-9" />
-              <span className="text-2xl font-bold text-blue-11">
+              <Clock aria-hidden="true" className="w-5 h-5 text-primary" />
+              <span className="text-2xl font-bold text-foreground">
                 {formatDuration(totalDuration)}
               </span>
               <span className="text-muted-foreground">total time</span>

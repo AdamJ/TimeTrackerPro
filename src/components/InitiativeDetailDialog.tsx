@@ -16,7 +16,7 @@ import { PlannedTaskDialog } from "@/components/PlannedTaskDialog";
 import type { Initiative, PlannedTask, PlannedTaskStatus } from "@/contexts/TimeTrackingContext";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
 import { INITIATIVE_STATUS_LABELS } from "@/utils/initiativeUtils";
-import { formatDuration } from "@/utils/reportUtils";
+import { formatDuration } from "@/utils/timeUtil";
 import {
   buildSessionIndex,
   formatDaysRemaining,
