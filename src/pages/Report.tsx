@@ -6,7 +6,7 @@ import { PageLayout } from "@/components/PageLayout";
 import { WeekCover } from "@/components/report/WeekCover";
 import { WeekReports } from "@/components/report/WeekReports";
 import { Button } from "@/components/ui/button";
-import { adoptOldRangeReports, useReportStorage } from "@/hooks/useReportStorage";
+import { adoptOldRangeReports, useReportStorage, type WrittenKind } from "@/hooks/useReportStorage";
 import { useReportSummary } from "@/hooks/useReportSummary";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
 import { toLocalDateString } from "@/utils/initiativeUtils";
@@ -14,7 +14,6 @@ import {
   dayRecordsToArchivedDays,
   getMostRecentCompleteWeek,
   groupByCalendarWeek,
-  type ReportTone,
 } from "@/utils/reportUtils";
 import { getRangeWeek, getReportKey } from "@/utils/reportWeeks";
 
@@ -29,7 +28,11 @@ const Report: React.FC = () => {
   // Nothing chosen yet means the last finished week. A choice is kept as dates,
   // so it stays put when the archive changes.
   const [choice, setChoice] = useState<Choice | null>(null);
-  const [tone, setTone] = useState<ReportTone>("standup");
+  // The report shown last in each week, and in any week, so going back finds it again.
+  const [shown, setShown] = useState<{ last: WrittenKind; byWeek: Record<string, WrittenKind | undefined> }>({
+    last: { tone: "standup", project: "" },
+    byWeek: {},
+  });
   const [isAdding, setIsAdding] = useState(false);
   const reports = useReportStorage();
   const writer = useReportSummary();
@@ -70,8 +73,11 @@ const Report: React.FC = () => {
             <WeekReports
               key={getReportKey(week)}
               week={week}
-              tone={tone}
-              onToneChange={setTone}
+              shown={shown.byWeek[getReportKey(week)]}
+              lastShown={shown.last}
+              onShow={(report) =>
+                setShown(({ byWeek }) => ({ last: report, byWeek: { ...byWeek, [getReportKey(week)]: report } }))
+              }
               reports={reports}
               writer={writer}
               onAddPastDay={() => setIsAdding(true)}

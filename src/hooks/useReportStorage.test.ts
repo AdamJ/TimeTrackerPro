@@ -2,6 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   adoptOldRangeReports,
+  getOpeningReport,
   getReportId,
   listWrittenKinds,
   type SavedReport,
@@ -70,6 +71,28 @@ describe("listWrittenKinds", () => {
       { tone: "client", project: "Co_op" },
       { tone: "report", project: "" },
     ]);
+  });
+});
+
+describe("getOpeningReport", () => {
+  const key = "2026-01-11";
+  const last = { tone: "client", project: "Co-op" } as const;
+
+  it("prefers the kind and project shown last, then the kind, then the project", () => {
+    store(`${key}_standup`);
+    expect(getOpeningReport(key, last, ["Co-op"])).toEqual({ tone: "standup", project: "" });
+    store(`${key}_Co-op_report`);
+    expect(getOpeningReport(key, last, ["Co-op"])).toEqual({ tone: "report", project: "Co-op" });
+    store(`${key}_client`);
+    expect(getOpeningReport(key, last, ["Co-op"])).toEqual({ tone: "client", project: "" });
+    store(`${key}_Co-op_client`);
+    expect(getOpeningReport(key, last, ["Co-op"])).toEqual(last);
+  });
+
+  it("stays on the same kind when nothing is written, without a project the week doesn't have", () => {
+    expect(getOpeningReport(key, last, ["Co-op"])).toEqual(last);
+    store(`${key}_Co-op_client`);
+    expect(getOpeningReport(key, last, ["Storefront"])).toEqual({ tone: "client", project: "" });
   });
 });
 

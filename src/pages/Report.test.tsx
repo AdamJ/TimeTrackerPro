@@ -173,6 +173,42 @@ describe("Weekly report page", () => {
     expect(localStorage.getItem("ttp_report_2026-12-13_Co-op_client")).toContain("Menus are done.");
   });
 
+  it("keeps a project's report in view after changing weeks", async () => {
+    invoke.mockResolvedValue(reply("Menus are done."));
+    page();
+    await userEvent.click(tab("Client update"));
+    await userEvent.click(screen.getByRole("combobox", { name: "Project" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Co-op" }));
+    await press("Write client update");
+    await screen.findByText("Menus are done.");
+
+    await press(/^Previous week/);
+    expect(screen.queryByText("Menus are done.")).not.toBeInTheDocument();
+    await press(/^Next week/);
+    expect(screen.getByText("Menus are done.")).toBeInTheDocument();
+    expect(invoke).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens on the report that is already written after coming back to the page", () => {
+    store("2026-12-13_Co-op_report", "The full story");
+    page();
+    expect(screen.getByText("The full story")).toBeInTheDocument();
+    expect(tab("Full report, written")).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("combobox", { name: "Project" })).toHaveTextContent("Co-op");
+  });
+
+  it("keeps a report that finishes after the week was changed", async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    invoke.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    page();
+    await press("Write team update");
+    await press(/^Previous week/);
+    finish(reply("Finished later."));
+    await waitFor(() => expect(localStorage.getItem("ttp_report_2026-12-13_standup")).toContain("Finished later."));
+    await press(/^Next week/);
+    expect(screen.getByText("Finished later.")).toBeInTheDocument();
+  });
+
   it("brings the edited version back after writing again", async () => {
     store("2026-12-13_standup", "My edited version");
     invoke.mockResolvedValue(reply("The new version"));

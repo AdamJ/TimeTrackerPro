@@ -48,6 +48,23 @@ export function listWrittenKinds(datesKey: string): WrittenKind[] {
 }
 
 /**
+ * What a week opens on: a report that is already written, so none looks lost.
+ * The kind and project shown last come first, then the same kind, then the same
+ * project. With nothing written it stays on the kind and project shown last.
+ */
+export function getOpeningReport(datesKey: string, last: WrittenKind, weekProjects: string[]): WrittenKind {
+  const isInWeek = (project: string) => !project || weekProjects.includes(project);
+  const written = listWrittenKinds(datesKey).filter(({ project }) => isInWeek(project));
+  const sameKind = written.filter(({ tone }) => tone === last.tone);
+  return (
+    sameKind.find(({ project }) => project === last.project) ??
+    sameKind[0] ??
+    written.find(({ project }) => project === last.project) ??
+    written[0] ?? { tone: last.tone, project: isInWeek(last.project) ? last.project : "" }
+  );
+}
+
+/**
  * Custom dates used to be stored under their first day only. Moves such a
  * report to the key that names both days, if it was written for these dates.
  */

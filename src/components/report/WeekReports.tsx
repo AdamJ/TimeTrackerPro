@@ -13,7 +13,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuth } from "@/hooks/useAuth";
-import { getReportId, type ReportStorage, type SavedReport, useReportNotes } from "@/hooks/useReportStorage";
+import {
+  getOpeningReport,
+  getReportId,
+  type ReportStorage,
+  type SavedReport,
+  useReportNotes,
+  type WrittenKind,
+} from "@/hooks/useReportStorage";
 import type { UseReportSummaryReturn } from "@/hooks/useReportSummary";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
 import { useUndoableDelete } from "@/hooks/useUndoableDelete";
@@ -48,8 +55,11 @@ const ALL_PROJECTS = "all-projects";
 
 interface WeekReportsProps {
   week: WeekGroup;
-  tone: ReportTone;
-  onToneChange: (tone: ReportTone) => void;
+  /** The report shown when this week was last open. */
+  shown?: WrittenKind;
+  /** The report shown last in any week. */
+  lastShown: WrittenKind;
+  onShow: (report: WrittenKind) => void;
   reports: ReportStorage;
   writer: UseReportSummaryReturn;
   onAddPastDay: () => void;
@@ -62,20 +72,40 @@ interface OtherVersion {
 }
 
 /** Everything under the week's cover: the kinds, the report or what goes in it, and the options. Mount it anew for each week. */
-export const WeekReports: React.FC<WeekReportsProps> = ({ week, tone, onToneChange, reports, writer, onAddPastDay }) => {
+export const WeekReports: React.FC<WeekReportsProps> = ({
+  week,
+  shown,
+  lastShown,
+  onShow,
+  reports,
+  writer,
+  onAddPastDay,
+}) => {
   const { todoItems, projects, plannedTasks, initiatives } = useTimeTracking();
   const { user, isAuthenticated, loading: isAuthLoading } = useAuth();
   const { confirmDelete } = useUndoableDelete<SavedReport>();
   const isMobile = useIsMobile();
   const optionsId = useId();
 
-  const [project, setProject] = useState("");
   const [otherVersions, setOtherVersions] = useState<Record<string, OtherVersion | undefined>>({});
   // Remounts the report when its text is replaced from outside it.
   const [version, setVersion] = useState(0);
   const [message, setMessage] = useState("");
   const [showOptions, setShowOptions] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
+
+  const weekProjects = useMemo(
+    () => [...new Set(getWorkTasks(week).flatMap((task) => task.project || []))],
+    [week]
+  );
+  const [{ tone, project }, setReport] = useState(
+    () => shown ?? getOpeningReport(getReportKey(week), lastShown, weekProjects)
+  );
+  const show = (next: WrittenKind) => {
+    setReport(next);
+    onShow(next);
+    setMessage("");
+  };
 
   const kind = getReportKind(tone);
   const kindName = kind.name.toLowerCase();
@@ -88,10 +118,6 @@ export const WeekReports: React.FC<WeekReportsProps> = ({ week, tone, onToneChan
 
   const shownWeek = useMemo(() => filterWeekByProject(week, project), [week, project]);
   const work = useMemo(() => getProjectWork(shownWeek), [shownWeek]);
-  const weekProjects = useMemo(
-    () => [...new Set(getWorkTasks(week).flatMap((task) => task.project || []))],
-    [week]
-  );
 
   const [notes, setNotes] = useReportNotes(reportKey);
   const profile = useMemo(() => getReportProfile(user), [user]);
@@ -199,9 +225,8 @@ export const WeekReports: React.FC<WeekReportsProps> = ({ week, tone, onToneChan
       aria-label="Project"
       value={project || ALL_PROJECTS}
       onValueChange={(value) => {
-        setProject(value === ALL_PROJECTS ? "" : value);
+        show({ tone, project: value === ALL_PROJECTS ? "" : value });
         setChosenContext(null);
-        setMessage("");
       }}
       options={[
         { value: ALL_PROJECTS, label: "All projects" },
@@ -325,10 +350,7 @@ export const WeekReports: React.FC<WeekReportsProps> = ({ week, tone, onToneChan
   return (
     <Tabs
       value={tone}
-      onValueChange={(value) => {
-        onToneChange(value as ReportTone);
-        setMessage("");
-      }}
+      onValueChange={(value) => show({ tone: value as ReportTone, project })}
       data-slot="week-reports"
     >
       <div data-slot="report-bar">
