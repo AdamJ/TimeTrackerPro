@@ -197,9 +197,9 @@ export function groupByDateRange(
   const projects = Array.from(projectSet);
 
   return {
-    weekStart: new Date(from),
-    weekEnd: new Date(to),
-    label: formatWeekLabel(new Date(from), new Date(to)),
+    weekStart: new Date(fromMs),
+    weekEnd: new Date(toMs), // end of the last day, so its to-dos count too
+    label: formatWeekLabel(new Date(fromMs), new Date(toMs)),
     days: filtered,
     totalDuration,
     projects
@@ -357,11 +357,16 @@ Omit breaks, lunch, and any purely administrative tasks. If multiple days covere
 export function buildSummaryPrompt(
   week: WeekGroup,
   tone: ReportTone = 'standup',
-  todos?: TodoItem[]
+  todos?: TodoItem[],
+  notes = ""
 ): { system: string; userMessage: string } {
   const system = getToneSystemPrompt(tone);
 
-  const userMessage = `Please summarize the following work week:\n\n${serializeWeekForPrompt(week, todos)}`;
+  let userMessage = `Please summarize the following work week:\n\n${serializeWeekForPrompt(week, todos)}`;
+  const trimmedNotes = notes.trim().slice(0, REPORT_NOTES_MAX_LENGTH);
+  if (trimmedNotes) {
+    userMessage += `\n\nAuthor's notes for this week (blockers, decisions, next steps). Work in what matters for this summary:\n${trimmedNotes}`;
+  }
 
   return { system, userMessage };
 }
@@ -512,7 +517,7 @@ export function getReportContextHelp(context: ReportContextId): string {
   return (REPORT_CONTEXTS.find(c => c.id === context) ?? REPORT_CONTEXTS[0]).help;
 }
 
-/** Longest notes the user can add to a Full Report prompt. */
+/** Longest notes the user can add to a report's prompt. */
 export const REPORT_NOTES_MAX_LENGTH = 4000;
 
 export function getFullReportSystemPrompt(context: ReportContextId = DEFAULT_REPORT_CONTEXT): string {

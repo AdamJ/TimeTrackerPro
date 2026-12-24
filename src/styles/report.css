@@ -1,0 +1,999 @@
+/* The Weekly Report page: the week's cover with its ridge of hours, the kinds
+   of report, and the report beside its options. The sheet comes from
+   `tasks.css`. Change the tokens at the top first. Parts are selected by
+   `data-slot`. This sits in the components layer, so a Tailwind utility on an
+   element still wins. */
+
+@layer components {
+  [data-slot="report-page"] {
+    --report-gutter: 1.75rem;
+    --report-options-width: 17.75rem;
+    --report-ridge-height: 5.75rem;
+    --report-line-length: 42rem;
+
+    --cover-ground: var(--trail-moss-deep);
+    --cover-peak: var(--trail-sage);
+    --cover-ink: var(--primary-foreground);
+    --cover-marker-edge: var(--foreground);
+  }
+
+  .dark [data-slot="report-page"] {
+    --cover-marker-edge: var(--background);
+  }
+
+  /* ---------- Cover ---------- */
+
+  [data-slot="report-cover"] {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(19rem, 2fr) minmax(0, 3fr);
+    border-bottom: var(--sheet-border);
+    background: var(--cover-ground);
+    color: var(--cover-ink);
+  }
+
+  /* The ridge runs on as flat ground under the week's name. */
+  [data-slot="report-cover"]:not([data-empty])::before {
+    content: "";
+    position: absolute;
+    top: calc(var(--report-ridge-height) - 2.5px);
+    left: 0;
+    width: 40%;
+    min-width: 19rem;
+    height: 2.5px;
+    background: var(--cover-ink);
+  }
+
+  [data-slot="report-week"] {
+    display: grid;
+    grid-template-columns: 44px auto 44px;
+    align-items: center;
+    align-self: start;
+    justify-content: start;
+    column-gap: 0.25rem;
+    height: calc(var(--report-ridge-height) - 2.5px);
+    padding: 0.5rem 0 0.5rem 0.875rem;
+  }
+
+  [data-slot="report-week"] > p {
+    grid-column: 2;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+  }
+
+  [data-slot="report-week"] > p > strong {
+    font-size: 1.25rem;
+  }
+
+  [data-slot="report-week-name"],
+  [data-slot="report-cover"] > h2 {
+    font-size: 1.625rem;
+    font-weight: 600;
+    font-variant-numeric: lining-nums;
+    line-height: 1.2;
+  }
+
+  [data-slot="report-week-name"] > button {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 44px;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  [data-slot="report-week-name"] svg,
+  [data-slot="report-week-step"] svg {
+    flex: none;
+    width: 1.375rem;
+    height: 1.375rem;
+  }
+
+  [data-slot="report-week-step"] {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    cursor: pointer;
+  }
+
+  [data-slot="report-week-step"][aria-disabled="true"] {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  :is([data-slot="report-week-name"] > button, [data-slot="report-week-step"]):focus-visible {
+    outline: 2px solid var(--cover-ink);
+    outline-offset: -2px;
+    border-radius: 12px;
+  }
+
+  @media (hover: hover) {
+    [data-slot="report-week-name"] > button:hover {
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 0.2em;
+    }
+
+    [data-slot="report-week-step"]:not([aria-disabled="true"]):hover {
+      background: color-mix(in oklab, var(--cover-ink) 18%, transparent);
+    }
+  }
+
+  [data-slot="week-ridge"] {
+    min-width: 0;
+  }
+
+  [data-slot="week-ridge-art"] {
+    position: relative;
+    height: var(--report-ridge-height);
+  }
+
+  [data-slot="week-ridge-art"] > svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  [data-slot="week-ridge-art"] g {
+    --band: 10%;
+    --line: 34%;
+  }
+
+  [data-slot="week-ridge-art"] g[data-layer="0"] {
+    --line: 100%;
+  }
+
+  [data-slot="week-ridge-art"] g[data-layer="1"] {
+    --band: 23%;
+  }
+
+  [data-slot="week-ridge-art"] g[data-layer="2"] {
+    --band: 36%;
+  }
+
+  [data-slot="week-ridge-art"] g[data-layer="3"] {
+    --band: 49%;
+  }
+
+  [data-slot="week-ridge-art"] g[data-layer="4"] {
+    --band: 62%;
+  }
+
+  [data-slot="week-ridge-art"] [data-part="area"] {
+    fill: color-mix(in oklab, var(--cover-peak) var(--band), var(--cover-ground));
+  }
+
+  [data-slot="week-ridge-art"] [data-part="line"] {
+    fill: none;
+    stroke: color-mix(in oklab, var(--cover-ink) var(--line), var(--cover-ground));
+    stroke-width: 1.2;
+  }
+
+  [data-slot="week-ridge-art"] g[data-layer="0"] [data-part="line"] {
+    stroke-width: 2.5;
+  }
+
+  [data-slot="week-ridge-art"] > span,
+  [data-slot="report-cover"][data-empty] > div > span {
+    width: 15px;
+    height: 15px;
+    border: 3px solid var(--cover-marker-edge);
+    border-radius: 50%;
+    background: var(--cover-ink);
+  }
+
+  [data-slot="week-ridge-art"] > span {
+    position: absolute;
+    translate: -50% -50%;
+  }
+
+  :is([data-slot="week-ridge-art"] > span[data-empty], [data-slot="report-cover"][data-empty] > div > span) {
+    border: 2.5px solid var(--cover-ink);
+    background: var(--cover-ground);
+  }
+
+  [data-slot="week-ridge"] > ul {
+    display: grid;
+    grid-template-columns: repeat(var(--ridge-stops), minmax(0, 1fr));
+    padding-block: 0.5rem 0.375rem;
+    font-size: 0.875rem;
+    line-height: 1.3;
+    text-align: center;
+  }
+
+  [data-slot="week-ridge"] li > span {
+    display: block;
+    white-space: nowrap;
+  }
+
+  [data-slot="week-ridge"] li > [aria-hidden] {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* No weeks at all: flat ground with empty stops. */
+  [data-slot="report-cover"][data-empty] {
+    display: block;
+    padding-top: 1.25rem;
+  }
+
+  [data-slot="report-cover"][data-empty] > h2 {
+    padding-inline: var(--report-gutter);
+  }
+
+  [data-slot="report-cover"][data-empty] > div {
+    display: flex;
+    justify-content: space-around;
+    height: 2.25rem;
+    margin-top: 2rem;
+    border-top: 2.5px solid var(--cover-ink);
+    background: color-mix(in oklab, var(--cover-peak) 30%, var(--cover-ground));
+  }
+
+  [data-slot="report-cover"][data-empty] > div > span {
+    margin-top: -9px;
+  }
+
+  [data-slot="report-start"] {
+    padding: 1.25rem var(--report-gutter) 1.75rem;
+  }
+
+  [data-slot="report-start"] > p {
+    max-width: 36rem;
+  }
+
+  [data-slot="report-start"] > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+  }
+
+  /* ---------- Week menu (outside the page, in a popover) ---------- */
+
+  [data-slot="report-weeks"] {
+    flex: 1;
+    min-height: 0;
+    padding-block: 0.375rem;
+    overflow-y: auto;
+  }
+
+  [data-slot="report-weeks"] button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.75rem;
+    align-items: center;
+    width: 100%;
+    min-height: 44px;
+    padding: 0.5rem 1.125rem;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  [data-slot="report-weeks"] button[aria-current],
+  [data-slot="report-weeks"] button:hover,
+  [data-slot="report-dates-button"]:hover {
+    background: var(--muted);
+  }
+
+  :is([data-slot="report-weeks"] button, [data-slot="report-dates-button"]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -4px;
+    border-radius: 12px;
+  }
+
+  [data-slot="report-weeks"] [data-part="name"] > :first-child,
+  [data-slot="report-weeks"] [data-part="time"] {
+    font-weight: 600;
+  }
+
+  [data-slot="report-weeks"] [data-part="name"] > :nth-child(2) {
+    margin-left: 0.375rem;
+  }
+
+  [data-slot="report-weeks"] [data-part="time"] {
+    font-variant-numeric: tabular-nums;
+  }
+
+  [data-slot="report-weeks"] [data-part="written"] {
+    grid-column: 1 / -1;
+    padding-left: 1.25rem;
+    font-size: 0.875rem;
+    color: var(--muted-foreground);
+  }
+
+  [data-slot="report-weeks"] [data-part="written"] > svg {
+    float: left;
+    width: 0.9375rem;
+    height: 1.25rem;
+    margin-left: -1.25rem;
+  }
+
+  [data-slot="report-dates-button"] {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.625rem;
+    width: 100%;
+    min-height: 48px;
+    padding-inline: 1.125rem;
+    border-top: 2px solid var(--border);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  [data-slot="report-dates-button"] > svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  [data-slot="report-dates"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    padding: 1rem;
+    overflow-y: auto;
+  }
+
+  [data-slot="report-dates"] input {
+    height: 2.75rem;
+    margin-top: 0.25rem;
+  }
+
+  [data-slot="report-dates"] > p {
+    grid-column: 1 / -1;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--destructive);
+  }
+
+  [data-slot="report-dates"] > p:empty {
+    display: none;
+  }
+
+  [data-slot="report-dates"] > [data-variant="ghost"] {
+    justify-self: start;
+    padding-left: 0.5rem;
+  }
+
+  /* ---------- Kinds and project ---------- */
+
+  [data-slot="report-bar"] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.75rem;
+    padding: 0.625rem 1rem 0.625rem 1.25rem;
+    border-bottom: var(--sheet-border);
+  }
+
+  [data-slot="report-kinds"] {
+    --kind-gap: 0.375rem;
+    --kind-padding: 0.875rem;
+
+    grid-template-columns: repeat(4, auto);
+    gap: 3px;
+  }
+
+  [data-slot="report-kinds"] > button {
+    cursor: pointer;
+  }
+
+  [data-slot="report-kinds"] [data-part="short"] {
+    display: none;
+  }
+
+  @media (hover: hover) {
+    [data-slot="report-kinds"] > button[data-state="inactive"]:hover {
+      background: var(--muted);
+    }
+  }
+
+  /* ---------- Notices ---------- */
+
+  [data-slot="report-notice"] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    padding: 0.625rem 1.125rem 0.625rem var(--report-gutter);
+  }
+
+  [data-slot="report-notice"] > div {
+    flex: 1 1 14rem;
+    font-size: 0.9375rem;
+  }
+
+  [data-slot="report-notice"] [data-part="title"] {
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  [data-slot="report-notice"]:is([data-tone="dark"], [data-tone="error"]) {
+    --notice-ground: var(--foreground);
+    --notice-ink: var(--background);
+
+    background: var(--notice-ground);
+    color: var(--notice-ink);
+  }
+
+  [data-slot="report-notice"][data-tone="error"] {
+    --notice-ground: var(--destructive);
+    --notice-ink: var(--destructive-foreground);
+  }
+
+  :is([data-tone="dark"], [data-tone="error"]) > [data-slot="button"] {
+    --background: var(--notice-ink);
+    --accent: color-mix(in oklab, var(--notice-ink) 85%, var(--notice-ground));
+    --accent-foreground: var(--notice-ground);
+    --ring: var(--notice-ink);
+    color: var(--notice-ground);
+    /* The gap around the focus ring shows the bar, not the button's color. */
+    --tw-ring-offset-color: var(--notice-ground);
+  }
+
+  [data-slot="report-action"] > [data-slot="report-notice"] {
+    flex: 1;
+    padding: 0.625rem 1rem;
+    border: var(--sheet-border);
+    border-radius: 16px;
+  }
+
+  /* ---------- The report, its options, and the button ---------- */
+
+  [data-slot="report-columns"] {
+    display: grid;
+    grid-template: "main options" auto "action options" 1fr / minmax(0, 1fr) var(--report-options-width);
+  }
+
+  [data-slot="report-main"] {
+    grid-area: main;
+    min-width: 0;
+    padding: 1.125rem var(--report-gutter) 0;
+  }
+
+  [data-slot="report-columns"][data-written] > [data-slot="report-main"] {
+    grid-row: 1 / -1;
+    padding-top: 0.75rem;
+    padding-bottom: 1.5rem;
+  }
+
+  [data-slot="report-main"] > :not([data-slot="report-toolbar"]) {
+    max-width: var(--report-line-length);
+  }
+
+  [data-slot="report-main"] h2 {
+    font-size: 1.5rem;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  [data-slot="report-goes-in"] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 0.75rem;
+  }
+
+  [data-slot="report-goes-in"] > h3 {
+    flex: none;
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  [data-slot="report-work"] > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.75rem;
+    padding-block: 0.5rem;
+    overflow-wrap: anywhere;
+  }
+
+  [data-slot="report-work"] > li + li {
+    border-top: 1px solid var(--border);
+  }
+
+  [data-slot="report-work"] :is([data-part="project"], [data-part="time"]) {
+    font-weight: 600;
+  }
+
+  :is([data-slot="report-work"], [data-slot="report-hours"]) [data-part="time"] {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  [data-slot="report-work"] [data-part="tasks"] {
+    grid-column: 1;
+    font-size: 0.9375rem;
+    color: var(--muted-foreground);
+  }
+
+  [data-slot="report-left-out"] {
+    font-size: 0.875rem;
+    color: var(--muted-foreground);
+  }
+
+  [data-slot="report-action"] {
+    display: flex;
+    grid-area: action;
+    flex-wrap: wrap;
+    align-items: center;
+    align-self: start;
+    gap: 0.5rem 0.75rem;
+    padding: 0.75rem var(--report-gutter) 1.5rem;
+  }
+
+  [data-slot="report-options"] {
+    display: flex;
+    grid-area: options;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.125rem;
+    border-left: var(--sheet-margin-line);
+  }
+
+  [data-slot="report-options"] label {
+    display: block;
+    margin-bottom: 0.375rem;
+    font-weight: 600;
+  }
+
+  [data-slot="report-options"] textarea,
+  [data-slot="report-options"] :is(select, button[role="combobox"]),
+  [data-slot="report-editor"] {
+    border-color: var(--border);
+    border-radius: 12px;
+  }
+
+  [data-slot="report-options"] p {
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--muted-foreground);
+  }
+
+  [data-slot="report-options"] :is(textarea, [data-slot="button"]) + p,
+  [data-slot="report-options"] p + [data-slot="button"] {
+    margin-top: 0.375rem;
+  }
+
+  [data-slot="report-author"] {
+    overflow-wrap: anywhere;
+  }
+
+  [data-slot="report-author"] > strong {
+    font-weight: 600;
+    color: var(--foreground);
+  }
+
+  [data-slot="report-author"] > a {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  [data-slot="report-writing"] {
+    padding-bottom: 1.5rem;
+  }
+
+  [data-slot="report-writing"] span {
+    display: block;
+    width: 96%;
+    height: 10px;
+    margin-top: 0.75rem;
+    border-radius: 5px;
+    background: var(--muted);
+  }
+
+  [data-slot="report-writing"] span:nth-child(2) {
+    width: 88%;
+  }
+
+  [data-slot="report-writing"] span:nth-child(3) {
+    width: 62%;
+  }
+
+  /* ---------- A written report ---------- */
+
+  [data-slot="report-toolbar"] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem 0.625rem;
+    margin-bottom: 0.625rem;
+  }
+
+  [data-slot="report-toolbar"] > div {
+    display: flex;
+    gap: inherit;
+  }
+
+  [data-slot="report-saved"] {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--chart-2);
+  }
+
+  [data-slot="report-saved"][data-failed] {
+    color: var(--destructive);
+  }
+
+  [data-slot="report-saved"] > svg {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+
+  [data-slot="report-text"] {
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+
+  [data-slot="report-text"] h2 {
+    margin: 1.25rem 0 0.25rem;
+    font-size: 1.25rem;
+  }
+
+  [data-slot="report-text"] > :first-child > h2:first-child {
+    margin-top: 0;
+  }
+
+  [data-slot="report-text"] :is(h3, h4) {
+    margin: 0.625rem 0 0.25rem;
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  [data-slot="report-text"] p + p {
+    margin-top: 0.75rem;
+  }
+
+  [data-slot="report-text"] :is(ul, ol):not([data-slot]) {
+    padding-left: 1.25rem;
+    list-style: disc;
+  }
+
+  [data-slot="report-text"] ol:not([data-slot]) {
+    list-style: decimal;
+  }
+
+  [data-slot="report-text"] a {
+    text-decoration: underline;
+  }
+
+  [data-slot="report-hours"] {
+    display: grid;
+    grid-template-columns: fit-content(14rem) minmax(4rem, 1fr) auto;
+    gap: 0.375rem 1rem;
+  }
+
+  [data-slot="report-hours"] > li {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+    align-items: center;
+  }
+
+  [data-slot="report-hours"] [data-part="bar"] {
+    width: calc(var(--share) * 100%);
+    min-width: 2px;
+    height: 12px;
+    border-radius: 4px;
+    background: var(--muted-foreground);
+  }
+
+  [data-slot="report-hours"] [data-part="time"] {
+    font-weight: 600;
+  }
+
+  /* ---------- Less room ---------- */
+
+  @container task-sheet (width < 52rem) {
+    [data-slot="report-columns"] {
+      --report-options-width: 14rem;
+      --report-gutter: 1.25rem;
+    }
+
+    [data-slot="report-kinds"] {
+      --kind-padding: 0.625rem;
+    }
+  }
+
+  @container task-sheet (width < 44rem) {
+    [data-slot="report-cover"] {
+      grid-template-columns: 16rem minmax(0, 1fr);
+    }
+
+    [data-slot="report-cover"]:not([data-empty])::before {
+      width: 16rem;
+      min-width: 0;
+    }
+
+    [data-slot="report-week"] {
+      column-gap: 0;
+      padding-left: 0.25rem;
+    }
+
+    [data-slot="report-week-name"] {
+      font-size: 1.4375rem;
+    }
+
+    [data-slot="report-week"] > p {
+      grid-column: 2 / -1;
+      white-space: nowrap;
+    }
+
+    [data-slot="report-week"] > p > strong {
+      font-size: 1.125rem;
+    }
+
+    [data-slot="report-kinds"] {
+      --kind-padding: 0.5rem;
+    }
+
+    [data-slot="report-kinds"] [data-part="full"] {
+      display: none;
+    }
+
+    [data-slot="report-kinds"] [data-part="short"] {
+      display: inline;
+    }
+
+    [data-slot="report-columns"] {
+      --report-options-width: 13rem;
+    }
+
+    [data-slot="report-options"] {
+      padding: 1rem;
+    }
+
+    [data-slot="report-toolbar"] {
+      flex-wrap: nowrap;
+      gap: 0.375rem;
+      margin-right: -0.5rem;
+    }
+
+    [data-slot="report-toolbar"] [data-slot="button"] {
+      padding-inline: 0.75rem;
+    }
+
+    :is([data-slot="report-saved"] [data-part="time"], [data-slot="report-toolbar"] [data-part="label"]) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  /* No room for the word beside the buttons: the check mark says it's saved. */
+  @container task-sheet ((34rem <= width < 44rem) or (width < 20rem)) {
+    [data-slot="report-saved"]:not([data-failed]) > span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  @container task-sheet (width < 44rem) {
+    [data-slot="report-toolbar"]:has([data-failed]) {
+      flex-wrap: wrap;
+    }
+  }
+
+  @container task-sheet (width < 34rem) {
+    [data-slot="report-kinds"] {
+      --kind-gap: 0.1875rem;
+      --kind-padding: 0.375rem;
+    }
+
+    [data-slot="report-columns"] {
+      grid-template: "main" auto "options" auto "action" auto / minmax(0, 1fr);
+    }
+
+    [data-slot="report-columns"][data-written] > [data-slot="report-main"] {
+      grid-row: auto;
+    }
+
+    [data-slot="report-options"] {
+      border-left: 0;
+      padding: 0.75rem var(--report-gutter) 0;
+    }
+
+    [data-slot="report-options"]:last-child {
+      padding-bottom: 1.25rem;
+    }
+
+    /* The cover stacks: the week's name, then the ridge across the sheet. */
+    [data-slot="report-cover"] {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    [data-slot="report-cover"]:not([data-empty])::before {
+      content: none;
+    }
+
+    [data-slot="report-week"] {
+      grid-template-columns: 44px minmax(0, 1fr) 44px;
+      justify-content: stretch;
+      height: auto;
+      padding: 0.25rem 0.25rem 0;
+    }
+
+    [data-slot="report-week-name"] > button {
+      justify-content: center;
+      width: 100%;
+    }
+
+    [data-slot="report-week"] > p {
+      grid-column: 2;
+      margin-top: -0.25rem;
+      font-size: 0.875rem;
+      text-align: center;
+    }
+
+    [data-slot="report-week"] > p > strong {
+      font-size: inherit;
+    }
+
+    [data-slot="week-ridge-art"] {
+      height: 4.25rem;
+    }
+
+    [data-slot="week-ridge"] > ul {
+      padding-block: 0.25rem;
+      font-size: clamp(0.6875rem, calc(22cqi / var(--ridge-stops)), 0.875rem);
+    }
+  }
+
+  @media (width < 48rem) {
+    [data-slot="report-page"] {
+      --report-gutter: 1rem;
+    }
+
+    [data-slot="report-columns"] {
+      --report-gutter: 1rem;
+    }
+
+    [data-slot="report-bar"] {
+      padding: 0.625rem;
+    }
+
+    @container task-sheet (width < 34rem) {
+      [data-slot="report-bar"] {
+        padding-bottom: 0;
+        border-bottom: 0;
+      }
+
+      [data-slot="report-panel"] > [data-slot="report-notice"] {
+        margin-top: 0.625rem;
+      }
+    }
+
+    /* The folded options go under the report, whatever the width. */
+    [data-slot="report-columns"]:has(> [data-fold]) {
+      grid-template: "main" auto "options" auto / minmax(0, 1fr);
+    }
+
+    [data-slot="report-columns"]:has(> [data-fold]) > [data-slot="report-main"] {
+      grid-row: auto;
+    }
+
+    [data-slot="report-kinds"] {
+      --kind-gap: 0.1875rem;
+      --kind-padding: 0.25rem;
+
+      width: 100%;
+    }
+
+    [data-slot="report-main"] {
+      padding-top: 0.75rem;
+    }
+
+    [data-slot="report-main"] h2 {
+      font-size: 1.375rem;
+    }
+
+    [data-slot="report-text"] h2 {
+      font-size: 1.25rem;
+    }
+
+    [data-slot="report-goes-in"] {
+      margin-top: 0;
+    }
+
+    [data-slot="report-work"] > li {
+      display: flex;
+      column-gap: 0.375rem;
+      padding-block: 0.125rem;
+    }
+
+    [data-slot="report-work"] > li + li {
+      border: 0;
+    }
+
+    [data-slot="report-work"] [data-part="project"] {
+      font-weight: 400;
+    }
+
+    [data-slot="report-work"] [data-part="tasks"] {
+      order: 1;
+      font-size: 0.875rem;
+      line-height: 1.7;
+      white-space: nowrap;
+    }
+
+    [data-slot="report-work"] [data-part="time"] {
+      order: 2;
+      margin-left: auto;
+    }
+
+    [data-slot="report-action"] {
+      padding-top: 0.75rem;
+      padding-bottom: 0.75rem;
+    }
+
+    [data-slot="report-action"] > [data-slot="button"] {
+      width: 100%;
+    }
+
+    [data-slot="report-options"][data-fold] {
+      display: block;
+      padding: 0;
+      border-top: 1px solid var(--border);
+      border-left: 0;
+    }
+
+    [data-slot="report-options"] > div[id]:not([hidden]) {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      padding: 0.75rem var(--report-gutter) 1rem;
+    }
+  }
+
+  [data-slot="report-options-toggle"] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 48px;
+    padding-inline: var(--report-gutter);
+    background: var(--muted);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  [data-slot="report-options-toggle"] > svg {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+
+  [data-slot="report-options-toggle"][aria-expanded="true"] > svg {
+    rotate: 180deg;
+  }
+
+  [data-slot="report-options-toggle"]:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -4px;
+    border-radius: 12px;
+  }
+}

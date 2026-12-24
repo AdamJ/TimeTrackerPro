@@ -28,34 +28,31 @@ import { supabase } from "@/lib/supabase";
 // Types
 // ---------------------------------------------------------------------------
 
-export type GenerationState =
-  | "idle"
-  | "loading"
-  | "success"
-  | "error";
-
 /** Extra inputs for the "report" (Full Report) tone. */
 export interface FullReportOptions {
   context: ReportContextId;
-  notes: string;
   meta: FullReportMeta;
   /** Initiatives with linked time this week; grouped by name in the report. */
   initiatives?: ReportInitiative[];
 }
 
+/** A report being written, or one that couldn't be. A finished one has no job. */
+export type ReportJob = { state: "writing" } | { state: "failed"; message: string };
+
+export interface WriteReportInput {
+  week: WeekGroup;
+  tone: ReportTone;
+  todos?: TodoItem[];
+  notes?: string;
+  /** Full Report only. */
+  fullReport?: FullReportOptions;
+}
+
 export interface UseReportSummaryReturn {
-  summary: string;
-  state: GenerationState;
-  error: string | null;
-  generate: (
-    week: WeekGroup,
-    tone: ReportTone,
-    todos?: TodoItem[],
-    fullReport?: FullReportOptions
-  ) => Promise<void>;
-  load: (text: string) => void;
-  updateSummary: (value: string) => void;
-  reset: () => void;
+  /** By the id passed to `write`, so each report keeps its own state while others are open. */
+  jobs: Readonly<Record<string, ReportJob | undefined>>;
+  /** Resolves to the report's text, or null when it couldn't be written. */
+  write: (id: string, input: WriteReportInput) => Promise<string | null>;
 }
 
 // ---------------------------------------------------------------------------
@@ -107,7 +104,7 @@ export function classifyGeminiError(status: number, body: GeminiErrorBody, retry
       if (lower.includes("quota") || lower.includes("exceeded") || lower.includes("billing")) {
         return "Daily free-tier quota exhausted for this API key. Usage resets at midnight Pacific Time. Check your quota at aistudio.google.com, or try again tomorrow.";
       }
-      return `Rate limit reached — too many requests in a short period.${waitHint}`;
+      return `Rate limit reached: too many requests in a short period.${waitHint}`;
     }
 
     case 503:
@@ -173,20 +170,12 @@ function classifyFinishReason(reason: string): string | null {
 // ---------------------------------------------------------------------------
 
 export function useReportSummary(): UseReportSummaryReturn {
-  const [summary, setSummary] = useState<string>("");
-  const [state, setState] = useState<GenerationState>("idle");
-  const [error, setError] = useState<string | null>(null);
+  const [jobs, setJobs] = useState<UseReportSummaryReturn["jobs"]>({});
 
-  const generate = useCallback(
-    async (
-      week: WeekGroup,
-      tone: ReportTone,
-      todos?: TodoItem[],
-      fullReport?: FullReportOptions
-    ) => {
-      setState("loading");
-      setError(null);
-      setSummary("");
+  const write = useCallback(
+    async (id: string, { week, tone, todos, notes = "", fullReport }: WriteReportInput) => {
+      const setJob = (job?: ReportJob) => setJobs((current) => ({ ...current, [id]: job }));
+      setJob({ state: "writing" });
 
       try {
         const isFullReport = tone === "report";
@@ -194,11 +183,11 @@ export function useReportSummary(): UseReportSummaryReturn {
           ? buildFullReportPrompt(
             week,
             fullReport?.context ?? "general",
-            fullReport?.notes ?? "",
+            notes,
             todos,
             fullReport?.initiatives ?? []
           )
-          : buildSummaryPrompt(week, tone, todos);
+          : buildSummaryPrompt(week, tone, todos, notes);
 
         // API key stays server-side in the Edge Function.
         // The client posts the prompt; the proxy injects the key and forwards to Gemini.
@@ -265,7 +254,7 @@ export function useReportSummary(): UseReportSummaryReturn {
         // has partial text so !text is false, but it is not a complete summary.
         if (finishReason === "MAX_TOKENS") {
           throw new Error(
-            "The summary was cut off by the API token limit. Try selecting a shorter date range and regenerate."
+            "The summary was cut off by the API token limit. Try selecting a shorter date range and try again."
           );
         }
 
@@ -276,51 +265,37 @@ export function useReportSummary(): UseReportSummaryReturn {
           );
         }
 
+        let result = text.trim();
         if (isFullReport) {
           const report = parseFullReport(text);
           if (!report) {
-            throw new Error("The report came back in an unexpected format. Try regenerating.");
+            throw new Error("The report came back in an unexpected format. Try again.");
           }
-          setSummary(
-            buildFullReportMarkdown(
-              report,
-              week,
-              fullReport?.meta ?? { project: "", weekLabel: week.label, author: "" },
-              fullReport?.initiatives ?? []
-            )
+          result = buildFullReportMarkdown(
+            report,
+            week,
+            fullReport?.meta ?? { project: "", weekLabel: week.label, author: "" },
+            fullReport?.initiatives ?? []
           );
-        } else {
-          setSummary(text.trim());
         }
-        setState("success");
+        setJob();
+        return result;
       } catch (err) {
-        setState("error");
         // Distinguish network/connectivity failures from API errors
-        if (err instanceof TypeError && err.message.toLowerCase().includes("fetch")) {
-          setError("Network error — could not reach the AI service. Check your internet connection and try again.");
-        } else {
-          setError(err instanceof Error ? err.message : "An unexpected error occurred.");
-        }
+        const isNetworkError = err instanceof TypeError && err.message.toLowerCase().includes("fetch");
+        setJob({
+          state: "failed",
+          message: isNetworkError
+            ? "Could not reach the AI service. Check your internet connection and try again."
+            : err instanceof Error
+              ? err.message
+              : "An unexpected error occurred.",
+        });
+        return null;
       }
     },
     []
   );
 
-  const load = useCallback((text: string) => {
-    setSummary(text);
-    setState("success");
-    setError(null);
-  }, []);
-
-  const updateSummary = useCallback((value: string) => {
-    setSummary(value);
-  }, []);
-
-  const reset = useCallback(() => {
-    setSummary("");
-    setState("idle");
-    setError(null);
-  }, []);
-
-  return { summary, state, error, generate, load, updateSummary, reset };
+  return { jobs, write };
 }

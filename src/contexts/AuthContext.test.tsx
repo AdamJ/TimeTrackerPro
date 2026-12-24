@@ -7,6 +7,7 @@ import {
   SUPABASE_NOT_CONFIGURED_MESSAGE
 } from "@/contexts/AuthContext";
 import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/lib/supabase";
 
 const calls: string[] = [];
 const supabaseState = vi.hoisted(() => ({ configured: true }));
@@ -31,7 +32,9 @@ vi.mock("@/lib/supabase", () => ({
   clearUserCache: vi.fn(),
   trackAuthCall: vi.fn()
 }));
+const clearSavedReports = vi.hoisted(() => vi.fn());
 vi.mock("@/services/localStorageService/clearLocalData", () => ({
+  clearSavedReports,
   clearSupabaseResponseCache: vi.fn(async () => undefined)
 }));
 
@@ -160,5 +163,23 @@ describe("AuthContext.signIn without Supabase credentials", () => {
 
     expect(response?.error?.message).toBe(SUPABASE_NOT_CONFIGURED_MESSAGE);
     expect(signInMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("saved reports", () => {
+  it("are cleared on every sign-out, also one the user didn't start, and on nothing else", async () => {
+    vi.clearAllMocks();
+    renderHook(() => useAuth(), { wrapper });
+    const [onChange] = vi.mocked(supabase.auth.onAuthStateChange).mock.calls[0];
+
+    await act(async () => {
+      await onChange("SIGNED_IN", null);
+      await onChange("TOKEN_REFRESHED", null);
+      await onChange("INITIAL_SESSION", null);
+    });
+    expect(clearSavedReports).not.toHaveBeenCalled();
+
+    await act(async () => onChange("SIGNED_OUT", null));
+    expect(clearSavedReports).toHaveBeenCalledOnce();
   });
 });

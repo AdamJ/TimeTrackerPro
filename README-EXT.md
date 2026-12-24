@@ -232,7 +232,14 @@ Task descriptions support **GitHub Flavored Markdown (GFM)**:
 
 ### Weekly Report
 
-The **Report** page writes an AI summary for any week in the tone you choose (standup, client, retrospective, or the structured Full Report). Print / PDF prints **only the report**, as a templated document:
+The **Weekly Report** page writes a report for any week, or any custom dates, from your archived days. It opens on last week. Press the week's name to see every week with its hours and the reports already written for it.
+
+- **Four kinds, as tabs**: Team update, Client update, Reflection, and Full report. A check mark means it's written, and the tab opens it.
+- **What goes in it**: before writing, the page lists the projects, hours, and tasks the report draws from. Breaks, lunch, personal, and admin time are left out. Pick one project to write about it alone.
+- **Notes for this week**: time entries don't show blockers or plans, so add them here. Every kind uses them.
+- **Edit and Write again**: edits save as you type. Writing again keeps the earlier version until you leave the week, and Undo brings it back.
+
+Reports and notes stay on the device they were written on, until you write a new version, delete them, or sign out. Every sign-out clears them. A week opens on the report you last had open there, or on one that's already written. **Print or PDF** prints **only the report**, as a templated document:
 
 - A standard header: the report type as the title (for example "Weekly Client Update"), the client the report is for, the reporting period, and the author with their role. Author name and title are set in **Settings → Reports**; the client comes from the selected project or the week's tasks.
 - The report body (Overview, What was done, Strategic insights, Challenges, Up next) in normal flow, so multi-page reports paginate instead of clipping.
@@ -297,7 +304,7 @@ Timetraked uses an **action-triggered save** approach optimized for single-devic
 5. **Desktop Disk Backups** — on the Tauri desktop build, the same save events (plus the app's quit-flush handshake) additionally write a JSON snapshot to a disk file under the OS app-data directory (pruned to the most recent 20), a failure domain independent of `localStorage`. No-ops on web/PWA builds.
 6. **In-App Recovery** — in guest mode, Settings → "Data Recovery" lists the schema-mismatch `localStorage` backups and (on desktop) the disk snapshots above, with an entity-count preview before restoring. Restoring writes the backup back into the live storage keys and reloads the app.
 
-When you sign in, your `localStorage` data automatically migrates to Supabase (timestamps compared to prevent overwriting newer data, no data loss). When you sign out, Supabase data syncs back to `localStorage`.
+When you sign in, your `localStorage` data automatically migrates to Supabase (timestamps compared to prevent overwriting newer data, no data loss). Signing out removes your data from this device, unless you check **Keep a copy of my time on this device**, which syncs Supabase data back to `localStorage`.
 
 ### Setting Up Cloud Sync
 
@@ -354,14 +361,14 @@ See [docs/SQL_BACKEND.md](docs/SQL_BACKEND.md) for full setup details.
 
 **Sign In:** Click "Sign In" → enter credentials → data migrates from `localStorage`.
 
-**Sign Out:** Click user menu → "Sign Out…" → choose "Keep a copy" (data syncs back to `localStorage`) or "Remove from this device" (time-tracking data and saved report summaries are cleared; UI preferences stay). Session expiry always keeps a copy.
+**Sign Out:** Click user menu → "Sign Out…" → "Sign out". Unsaved changes are saved to your account first, then your time-tracking data is removed from this device (UI preferences stay). Check "Keep a copy of my time on this device" to sync it back to `localStorage` instead. Weekly reports and their notes are cleared on every sign-out. If a session expires, reports are cleared too, but other data on the device stays.
 
 ### Security
 
 - All API calls over HTTPS.
 - Row-level security (RLS) enabled on Supabase — users access only their own data.
 - Passwords hashed and salted by Supabase Auth (minimum 8 characters).
-- Account data stays in `localStorage` after sign-out only if the user chooses "Keep a copy".
+- Account data stays in `localStorage` after sign-out only if the user checks "Keep a copy of my time on this device", or if the session expired.
 - The service worker does not cache Supabase API responses.
 - Accounts are invite-only: there is no in-app sign-up or password reset (manage passwords in the Supabase dashboard), and self-sign-up should stay disabled in the Supabase dashboard. AI summaries require a signed-in account; the `ai-proxy` function rejects guest (anon-key) requests.
 - The web build sends security headers from `public/_headers` (CSP with `frame-ancestors 'none'`, HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy`).
@@ -418,8 +425,8 @@ const service = createDataService(isAuthenticated);
 - `useAuth()` — authentication state and methods
 - `useTimeTracking()` — time tracking state and operations
 - `useLongPress()` — 500 ms hold detector for touch context menus
-- `useReportStorage()` — persists and restores generated AI report summaries
-- `useReportSummary()` — calls Gemini API to generate weekly summaries, or a structured Full Report (JSON via `responseSchema`, rendered to Markdown)
+- `useReportStorage()` — the reports kept on this device, by week, project, and kind; `useReportNotes()` keeps the week's notes
+- `useReportSummary()` — `write()` calls the Gemini API for a report, or a structured Full report (JSON via `responseSchema`, rendered to Markdown), and `jobs` holds each report's writing or failed state
 
 #### 4. Dialog & Form Pattern
 
@@ -506,7 +513,6 @@ src/
 │   ├── PwaUpdatePrompt.tsx
 │   ├── StaleDayDialog.tsx
 │   ├── StartDayDialog.tsx
-│   ├── SummaryOutput.tsx
 │   ├── SyncStatus.tsx
 │   ├── TaskFormFields.tsx         # Title, description, category, project fields shared by both task forms
 │   ├── TaskEditDialog.tsx
