@@ -31,7 +31,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 - When fixing a bug, add a regression test as part of the same change.
 - Verify version alignment between related dev tools (e.g., vitest + @vitest/coverage) when test errors appear.
 
-### Test File Inventory (~828 JS/TS tests across 77 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
+### Test File Inventory (~844 JS/TS tests across 79 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
 
 | File | Coverage |
 |---|---|
@@ -88,8 +88,10 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 | `src/hooks/useTaskBoardView.test.ts` | Default sort, `doneRange` default/persist/invalid fallback, legacy `priority` sort migration, batched filter updates, persisted active status tab with invalid-value fallback, persisted `groupBy` (none/initiative), persisted `hiddenBadges` with unknown values dropped |
 | `src/components/BulkEditTasksDialog.test.tsx` | Bulk edit: active clients/projects only, nothing-chosen error, client-only change and field-level Undo, project brings its client and unlinks other projects' initiatives, picked client wins |
 | `src/components/KanbanColumn.test.tsx` | "Show N hidden tasks" button only when tasks are hidden, "Add task" in every column opens the new-task dialog with that column's status, labelled sections when `groups` is given |
-| `src/components/ArchiveEditDialog.test.tsx` | Archive edit dialog render, task editing flow, end-before-start validation (day form and Add Task), saved status, an added task surviving a later save, edits kept on failure, open row saved with the day, cleared notes, and the prompt before closing with unsaved changes |
-| `src/components/ArchivedTaskRow.test.tsx` | Inline expandable archived task row editing, including end-before-start validation |
+| `src/pages/Archive.test.tsx` | Archive page: latest month and its totals, days opening and closing, category filter, editing from a task, Saved status (and when the day moved out of view), delete and reopen confirmations, going to an added past day, printing every day in full, empty state |
+| `src/components/archive/ArchiveEditor.test.tsx` | Day editor: every edit saved in one call, change count, "changed from" text, Put back, missing title and end-before-start errors with focus on the field, failed save kept and retried, locked while saving, Discard with Undo, prompt before closing, folded tasks on phones |
+| `src/utils/archiveDraft.test.ts` | Day editor logic: change counts, unchanged values kept exactly, last task's end rounded with the day's, client from a new project, cleared notes, date change moving every task, work past midnight |
+| `src/utils/archiveUtils.test.ts` | Archive months and date ranges by local date, weeks from Sunday and their names, day strip blocks |
 | `src/components/dateParsing.test.ts` | Date parsing utilities |
 | `src/components/BackgroundTimerNotifier.test.tsx` | Document title/OS notification updates while a timer runs in the background |
 | `src/components/CommandPalette.test.tsx` | `Cmd/Ctrl+K` command palette actions and navigation, focus returned to its opener |
@@ -248,7 +250,7 @@ export const MyComponent = () => {
 | `src/hooks/useVisualViewport.ts`              | Visible-area `{ top, height }` from `window.visualViewport` (shrinks when the iOS on-screen keyboard opens, unlike `dvh`); consumed by `useFullScreenPanel` |
 | `src/components/ui/full-screen-panel.tsx`     | Shared mobile full-screen dialog logic: panel/footer class constants, `FullScreenContext`, and `useFullScreenPanel` (full screen below `md`, sized to the visible area). Every `DialogContent` and `AlertDialogContent` uses it by default, so all dialogs are full screen on phones and the usual centered modal from `md` up; `fullScreenOnMobile={false}` opts out. Use `md:` prefixes for desktop sizing classes on dialogs. `DialogFooter`/`AlertDialogFooter` pin to the bottom of the screen inside a full-screen panel, buttons in one wrapping row. `revealField` keeps the focused field clear of that footer on height changes and focus moves; never add a height transition to the panel |
 | `src/hooks/useHorizontalSwipe.ts`             | Touch handlers reporting a deliberate horizontal swipe (60px, mostly horizontal, ignores screen-edge and portaled-child touches); drives swipe between `KanbanBoard`'s mobile status tabs |
-| `src/components/ui/responsive-select.tsx`     | `ResponsiveSelect` — branches on `useIsMobile()` to render a native `<select>` on mobile (OS picker) vs the Radix `Select` on desktop; flat `options` array API shared by `NewTaskForm`, `ProjectDialog`, `BackdatedEntryDialog`, `PlannedTaskDialog`, `ArchivedTaskRow`, `KanbanBoardControls` |
+| `src/components/ui/responsive-select.tsx`     | `ResponsiveSelect` — branches on `useIsMobile()` to render a native `<select>` on mobile (OS picker) vs the Radix `Select` on desktop; flat `options` array API shared by `NewTaskForm`, `ProjectDialog`, `BackdatedEntryDialog`, `PlannedTaskDialog`, `ArchiveTaskFields`, `ArchiveControls`, `KanbanBoardControls` |
 | `src/components/FormDialog.tsx`               | Shell shared by every create/edit form (`NewTaskForm`, `PlannedTaskDialog`, `ProjectDialog`, `ClientDialog`, `CategoryDialog`, `InitiativeDialog`): modal `Dialog` (full screen on phones) around a `noValidate` `<form>` that fills the panel, with Cancel + submit pinned to the bottom, an `isSubmitting` state, an optional `secondaryAction` (e.g. Delete), and `mousedown` prevented on both buttons so pressing them can't blur-validate and shift the layout under the click. Use it for new forms; `ui/sheet.tsx` is only for the Dashboard's to-do list |
 | `src/components/TaskFormFields.tsx`           | Fields shared by both task forms: required title (inline error), description with a Preview/Edit button and a labelled textarea, category, project; extra fields (status) go in as children. `NO_SELECTION` (`"none"`) is the select sentinel |
 | `src/hooks/useTaskTitleField.ts`              | Required-title state: error after blur or a failed submit (never while typing); a failed submit focuses the field |
@@ -268,7 +270,10 @@ export const MyComponent = () => {
 | `src/components/KanbanBoardControls.tsx`      | Tasks page bar, one row: Filter popover (five filters, active count, Clear all), removable chips from `md` up only, Display popover (sort, plus grouping and Show on cards badge checkboxes on the board; labelled Sort in the table view), Board/Table switch |
 | `src/components/TaskTable.tsx`                | Tasks page table view (`viewMode: "table"` in `useTaskBoardView`): every status in one list with multi-select; a stacked list on phones. Selection is always intersected with the listed tasks, so filtered-out tasks are never edited |
 | `src/components/BulkEditTasksDialog.tsx`      | Changes project/client/status/category on several board tasks through `updatePlannedTasks` (one batched save, returns the previous tasks for Undo) |
-| `src/components/ArchivedTaskRow.tsx`          | Inline expandable row for editing a single task within `ArchiveEditDialog` (replaces the old `TaskEditInArchiveDialog` modal); disables Save and shows an inline alert when the end time is before the start |
+| `src/components/archive/` | The Archive page's parts. `ArchiveDay` is a day's line that opens to its notes, tasks, and actions; `ArchiveControls` picks dates and filters; `ArchiveEditor` edits a whole day with one Save day (a single `updateArchivedDay`), with `ArchiveTaskFields` per task. Mount the editor anew for each day: it reads `day` only when it opens |
+| `src/utils/archiveDraft.ts` | What the day editor holds while editing (`DayDraft`), and the pure functions around it: `getChangeCount`, `getTaskChanges`, `getDraftErrors`, and `buildDayUpdate`, which turns the draft into one update. Fields that weren't changed keep their exact saved value |
+| `src/utils/archiveUtils.ts` | Archive months, date ranges, weeks (`groupByWeek`), and the day strip's blocks |
+| `src/styles/archive.css` | The look of the Archive page and its editor. The sheet and lines come from `tasks.css` |
 | `src/services/localStorageService/recovery.ts` | Lists/previews/restores localStorage schema-mismatch backup keys and desktop (Tauri) disk-backup snapshots; the read side of the write-only backup safety nets |
 | `src/hooks/useDataRecovery.ts`                | Unifies browser (`recovery.ts`) and desktop (`useElectronBackup`'s `listDiskBackups`/`readDiskBackup`, Tauri-backed) backup sources behind one list/preview/restore API |
 | `src/components/DataRecoveryDialog.tsx`       | Settings → "Data Recovery" (guest mode only): lists backups, previews entity-count diffs against current state, restores and reloads |
@@ -290,7 +295,7 @@ export const MyComponent = () => {
 - **Tracked time is never negative.** Compute durations with `elapsedMs(start, end)` from `@/utils/timeUtil` (zero-floored), never a bare `end.getTime() - start.getTime()`. Rounding one end of a span to 15 minutes can push it before the other.
 - `endDay` clamps its rounded end time to the latest of the day start, the running task's start, and the latest recorded task end.
 - `adjustTaskTime` collapses an end-before-start edit to a zero-length task; calculation and format helpers ignore or zero any negative value already in storage.
-- Archive editors (`ArchivedTaskRow`, the `ArchiveEditDialog` day form and Add Task form) reject an end before the start via `isEndBeforeStart` and `END_BEFORE_START_MESSAGE`. Equal times are allowed, since rounding can collapse a short task to zero length.
+- The Archive day editor rejects an end before the start (`getDraftErrors`, `END_BEFORE_START_MESSAGE`). It compares dates, not "HH:MM", so a day that already ran past midnight is fine. Equal times are allowed, since rounding can collapse a short task to zero length.
 - Show durations with `formatDuration` from `@/utils/timeUtil` ("1h 27m", whole minutes, rounded down, never seconds). Don't add another formatter; `formatDurationLong` is for text read as a sentence.
 
 ## Cross-Device Current Day
@@ -299,7 +304,7 @@ export const MyComponent = () => {
 - `reconcileCurrentDay` (signed-in only) compares the local open day with the server's by `dayStartTime`. On a mismatch it adopts the server's day only if the local day has no tasks or its tasks are archived; otherwise it keeps the local day. It runs before the Unfinished Work Day prompt opens (`isDayStale` waits for it), on returning to the app with a day open (throttled to 30s), before `discardDay`, and when a save hits `CurrentDayArchivedError`.
 - `postDay`, `discardDay`, and adopted server days overwrite the signed-in localStorage crash copy, since signed-in loads upload that copy when it has more tasks than the server.
 - The full guest migration (`migrateFromLocalStorage`) runs once per sign-in: `localStorageService/guestMigration.ts` stores the migrated user id under `timetracker_guest_migrated_user`, cleared on any guest-mode load and on restoring a local backup. Other signed-in loads call `recoverLocalCurrentDay(serverDay)` with the day `loadData` already read (no extra reads); it goes through `migrateLocalCurrentDay`, so the archived-day guard still applies.
-- `ArchiveEditDialog` keeps its own `day` state, the day as last saved, because the prop is a snapshot from when it opened. After any save, update that state; `updateArchivedDay` deletes tasks missing from the list it gets, so saving from an old copy loses tasks. Pass `notes: ""` (not `undefined`) to clear notes.
+- `updateArchivedDay` deletes tasks missing from the list it gets, so always send the day's full task list, as `buildDayUpdate` does. `ArchiveEditor` closes after a save, so it never edits an old copy. Pass `notes: ""` (not `undefined`) to clear notes.
 - `restoreArchivedDay` calls `deleteArchivedDay` before `saveCurrentDay`, and puts the day back in the archive if the save fails.
 
 ## Initiative Progress (Planning ↔ Task board)

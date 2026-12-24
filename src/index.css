@@ -16,6 +16,7 @@
 @import "./styles/navigation.css";
 @import "./styles/tasks.css";
 @import "./styles/initiatives.css";
+@import "./styles/archive.css";
 
 /* ---------- Brand fonts ----------
    Copy /fonts from the design system into your project's

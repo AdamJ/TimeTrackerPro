@@ -56,7 +56,8 @@ For the main overview, see [README.md](README.md).
 
 **Ongoing:**
 
-- View archived days on the **Archive** page. When editing an archived day, task, or new task, an end time before the start time is flagged inline and Save/Add Task stays disabled until it is corrected. **Save Changes** saves the whole day, including a task you still have open, and then shows **Saved** with the time. Closing a day with unsaved changes asks first.
+- View archived days on the **Archive** page, one month at a time or for any dates. Open a day to see its notes and tasks. **Edit day**, or pressing a task, opens one editor for the whole day: change anything, then **Save day** stores it all at once, and the day shows **Saved** with the time. Until then removed tasks can be put back, and closing the editor asks first. An end time before the start time is marked and can't be saved.
+- **Reopen day** moves an archived day back to the Dashboard. **Delete day** is in the day's More menu.
 - Manage projects and rates via **Archive → Projects**.
 - Customize categories on the **Categories** page.
 - Export data via **Archive → Export**.
@@ -470,10 +471,7 @@ src/
 ├── components/
 │   ├── ui/                       # Base components (50+ files, including adaptive-dialog, kbd, command, full-screen-panel)
 │   ├── AppSidebar.tsx            # Navigation from `md` up
-│   ├── ArchiveEditDialog.tsx
-│   ├── ArchiveFilter.tsx
-│   ├── ArchiveItem.tsx
-│   ├── ArchivedTaskRow.tsx        # Inline expandable task-edit row used by ArchiveEditDialog
+│   ├── archive/                  # The Archive page's days, filters, and day editor
 │   ├── AuthDialog.tsx
 │   ├── BackdatedEntryDialog.tsx
 │   ├── CategoryManagement.tsx

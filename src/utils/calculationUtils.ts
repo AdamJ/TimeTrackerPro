@@ -23,10 +23,14 @@ export interface DayStats {
 	billableHours: number;
 	nonBillableHours: number;
 	revenue: number;
+	/** The same totals unrounded, for showing as "1h 27m". */
+	totalMs: number;
+	billableMs: number;
+	nonBillableMs: number;
 }
 
 /**
- * Computes all four day stats in a single pass with pre-built maps.
+ * Computes every day stat in a single pass with pre-built maps.
  * Prefer this over calling the individual functions separately when
  * you need multiple stats for the same day.
  */
@@ -61,7 +65,10 @@ export function getDayStats(
 		hoursWorked: Math.round((totalMs / 3600000) * 100) / 100,
 		billableHours: Math.round((billableMs / 3600000) * 100) / 100,
 		nonBillableHours: Math.round((nonBillableMs / 3600000) * 100) / 100,
-		revenue: Math.round(revenue * 100) / 100
+		revenue: Math.round(revenue * 100) / 100,
+		totalMs,
+		billableMs,
+		nonBillableMs
 	};
 }
 
