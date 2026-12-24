@@ -193,7 +193,7 @@
   }
 }
 
-/* Report page: Print / PDF prints only the summary. SummaryOutput portals the
+/* Report page: Print / PDF prints only the summary. WrittenReport portals the
    print document into <body> as .summary-print-portal and adds
    .print-summary-mode to <body> around the print (Print / PDF button, or a
    browser print shortcut via beforeprint). Hiding the rest of the app with

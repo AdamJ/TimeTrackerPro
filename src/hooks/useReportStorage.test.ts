@@ -1,80 +1,110 @@
-import { describe, it, expect, beforeEach } from "vitest";
-import { renderHook, act } from "@testing-library/react";
-import { useReportStorage } from "@/hooks/useReportStorage";
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  adoptOldRangeReports,
+  getReportId,
+  listWrittenKinds,
+  type SavedReport,
+  useReportNotes,
+  useReportStorage,
+} from "@/hooks/useReportStorage";
+
+const report = (text: string, weekLabel = "Jan 11 – Jan 17, 2026"): SavedReport => ({
+  text,
+  weekLabel,
+  generatedAt: "2026-01-18T12:00:00.000Z",
+});
+const id = getReportId("2026-01-11", "standup");
+const store = (reportId: string, entry = report("Text")) =>
+  localStorage.setItem(`ttp_report_${reportId}`, JSON.stringify(entry));
+
+beforeEach(() => localStorage.clear());
+afterEach(() => vi.restoreAllMocks());
 
 describe("useReportStorage", () => {
-	beforeEach(() => {
-		localStorage.clear();
-	});
+  it("opens reports saved by earlier versions", () => {
+    store("2026-01-11_standup", report("From before"));
+    const { result } = renderHook(() => useReportStorage());
+    expect(result.current.get(id)?.text).toBe("From before");
+  });
 
-	it("returns null when nothing is saved", () => {
-		const { result } = renderHook(() =>
-			useReportStorage("2026-01-11", "standup")
-		);
-		expect(result.current.saved).toBeNull();
-	});
+  it("saves, replaces, and removes a report without touching the other kinds", () => {
+    const { result } = renderHook(() => useReportStorage());
+    act(() => result.current.put(id, report("First")));
+    act(() => result.current.put(id, report("Second")));
+    act(() => result.current.put(getReportId("2026-01-11", "client"), report("Client")));
+    expect(result.current.get(id)?.text).toBe("Second");
+    expect(result.current.isStored(id)).toBe(true);
 
-	it("saves and returns a summary entry", () => {
-		const { result } = renderHook(() =>
-			useReportStorage("2026-01-11", "standup")
-		);
-		act(() => {
-			result.current.save("Hello world", "Jan 11 – Jan 17, 2026");
-		});
-		expect(result.current.saved?.text).toBe("Hello world");
-		expect(result.current.saved?.weekLabel).toBe("Jan 11 – Jan 17, 2026");
-		expect(result.current.saved?.generatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-	});
+    act(() => result.current.remove(id));
+    expect(result.current.get(id)).toBeNull();
+    expect(result.current.get(getReportId("2026-01-11", "client"))?.text).toBe("Client");
+  });
 
-	it("clears a saved summary", () => {
-		const { result } = renderHook(() =>
-			useReportStorage("2026-01-11", "standup")
-		);
-		act(() => {
-			result.current.save("Hello world", "Jan 11 – Jan 17, 2026");
-		});
-		act(() => {
-			result.current.clear();
-		});
-		expect(result.current.saved).toBeNull();
-	});
+  it("keeps a report on the page and says so when the device is out of room", () => {
+    const { result } = renderHook(() => useReportStorage());
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    act(() => result.current.put(id, report("Too big")));
+    expect(result.current.get(id)?.text).toBe("Too big");
+    expect(result.current.isStored(id)).toBe(false);
+  });
 
-	it("returns null for a different tone when only standup is saved", () => {
-		const { result: r1 } = renderHook(() =>
-			useReportStorage("2026-01-11", "standup")
-		);
-		act(() => {
-			r1.current.save("Standup text", "Jan 11 – Jan 17, 2026");
-		});
-		const { result: r2 } = renderHook(() =>
-			useReportStorage("2026-01-11", "client")
-		);
-		expect(r2.current.saved).toBeNull();
-	});
+  it("ignores an entry it can't read", () => {
+    localStorage.setItem("ttp_report_2026-01-11_standup", "{");
+    expect(renderHook(() => useReportStorage()).result.current.get(id)).toBeNull();
+  });
+});
 
-	it("reacts to weekKey change — returns null for new week with no data", () => {
-		const { result, rerender } = renderHook(
-			({ weekKey, tone }: { weekKey: string; tone: "standup" | "client" | "retrospective" }) =>
-				useReportStorage(weekKey, tone),
-			{ initialProps: { weekKey: "2026-01-11", tone: "standup" as const } }
-		);
-		act(() => {
-			result.current.save("Week 1 text", "Jan 11 – Jan 17, 2026");
-		});
-		rerender({ weekKey: "2026-01-18", tone: "standup" });
-		expect(result.current.saved).toBeNull();
-	});
+describe("listWrittenKinds", () => {
+  it("lists a week's reports in the order of the tabs, with their project", () => {
+    store("2026-01-11_report");
+    store("2026-01-11_Co_op_client");
+    store("2026-01-11_standup");
+    store("2026-01-18_standup");
+    store("2026-01-11_to_2026-01-31_standup");
+    localStorage.setItem("ttp_report_notes_2026-01-11", "Notes");
+    expect(listWrittenKinds("2026-01-11")).toEqual([
+      { tone: "standup", project: "" },
+      { tone: "client", project: "Co_op" },
+      { tone: "report", project: "" },
+    ]);
+  });
+});
 
-	it("save overwrites a previous entry for the same week+tone", () => {
-		const { result } = renderHook(() =>
-			useReportStorage("2026-01-11", "standup")
-		);
-		act(() => {
-			result.current.save("First version", "Jan 11 – Jan 17, 2026");
-		});
-		act(() => {
-			result.current.save("Second version", "Jan 11 – Jan 17, 2026");
-		});
-		expect(result.current.saved?.text).toBe("Second version");
-	});
+describe("adoptOldRangeReports", () => {
+  const newKey = "2026-01-11_to_2026-01-31";
+
+  it("moves a report for the same custom dates to its new key", () => {
+    store("2026-01-11_client", report("Month", "Jan 10 – Jan 30, 2026"));
+    adoptOldRangeReports("2026-01-11", newKey, ["Jan 11 – Jan 31, 2026", "Jan 10 – Jan 30, 2026"]);
+    expect(localStorage.getItem("ttp_report_2026-01-11_client")).toBeNull();
+    expect(localStorage.getItem(`ttp_report_${newKey}_client`)).toContain("Month");
+  });
+
+  it("leaves the week's own report, and never replaces a newer one", () => {
+    store("2026-01-11_client", report("Week"));
+    store("2026-01-11_report", report("Old", "Jan 11 – Jan 31, 2026"));
+    store(`${newKey}_report`, report("New", "Jan 11 – Jan 31, 2026"));
+    adoptOldRangeReports("2026-01-11", newKey, ["Jan 11 – Jan 31, 2026"]);
+    expect(localStorage.getItem("ttp_report_2026-01-11_client")).toContain("Week");
+    expect(localStorage.getItem(`ttp_report_${newKey}_report`)).toContain("New");
+  });
+});
+
+describe("useReportNotes", () => {
+  it("keeps notes per week and clears the entry when they are emptied", () => {
+    const { result, rerender } = renderHook(({ key }) => useReportNotes(key), { initialProps: { key: "2026-01-11" } });
+    act(() => result.current[1]("Permits"));
+    expect(localStorage.getItem("ttp_report_notes_2026-01-11")).toBe("Permits");
+
+    rerender({ key: "2026-01-18" });
+    expect(result.current[0]).toBe("");
+    rerender({ key: "2026-01-11" });
+    expect(result.current[0]).toBe("Permits");
+
+    act(() => result.current[1](" "));
+    expect(localStorage.getItem("ttp_report_notes_2026-01-11")).toBeNull();
+  });
 });

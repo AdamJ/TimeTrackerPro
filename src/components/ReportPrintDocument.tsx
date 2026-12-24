@@ -1,6 +1,6 @@
 // src/components/ReportPrintDocument.tsx
 // Print-only report document: a standard header (report type title, client,
-// reporting period, author, and role) above the report body. SummaryOutput
+// reporting period, author, and role) above the report body. WrittenReport
 // mounts it in the print portal; public/print.css shows it and hides the rest
 // of the app, so Print / PDF produces just the templated report.
 

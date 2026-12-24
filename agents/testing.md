@@ -34,10 +34,12 @@ pnpm build
 | `src/utils/timeUtil.test.ts` | 9 | Time formatting |
 | `src/contexts/TimeTracking.test.tsx` | 47 | Day/task/archive lifecycle, checklist carry-over, project merge, client CRUD, **todo items** (add/toggle/delete/clearCompleted), **planned tasks** (add/update/delete/move/pull), **project CRUD** (add/update/delete/archive/restore/reset), **category CRUD**, **discardDay**, **adjustTaskTime**, **addBackdatedDay**, **archiveClient/restoreClient** (including active-project blocking guard) |
 | `src/services/dataService.test.ts` | 12 | `LocalStorageService` save/load for current day, archived days, clients |
-| `src/hooks/useReportStorage.test.ts` | 6 | Report storage hook |
-| `src/hooks/useReportSummary.test.ts` | 1 | Report summary hook |
+| `src/hooks/useReportStorage.test.ts` | 8 | Report and notes storage |
+| `src/hooks/useReportSummary.test.ts` | 8 | Writing a report, proxy error messages |
 | `src/components/PageLayout.test.tsx` | 8 | Children render, `setTitle`/`setActions` called, no inline heading/nav |
-| `src/components/SummaryOutput.test.tsx` | 7 | Summary output rendering |
+| `src/components/report/WrittenReport.test.tsx` | 14 | A written report: edit, copy/share, downloads, print |
+| `src/pages/Report.test.tsx` | 13 | Weekly Report page |
+| `src/utils/reportWeeks.test.ts` | 21 | Weeks, custom dates, names, hours |
 | `src/components/NewTaskForm.test.tsx` | 9 | Renders fields, submit calls `onSubmit` with correct args, empty-title validation, whitespace rejection, form clears after submit, cancel, FAB toggle |
 | `src/components/today/TodayCard.test.tsx` | 11 | Running task cover, log order, no-running-task state, details, edit, delete confirm flow (`onDelete` called with id), right-click menu, phone More menu |
 | `src/components/dateParsing.test.ts` | 10 | Date parsing utilities |

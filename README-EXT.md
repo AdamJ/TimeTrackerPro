@@ -232,7 +232,14 @@ Task descriptions support **GitHub Flavored Markdown (GFM)**:
 
 ### Weekly Report
 
-The **Report** page writes an AI summary for any week in the tone you choose (standup, client, retrospective, or the structured Full Report). Print / PDF prints **only the report**, as a templated document:
+The **Weekly Report** page writes a report for any week, or any custom dates, from your archived days. It opens on last week. Press the week's name to see every week with its hours and the reports already written for it.
+
+- **Four kinds, as tabs**: Team update, Client update, Reflection, and Full report. A check mark means it's written, and the tab opens it.
+- **What goes in it**: before writing, the page lists the projects, hours, and tasks the report draws from. Breaks, lunch, personal, and admin time are left out. Pick one project to write about it alone.
+- **Notes for this week**: time entries don't show blockers or plans, so add them here. Every kind uses them.
+- **Edit and Write again**: edits save as you type. Writing again keeps the earlier version until you leave the week, and Undo brings it back.
+
+Reports and notes stay on the device they were written on. **Print or PDF** prints **only the report**, as a templated document:
 
 - A standard header: the report type as the title (for example "Weekly Client Update"), the client the report is for, the reporting period, and the author with their role. Author name and title are set in **Settings → Reports**; the client comes from the selected project or the week's tasks.
 - The report body (Overview, What was done, Strategic insights, Challenges, Up next) in normal flow, so multi-page reports paginate instead of clipping.
@@ -418,8 +425,8 @@ const service = createDataService(isAuthenticated);
 - `useAuth()` — authentication state and methods
 - `useTimeTracking()` — time tracking state and operations
 - `useLongPress()` — 500 ms hold detector for touch context menus
-- `useReportStorage()` — persists and restores generated AI report summaries
-- `useReportSummary()` — calls Gemini API to generate weekly summaries, or a structured Full Report (JSON via `responseSchema`, rendered to Markdown)
+- `useReportStorage()` — the reports kept on this device, by week, project, and kind; `useReportNotes()` keeps the week's notes
+- `useReportSummary()` — `write()` calls the Gemini API for a report, or a structured Full report (JSON via `responseSchema`, rendered to Markdown), and `jobs` holds each report's writing or failed state
 
 #### 4. Dialog & Form Pattern
 
@@ -506,7 +513,6 @@ src/
 │   ├── PwaUpdatePrompt.tsx
 │   ├── StaleDayDialog.tsx
 │   ├── StartDayDialog.tsx
-│   ├── SummaryOutput.tsx
 │   ├── SyncStatus.tsx
 │   ├── TaskFormFields.tsx         # Title, description, category, project fields shared by both task forms
 │   ├── TaskEditDialog.tsx

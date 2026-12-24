@@ -31,7 +31,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 - When fixing a bug, add a regression test as part of the same change.
 - Verify version alignment between related dev tools (e.g., vitest + @vitest/coverage) when test errors appear.
 
-### Test File Inventory (~844 JS/TS tests across 79 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
+### Test File Inventory (~877 JS/TS tests across 82 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
 
 | File | Coverage |
 |---|---|
@@ -53,8 +53,8 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 | `src/services/supabaseService.test.ts` | Upsert-only bulk saves and single-row deletes, `saveCurrentDay` refusing tasks already archived (`CurrentDayArchivedError`), migration dropping a stale local day instead of re-uploading it, `recoverLocalCurrentDay` (no calls without a larger crash copy, uploads a larger one, clears an archived one), (`saveProjects`, `deleteProject`, `saveCategories`, `deleteCategory`, `saveTodos`), plus `getCurrentDay`/`saveCurrentDay`, `getArchivedDays` task pagination past the 1000-row PostgREST cap, `checkNewSchema` schema detection, and `migrateFromLocalStorage` (no-op/no-existing-data/client-name-reconcile/error-swallow paths) |
 | `src/services/localStorageService/recovery.test.ts` | Listing/summarizing/restoring localStorage schema-mismatch backups and full-snapshot disk backups |
 | `src/services/localStorageService/utils.test.ts` | Versioned read/write helpers, stale-key backup, write-failure notification |
-| `src/hooks/useReportStorage.test.ts` | Report storage hook |
-| `src/hooks/useReportSummary.test.ts` | Report summary hook, Full Report JSON request and Markdown rendering, malformed-JSON error |
+| `src/hooks/useReportStorage.test.ts` | Reports from earlier versions still open, save/replace/remove, out-of-room fallback, written kinds per week, old custom-date reports moved to their new key, notes per week |
+| `src/hooks/useReportSummary.test.ts` | `write`: Full Report JSON request and Markdown rendering, malformed-JSON error, notes in the shorter kinds, separate state per report; proxy error messages |
 | `src/utils/reportUtils.fullReport.test.ts` | Full Report prompt/context, notes cap, `parseFullReport`, `getProjectHours`, `buildFullReportMarkdown`, `stripReportTitleBlock` |
 | `src/lib/reportProfile.test.ts` | Report author/context read from auth metadata, email fallback, `updateUser` skipped when unchanged |
 | `src/hooks/useBackgroundNotificationSetting.test.ts` | Background timer notification setting persistence |
@@ -71,7 +71,10 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 | `src/components/AppSidebar.test.tsx` | Sidebar: one group of pages in order, only the current one marked, Weekly Report signed in only, running task on other pages and its hidden states, search and collapse with links still named, save when pressed, not rendered on phones |
 | `src/components/MobileNav.test.tsx` | Phone tab bar: four pages plus More, More's contents by sign-in state, closes on navigation and on the first Escape (focus back on More), closes before search or sign in opens, sign-out confirmation opens over it, running task strip |
 | `src/components/PageLayout.test.tsx` | `PageLayout` renders children, delegates title/description/actions to context |
-| `src/components/SummaryOutput.test.tsx` | Summary output rendering, .txt/.md downloads, `defaultMode`, print copy mounted in `<body>` only while printing, templated print document (header, title-block stripping, `document.title`, `beforeprint`) |
+| `src/components/report/WrittenReport.test.tsx` | Saved time and out-of-room message, edits saved on Done, after a pause, and on leaving, delete, .txt/.md downloads, copy/share, print copy mounted in `<body>` only while printing with the standard header, title-block stripping, `document.title`, `beforeprint` |
+| `src/pages/Report.test.tsx` | Weekly Report page: opens on last week, Previous works on the first press, week menu, custom dates and their errors, no tracked time, writing with notes and focus after it, tabs opening saved reports, one project, Undo after Write again, failed write keeps the report, delete, signed out, empty and loading states |
+| `src/utils/reportWeeks.test.ts` | Neighbor weeks, custom dates in the local time zone (runs as New York), storage keys, week names, work hours, ridge stops by day/week/month/year, reading "Time by project" back out of a report |
+| `src/utils/weekRidge.test.ts` | Summit spacing and height, layers start and end on the ground |
 | `src/components/NewTaskForm.test.tsx` | Form render, submit, validation (error linked to the title, focus returns to it), Enter submits, labelled description, dialog name/description and Escape, cancel, FAB toggle |
 | `src/components/PlannedTaskDialog.test.tsx` | Planned-task create/edit dialog: same shell and fields as Start New Task, inline title error instead of a disabled button, created in the column's status, Enter submits, Save Changes only when something changed, cancel/Escape |
 | `src/components/FormDialog.test.tsx` | Shared form shell: named/described modal dialog, `noValidate` form that fills the panel, submit via button or Enter, Cancel/Escape, `submitDisabled`, submitting state, buttons keep focus in the field (no blur-validation layout shift), focus back on the opener after closing |
@@ -274,6 +277,9 @@ export const MyComponent = () => {
 | `src/utils/archiveDraft.ts` | What the day editor holds while editing (`DayDraft`), and the pure functions around it: `getChangeCount`, `getTaskChanges`, `getDraftErrors`, and `buildDayUpdate`, which turns the draft into one update. Fields that weren't changed keep their exact saved value |
 | `src/utils/archiveUtils.ts` | Archive months, date ranges, weeks (`groupByWeek`), and the day strip's blocks |
 | `src/styles/archive.css` | The look of the Archive page and its editor. The sheet and lines come from `tasks.css` |
+| `src/pages/Report.tsx`, `src/components/report/` | `/report`: `WeekCover` (week, menu, ridge) over `WeekReports` (kinds as tabs, project, notes, writing, Undo; mount it anew per week), which shows `WrittenReport` once there is one |
+| `src/utils/reportWeeks.ts` | `REPORT_KINDS` (names for each `ReportTone`), neighbor weeks, custom dates (`getRangeWeek`), `getReportKey`, work hours, ridge stops, `splitReportHours`. Pure ridge geometry is in `src/utils/weekRidge.ts` |
+| `src/styles/report.css` | The look of the Weekly Report page. Layout follows the sheet's width (container queries). The sheet comes from `tasks.css` |
 | `src/services/localStorageService/recovery.ts` | Lists/previews/restores localStorage schema-mismatch backup keys and desktop (Tauri) disk-backup snapshots; the read side of the write-only backup safety nets |
 | `src/hooks/useDataRecovery.ts`                | Unifies browser (`recovery.ts`) and desktop (`useElectronBackup`'s `listDiskBackups`/`readDiskBackup`, Tauri-backed) backup sources behind one list/preview/restore API |
 | `src/components/DataRecoveryDialog.tsx`       | Settings → "Data Recovery" (guest mode only): lists backups, previews entity-count diffs against current state, restores and reloads |
@@ -323,12 +329,15 @@ export const MyComponent = () => {
 - Task board `groupBy: "initiative"` (in `useTaskBoardView`, localStorage only) passes `groups` to `KanbanColumn`; grouping is by `resolveTaskInitiative`, so dangling links land in "No initiative".
 - `InitiativeDialog` has a required Project field (`projectId` prop only presets it in add mode); it is disabled in edit mode because linked board tasks belong to the initiative's project.
 
-## Weekly Report: Full Report tone
+## Weekly Report
 
-- `ReportTone` includes `"report"` (Full Report). `useReportSummary.generate(week, "report", todos, { context, notes, meta })` sends `responseMimeType: "application/json"` + `FULL_REPORT_RESPONSE_SCHEMA` in `generationConfig` (forwarded untouched by `ai-proxy`), validates with `parseFullReport`, and stores Markdown from `buildFullReportMarkdown`, so saving, editing, and export reuse the summary path. Hours come from `getProjectHours`, never the model.
+- Reports are localStorage only: `ttp_report_<key>_<tone>`, where `getReportKey` gives the week's Sunday (`2026-12-13`), or `<from>_to_<to>` for custom dates, plus `_<project>`. Don't change these keys without moving what is stored; `adoptOldRangeReports` does that for old custom-date reports.
+- Parse picked dates with `parseLocalDate` (see `getRangeWeek`), never `new Date("YYYY-MM-DD")`, which is UTC and lands a day early in the Americas.
+- `useReportSummary().write` returns the text and saves nothing, so a failed write leaves the saved report alone. `WeekReports` keeps the replaced version for Undo until the week changes.
+- `ReportTone` includes `"report"` (Full Report). `write(id, { week, tone: "report", todos, notes, fullReport: { context, meta, initiatives } })` sends `responseMimeType: "application/json"` + `FULL_REPORT_RESPONSE_SCHEMA` in `generationConfig` (forwarded untouched by `ai-proxy`), validates with `parseFullReport`, and stores Markdown from `buildFullReportMarkdown`, so saving, editing, and export reuse the summary path. Hours come from `getProjectHours`, never the model.
 - Report author (name, job title) and per-project report contexts live in Supabase auth `user_metadata` (`report_author_name`, `report_author_title`, `report_project_contexts` keyed by project id) via `src/lib/reportProfile.ts`. No table or schema change; reads come with the session; writes are one `auth.updateUser` and are skipped when unchanged. Signed in only.
-- Full Report notes are localStorage only (`ttp_report_notes_<weekKey>[_<project>]`), cleared with the other `ttp_report_*` keys.
-- Print / PDF: `SummaryOutput` portals a templated print document into `<body>` only while printing — `ReportPrintDocument` renders a standard header (report type title, client, period, author, role) above the report body, with the generated `# Title`/meta block stripped via `stripReportTitleBlock` so the header is the only title. `public/print.css` hides every other body child under `print-summary-mode`. Browser print shortcuts (`beforeprint`) mount the same document, and `document.title` is set to "Title — Client — Period" so the saved PDF is named. `printMeta` comes from `Report.tsx` (`TONE_PRINT_TITLES`, `resolveReportClient`, report profile).
+- Notes go into every kind of report and are localStorage only (`ttp_report_notes_<weekKey>[_<project>]`), cleared with the other `ttp_report_*` keys.
+- Print / PDF: `WrittenReport` portals a templated print document into `<body>` only while printing — `ReportPrintDocument` renders a standard header (report type title, client, period, author, role) above the report body, with the generated `# Title`/meta block stripped via `stripReportTitleBlock` so the header is the only title. `public/print.css` hides every other body child under `print-summary-mode`. Browser print shortcuts (`beforeprint`) mount the same document, and `document.title` is set to "Title — Client — Period" so the saved PDF is named. `printMeta` comes from `WeekReports` (`REPORT_KINDS`, `resolveReportClient`, report profile).
 
 ## Client Management
 
