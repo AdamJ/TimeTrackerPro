@@ -2,16 +2,20 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ProjectDialog } from "@/components/ProjectDialog";
+import { toast } from "@/hooks/use-toast";
 
 const addProject = vi.fn((data: object) => ({ id: "new-project", ...data }));
 const updateProject = vi.fn();
 const addClient = vi.fn();
 const persistClient = vi.fn(async () => true);
-const forceSyncToDatabase = vi.fn(async () => undefined);
+const forceSyncToDatabase = vi.fn(async () => true);
+const projects = [{ id: "p1", name: "Website" }, { id: "p2", name: "Intranet", archived: true }];
 const clients = [{ id: "cl1", name: "Acme", archived: false, createdAt: "2026-01-01T00:00:00.000Z" }];
 
 vi.mock("@/hooks/useTimeTracking", () => ({
-  useTimeTracking: () => ({ clients, addClient, persistClient, addProject, updateProject, forceSyncToDatabase }),
+  useTimeTracking: () => ({
+    projects, clients, addClient, persistClient, addProject, updateProject, forceSyncToDatabase,
+  }),
 }));
 vi.mock("@/hooks/use-toast", () => ({ toast: vi.fn() }));
 
@@ -84,6 +88,30 @@ describe("ProjectDialog", () => {
     await user.click(screen.getByRole("button", { name: "Save Changes" }));
 
     await waitFor(() => expect(updateProject).toHaveBeenCalledWith("p1", expect.objectContaining({ name: "Website", hourlyRate: 120 })));
+  });
+
+  it("won't take a name another project already has, archived ones included", async () => {
+    const user = userEvent.setup();
+    render(<ProjectDialog open onOpenChange={vi.fn()} mode="edit" project={project} />);
+
+    const name = screen.getByLabelText(/project name/i);
+    await user.clear(name);
+    await user.type(name, "intranet");
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    expect(await screen.findByText("Another project already has this name")).toBeInTheDocument();
+    expect(name).toHaveFocus();
+    expect(updateProject).not.toHaveBeenCalled();
+  });
+
+  it("says when the change didn't reach the account", async () => {
+    forceSyncToDatabase.mockResolvedValueOnce(false);
+    const user = userEvent.setup();
+    render(<ProjectDialog open onOpenChange={vi.fn()} mode="edit" project={project} />);
+
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Not everything was saved" })));
   });
 
   it("Enter in the new-client field adds the client instead of submitting the project form", async () => {

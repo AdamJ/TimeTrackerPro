@@ -31,7 +31,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 - When fixing a bug, add a regression test as part of the same change.
 - Verify version alignment between related dev tools (e.g., vitest + @vitest/coverage) when test errors appear.
 
-### Test File Inventory (~929 JS/TS tests across 84 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
+### Test File Inventory (~943 JS/TS tests across 85 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
 
 | File | Coverage |
 |---|---|
@@ -49,6 +49,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 | `src/contexts/TimeTrackingContext.forceSync.test.tsx` | `forceSyncToDatabase` behavior, and a client that can't be saved: reported, and the rest still loads |
 | `src/contexts/TimeTrackingContext.guestMigration.test.tsx` | Full guest migration only on the first signed-in load per account (and after guest use), later loads only recover the current-day crash copy with no extra reads, failed migration retried |
 | `src/contexts/TimeTrackingContext.crossDevice.test.tsx` | Signed-in cross-device reconcile: no Unfinished Work Day prompt for a day archived elsewhere, Discard deletes nothing once the server has moved on, a local day that never reached the server is kept |
+| `src/contexts/TimeTrackingContext.rename.test.tsx` | A renamed project or client on its past, open, and board tasks, revenue and invoices unchanged, projects saved before timed tasks, projects that share a name kept apart |
 | `src/services/dataService.test.ts` | `LocalStorageService` save/load round-trips |
 | `src/services/supabaseService.test.ts` | Upsert-only bulk saves and single-row deletes, `saveCurrentDay` refusing tasks already archived (`CurrentDayArchivedError`), migration dropping a stale local day instead of re-uploading it, `recoverLocalCurrentDay` (no calls without a larger crash copy, uploads a larger one, clears an archived one), archived projects saved and read back with a fallback for a missing column, (`saveProjects`, `deleteProject`, `saveCategories`, `deleteCategory`, `saveTodos`), plus `getCurrentDay`/`saveCurrentDay`, `getArchivedDays` task pagination past the 1000-row PostgREST cap, `checkNewSchema` schema detection, and `migrateFromLocalStorage` (no-op/no-existing-data/client-name-reconcile/error-swallow paths) |
 | `src/services/localStorageService/recovery.test.ts` | Listing/summarizing/restoring localStorage schema-mismatch backups and full-snapshot disk backups |
@@ -347,6 +348,12 @@ export const MyComponent = () => {
 - Notes go into every kind of report and are localStorage only (`ttp_report_notes_<weekKey>[_<project>]`), cleared with the other `ttp_report_*` keys.
 - Print / PDF: `WrittenReport` portals a templated print document into `<body>` only while printing — `ReportPrintDocument` renders a standard header (report type title, client, period, author, role) above the report body, with the generated `# Title`/meta block stripped via `stripReportTitleBlock` so the header is the only title. `public/print.css` hides every other body child under `print-summary-mode`. Browser print shortcuts (`beforeprint`) mount the same document, and `document.title` is set to "Title — Client — Period" so the saved PDF is named. `printMeta` comes from `WeekReports` (`REPORT_KINDS`, `resolveReportClient`, report profile).
 
+## Renaming Projects and Clients
+
+- Tasks, archived tasks, and board tasks store their project and client by **name**, and revenue, exports, and invoices look them up by it. `updateProject` with a new `name`, and `renameClientEverywhere`, rename them in state; the caller saves with `forceSyncToDatabase()`. Never change these names any other way.
+- `forceSyncToDatabase` saves projects before timed tasks, because `project_id` is looked up by name in the saved projects. It reads `archivedDaysRef`, so it can run right after a rename.
+- Check `isNameTaken` (`src/utils/settingsUtils.ts`) before saving a name: two projects or clients that share one can't be told apart afterwards.
+
 ## Client Management
 
 Clients are a managed entity (added in the client-management feature) that backs the project form's client dropdown.
@@ -356,7 +363,7 @@ Clients are a managed entity (added in the client-management feature) that backs
 - **Seeding/reconcile guard**: on every load the context init block reconciles the client list against the unique `client` name strings on `projects` — any project client name not already present (active or archived) is appended as an active client and the list is saved. Idempotent; covers both first run and clients introduced later (e.g. CSV import). Silent, runs in-app only.
 - **`archived` on `Project`**: stored in Supabase as `projects.archived` (`20261224_project_archived.sql`; `saveProjects` retries once without it when the column is missing, like `initiative_id`). Optional field, normalized at load time with `project.archived ?? false` so legacy projects need no migration. Project archiving was introduced **as part of this feature to support the client archive guard** (a client cannot be archived while it still owns active projects) rather than as a standalone feature.
 - **Context methods**: `clients`, `addClient(data)`, `updateClient(id, data) → Client | null`, `archiveClient(id) → string | null` (returns an error message naming blocking active projects, or `null` on success), `restoreClient(id)`, `archiveProject(id)`, `restoreProject(id)`. Project methods don't auto-save — consumers call `forceSyncToDatabase()` (same pattern as `addProject`).
-- **Edit flow**: `updateClient(id, data)` merges partial data into the existing client (preserves `id`, `createdAt`, `archived`), updates `clientsRef.current` + `setClients`, returns the updated `Client`. Caller then calls `persistClient(updated)` — same single-row upsert path as add (**1** Supabase call). A new name is also written to the client's projects (they store `client` by name), followed by one `forceSyncToDatabase()`.
+- **Edit flow**: `updateClient(id, data)` merges partial data into the existing client (preserves `id`, `createdAt`, `archived`), updates `clientsRef.current` + `setClients`, returns the updated `Client`. Caller then calls `persistClient(updated)` — same single-row upsert path as add (**1** Supabase call). A new name also goes to the client's projects and tasks through `renameClientEverywhere(from, to)`, followed by one `forceSyncToDatabase()`.
 - **Client persistence**: to minimize Supabase calls, clients are **not** part of `forceSyncToDatabase`'s bulk save. The three client mutations keep a `clientsRef` in sync synchronously, and consumers persist explicitly (both persist methods resolve to `false` on failure; say so and undo the change):
   - **Add/Edit** both use `persistClient(client)` → `dataService.upsertClient` — a single-row upsert (**1** Supabase call). `addClient(data)` returns the created `Client` (or `null` if name blank); `updateClient(id, data)` returns the updated `Client` (or `null` if not found).
   - **Archive/restore** use `persistClients()` → `dataService.saveClients` — the full-list reconcile (select-missing + upsert = **2** calls).

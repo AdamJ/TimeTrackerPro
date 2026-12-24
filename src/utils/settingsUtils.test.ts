@@ -7,6 +7,7 @@ import {
   getInvoiceClients,
   getSafeUrl,
   groupProjectsByClient,
+  isNameTaken,
 } from "@/utils/settingsUtils";
 
 const project = (name: string, client: string, more: Partial<Project> = {}): Project => ({
@@ -96,5 +97,19 @@ describe("getSafeUrl", () => {
     expect(getSafeUrl("javascript:alert(1)")).toBeUndefined();
     expect(getSafeUrl("example")).toBeUndefined();
     expect(getSafeUrl()).toBeUndefined();
+  });
+});
+
+describe("isNameTaken", () => {
+  const items = [project("Site", "Acme"), project("Shop", "Acme", { archived: true })];
+
+  it("ignores case and spaces around the name, and counts archived ones", () => {
+    expect(isNameTaken(items, " site ")).toBe(true);
+    expect(isNameTaken(items, "SHOP")).toBe(true);
+    expect(isNameTaken(items, "Blog")).toBe(false);
+  });
+
+  it("lets a project keep its own name", () => {
+    expect(isNameTaken(items, "SITE", "Site")).toBe(false);
   });
 });

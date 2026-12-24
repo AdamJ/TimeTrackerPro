@@ -19,6 +19,7 @@ import { ResponsiveSelect } from "@/components/ui/responsive-select";
 import { Project } from "@/contexts/TimeTrackingContext";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
 import { toast } from "@/hooks/use-toast";
+import { isNameTaken } from "@/utils/settingsUtils";
 import { useAuth } from "@/hooks/useAuth";
 import { getReportProfile, saveProjectReportContext } from "@/lib/reportProfile";
 import {
@@ -55,6 +56,8 @@ const projectFormSchema = z.object({
   reportContext: z.string(),
 });
 
+const NAME_TAKEN_MESSAGE = "Another project already has this name";
+
 type ProjectFormValues = z.infer<typeof projectFormSchema>;
 
 const defaultFormValues: ProjectFormValues = {
@@ -74,6 +77,7 @@ export const ProjectDialog: React.FC<ProjectDialogProps> = ({
   defaultClient = "",
 }) => {
   const {
+    projects,
     clients,
     addClient,
     persistClient,
@@ -129,6 +133,11 @@ export const ProjectDialog: React.FC<ProjectDialogProps> = ({
   };
 
   const onSubmit = async (values: ProjectFormValues) => {
+    // Tasks find their project by name, so two can't share one.
+    if (values.name !== project?.name && isNameTaken(projects, values.name, project?.id)) {
+      form.setError("name", { message: NAME_TAKEN_MESSAGE }, { shouldFocus: true });
+      return;
+    }
     const data = {
       name: values.name,
       client: values.client,
@@ -154,7 +163,13 @@ export const ProjectDialog: React.FC<ProjectDialogProps> = ({
         });
       }
 
-      await forceSyncToDatabase();
+      if ((await forceSyncToDatabase()) === false) {
+        toast({
+          title: "Not everything was saved",
+          description: "Your changes are still here. Check your connection, then save again from the sidebar.",
+          variant: "destructive",
+        });
+      }
 
       // Report context lives in the account profile, not the projects table.
       // One auth call, and only when the value changed.

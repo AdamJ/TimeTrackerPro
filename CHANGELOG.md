@@ -182,6 +182,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Renaming a project or client no longer cuts its past work loose.** Tasks store the names of their project and client, so after a rename, past tasks showed no revenue and invoices missed them. Past tasks, today's tasks, board tasks, and saved reports now follow the new name. Two projects, or two clients, can't be given the same name any more, and a rename that doesn't reach the account says so. No new Supabase calls and no schema changes
+  — `src/contexts/TimeTrackingContext.tsx` (`updateProject`, `renameClientEverywhere`, `forceSyncToDatabase` saves projects before timed tasks), `src/components/{ProjectDialog,ClientDialog}.tsx`, `src/hooks/useReportStorage.ts` (`renameReportProject`), `src/utils/settingsUtils.ts` (`isNameTaken`)
 - Archived projects stay archived when you're signed in, on every device. The database had no field for it, so they came back as active. **Run `supabase/migrations/20261224_project_archived.sql` on existing Supabase projects**; until then projects keep saving without it. No extra Supabase calls
   — `src/services/supabaseService.ts`, `supabase/schema.sql`, `supabase/migrations/20261224_project_archived.sql` (new)
 - Two Supabase migrations the docs name were ignored by Git and never in the repository: initiative start dates and board task links. Both are now included, and new databases get the client address and contact columns

@@ -7,16 +7,17 @@ import { toast } from "@/hooks/use-toast";
 const addClient = vi.fn();
 const updateClient = vi.fn();
 const persistClient = vi.fn(async () => true);
-const updateProject = vi.fn();
+const renameClientEverywhere = vi.fn(() => true);
 const forceSyncToDatabase = vi.fn(async () => true);
-const projects = [
-  { id: "p1", name: "Site", client: "Acme", color: "#000" },
-  { id: "p2", name: "Shop", client: "Acme", color: "#000", archived: true },
-  { id: "p3", name: "Other", client: "Globex", color: "#000" },
+const clients = [
+  { id: "cl1", name: "Acme" },
+  { id: "cl2", name: "Initech", archived: true },
 ];
 
 vi.mock("@/hooks/useTimeTracking", () => ({
-  useTimeTracking: () => ({ projects, addClient, updateClient, persistClient, updateProject, forceSyncToDatabase }),
+  useTimeTracking: () => ({
+    clients, addClient, updateClient, persistClient, renameClientEverywhere, forceSyncToDatabase,
+  }),
 }));
 vi.mock("@/hooks/use-toast", () => ({ toast: vi.fn() }));
 
@@ -86,7 +87,7 @@ describe("ClientDialog", () => {
   });
 
   // Projects used to keep the old name, which brought the old client back on the next load.
-  it("renames the client on its projects too, and saves them once", async () => {
+  it("renames the client on its projects and tasks too, and saves them once", async () => {
     const user = userEvent.setup();
     render(<ClientDialog open onOpenChange={vi.fn()} mode="edit" client={client} />);
 
@@ -95,10 +96,46 @@ describe("ClientDialog", () => {
     await user.click(screen.getByRole("button", { name: "Save Changes" }));
 
     await waitFor(() => expect(forceSyncToDatabase).toHaveBeenCalledOnce());
-    expect(updateProject.mock.calls).toEqual([
-      ["p1", { client: "Acme Works" }],
-      ["p2", { client: "Acme Works" }],
-    ]);
+    expect(renameClientEverywhere.mock.calls).toEqual([["Acme", "Acme Works"]]);
+  });
+
+  it("says when the new name didn't reach the client's projects and tasks", async () => {
+    forceSyncToDatabase.mockResolvedValueOnce(false);
+    const user = userEvent.setup();
+    render(<ClientDialog open onOpenChange={vi.fn()} mode="edit" client={client} />);
+
+    await user.type(screen.getByLabelText(/client name/i), " Works");
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() => expect(toast).toHaveBeenCalledOnce());
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Not everything was saved" }));
+  });
+
+  it("doesn't save again when nothing uses the old name", async () => {
+    renameClientEverywhere.mockReturnValueOnce(false);
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    render(<ClientDialog open onOpenChange={onOpenChange} mode="edit" client={client} />);
+
+    await user.type(screen.getByLabelText(/client name/i), " Works");
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(forceSyncToDatabase).not.toHaveBeenCalled();
+  });
+
+  it("won't take a name another client already has, archived ones included", async () => {
+    const user = userEvent.setup();
+    render(<ClientDialog open onOpenChange={vi.fn()} mode="edit" client={client} />);
+
+    const name = screen.getByLabelText(/client name/i);
+    await user.clear(name);
+    await user.type(name, "initech");
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    expect(await screen.findByText("Another client already has this name")).toBeInTheDocument();
+    expect(name).toHaveFocus();
+    expect(updateClient).not.toHaveBeenCalled();
   });
 
   it("leaves projects alone when the name stays the same", async () => {
@@ -109,7 +146,7 @@ describe("ClientDialog", () => {
     await user.click(screen.getByRole("button", { name: "Save Changes" }));
 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
-    expect(updateProject).not.toHaveBeenCalled();
+    expect(renameClientEverywhere).not.toHaveBeenCalled();
     expect(forceSyncToDatabase).not.toHaveBeenCalled();
   });
 
@@ -127,7 +164,7 @@ describe("ClientDialog", () => {
       expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Client not saved", variant: "destructive" }))
     );
     expect(updateClient).toHaveBeenLastCalledWith("cl1", { name: "Acme", contactEmail: "a@acme.test" });
-    expect(updateProject).not.toHaveBeenCalled();
+    expect(renameClientEverywhere).not.toHaveBeenCalled();
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(screen.getByLabelText(/client name/i)).toHaveValue("Acme Works");
   });

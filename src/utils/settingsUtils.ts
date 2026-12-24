@@ -120,3 +120,9 @@ export function downloadFile(content: string, name: string, type: string): void 
   link.remove();
   URL.revokeObjectURL(url);
 }
+
+/** Whether another project or client, archived ones included, already goes by this name. */
+export function isNameTaken(items: { id: string; name: string }[], name: string, ownId?: string): boolean {
+  const wanted = name.trim().toLowerCase();
+  return items.some((item) => item.id !== ownId && item.name.trim().toLowerCase() === wanted);
+}
