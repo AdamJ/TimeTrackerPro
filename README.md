@@ -30,7 +30,7 @@ A Progressive Web App (PWA) for time tracking built with React, TypeScript, and 
 - **No Account Required** — full functionality with local storage; optional cloud sync via Supabase
 - **Self-Hosted SQL Backend** — optionally run against your own PostgreSQL or MySQL database instead of Supabase or local storage (see [docs/SQL_BACKEND.md](docs/SQL_BACKEND.md))
 - **Project Planning View** — set a goal, status, optional start date, and deadline (date or quarter) for initiatives scoped to a project, visualized as a Roadmap-style timeline
-- **Initiatives** — plan initiatives for any project from one page, with a table or roadmap timeline view filtered by timeframe, and hours by week per initiative; group the Task board by initiative; link board tasks to them, then see each initiative's task progress, hours, deadline, and risk, how much tracked time counts toward an initiative, and where the rest went; the Full Report groups work by your initiatives too
+- **Initiatives** — plan initiatives for any project from one page, with a list (progress drawn as a trail to a flag) or timeline view filtered by timeframe, and hours by week per initiative; group the Task board by initiative; link board tasks to them, then see each initiative's task progress, hours, deadline, and risk, how much tracked time counts toward an initiative, and where the rest went; the Full Report groups work by your initiatives too
 - **Mobile-First Interface** — every form and dialog goes full screen on phones and stays above the on-screen keyboard, the Task Board shows one status column at a time with swipeable tabs, the bottom tab bar respects notches and home indicators, and buttons and fields get 44px touch targets on touch devices
 - **PWA** — installable on desktop/mobile
 
@@ -144,7 +144,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the full history of changes.
 - **One form pattern** — task, project, client, category, and initiative forms share a single modal `FormDialog` (replacing the mix of side sheets and dialogs), with inline validation, actionable button labels, and first-tap-safe submit buttons
 - **Guest mode without Supabase credentials** — the app now starts with no `VITE_SUPABASE_*` variables instead of rendering a blank page
 - **Security and sign-in hardening** — self-hosted SQL API locked to loopback with an optional bearer token, a rate-limited AI proxy, security headers for the web build, and a keep-or-remove choice at sign-out
-- **Project planning view** — per-project goal/start/deadline/status "Initiatives" shown on a GitHub-Projects-style Roadmap timeline (status swimlanes, month-scale header, "Today" line)
+- **Project planning view** — per-project goal/start/deadline/status "Initiatives" shown on a GitHub-Projects-style Roadmap timeline (every project on the same months, "Today" line)
 - **Keyboard shortcuts** — global `N`/`Cmd/Ctrl+S`/`Cmd/Ctrl+K` shortcuts and a `?` help dialog in the web/PWA build, plus native `Cmd/Ctrl+N`/`Cmd/Ctrl+S`/`Cmd/Ctrl+K` menu accelerators in the Tauri desktop build
 - **Guest-mode data durability** — schema-mismatch backups, write-failure toasts, undo for hard deletes, Tauri desktop disk-based backup snapshots (independent of `localStorage`, including a final flush on app quit), and an in-app "Data Recovery" UI in Settings to preview and restore those backups
 - **Self-hosted SQL backend** — opt-in PostgreSQL/MySQL support via a small REST API (`server/`), alongside the existing Supabase and local storage modes

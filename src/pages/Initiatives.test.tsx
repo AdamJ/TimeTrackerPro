@@ -64,11 +64,6 @@ vi.mock("@/hooks/usePageTitle", () => ({
     },
   }),
 }));
-vi.mock("@/components/InitiativeTimeline", () => ({
-  InitiativeTimeline: ({ initiatives: list }: { initiatives: Initiative[] }) => (
-    <ul aria-label="timeline">{list.map((i) => <li key={i.id}>{i.name}</li>)}</ul>
-  ),
-}));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 
 const LocationProbe = () => {
@@ -107,13 +102,24 @@ describe("Initiatives page", () => {
     expect(within(summary).getByText("2h of 3h")).toBeInTheDocument();
   });
 
-  it("lists each initiative with an accessible task progress bar and a risk reason", () => {
-    renderPage();
-    const bars = screen.getAllByRole("progressbar", { name: "Launch site: 1 of 2 tasks done" });
-    expect(bars.length).toBeGreaterThan(0);
-    expect(bars[0]).toHaveAttribute("aria-valuenow", "50");
-    expect(screen.getAllByText("At risk: Has blocked tasks").length).toBeGreaterThan(0);
-    expect(screen.getAllByRole("button", { name: "Launch site" }).length).toBeGreaterThan(0);
+  it("lists each initiative with its progress and risk in words", () => {
+    const { container } = renderPage();
+    const row = within(screen.getByRole("list", { name: "Initiatives" })).getByRole("listitem");
+    expect(within(row).getByRole("heading", { name: "Launch site" })).toBeInTheDocument();
+    expect(row).toHaveTextContent("Website, in progress");
+    expect(row).toHaveTextContent("1 of 2 tasks done, 1 blocked");
+    expect(row).toHaveTextContent("At risk: has blocked tasks");
+    expect(row).toHaveTextContent("Deadline: Mar 31, 2027, 105 days left");
+    expect(row).toHaveTextContent("Tracked this month: 2h, 2h total");
+    // The trail repeats the counts, so screen readers skip it.
+    expect(container.querySelector('[data-slot="initiative-trail"]')).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("says so instead of drawing a trail when no tasks are linked", () => {
+    state = { ...state, plannedTasks: [] };
+    const { container } = renderPage();
+    expect(screen.getByText("No tasks linked yet")).toBeInTheDocument();
+    expect(container.querySelector('[data-slot="initiative-trail"]')).toBeNull();
   });
 
   it("opens the initiative's details and edits it from there", async () => {
@@ -164,7 +170,7 @@ describe("Initiatives page", () => {
     expect(screen.getByTestId("location")).toHaveTextContent("/initiatives?view=timeline");
     const group = screen.getByRole("region", { name: "Website timeline" });
     expect(within(group).getByRole("heading", { name: "Website" })).toBeInTheDocument();
-    expect(within(group).getByRole("list", { name: "timeline" })).toHaveTextContent("Launch site");
+    expect(within(group).getByRole("button", { name: "Launch site" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "App timeline" })).not.toBeInTheDocument();
   });
 
@@ -183,8 +189,18 @@ describe("Initiatives page", () => {
   it("shows unplanned time grouped by project", () => {
     renderPage();
     const unplanned = screen.getByRole("region", { name: "Unplanned time" });
-    expect(within(unplanned).getByRole("cell", { name: "App" })).toBeInTheDocument();
-    expect(within(unplanned).getByRole("cell", { name: "1h" })).toBeInTheDocument();
+    expect(unplanned).toHaveTextContent("1h tracked this month doesn't count toward an initiative.");
+    expect(within(unplanned).getByRole("listitem")).toHaveTextContent("App 1h");
+  });
+
+  it("tells apart no unplanned time and no time at all", () => {
+    state = { ...state, archivedDays: [{ ...archivedDays[0], tasks: [archivedDays[0].tasks[0]] }] };
+    renderPage();
+    expect(screen.getByText("Everything tracked this month counts toward an initiative.")).toBeInTheDocument();
+    cleanup();
+    state = { ...state, archivedDays: [] };
+    renderPage();
+    expect(screen.getByText("No time tracked this month.")).toBeInTheDocument();
   });
 
   it("shows an empty state with no initiatives", () => {
@@ -213,7 +229,7 @@ describe("Initiatives page", () => {
     expect(screen.getByRole("region", { name: "Website timeline" })).toBeInTheDocument();
   });
 
-  it("hides the timeframe control in the table view", () => {
+  it("hides the timeframe control in the list view", () => {
     renderPage();
     expect(screen.queryByLabelText("Timeline timeframe")).not.toBeInTheDocument();
   });

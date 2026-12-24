@@ -153,9 +153,9 @@ Projects enable automatic revenue calculation, per-client invoice exports, and a
 
 The page has a **Table** and a **Timeline** view, and filters for a range (this week, this month, this quarter, or all time) and a project. The project and view are part of the page address, so you can bookmark a project's timeline.
 
-- Summary cards show the time tracked in the range, the share of it on tasks linked to an initiative, active initiatives, and initiatives at risk.
-- **Table** lists each initiative with its project, status, deadline and days left, linked tasks done out of total, hours in the range, and hours all time. An **At risk** badge names the reason: past its deadline, has a blocked task, or due within 14 days with under half its tasks done. Done initiatives are never at risk. Phones show stacked cards.
-- **Timeline** groups initiatives into collapsible, status-grouped swimlanes on a month-scale window with a "Today" line. A **timeframe** control picks the window: this quarter, 6 months (last month through four ahead, the default), this year, or all dates (fitted to every initiative). Initiatives entirely outside the window are left off, with a count and a **Show all dates** link. Each bar spans from the initiative's start date (or its creation date) to its deadline, and each row shows how many linked tasks are done and the hours tracked on them. With **All projects** selected there is one timeline per project.
+- The figures at the top show the time tracked in the range, the share of it on tasks linked to an initiative, active initiatives, and initiatives at risk.
+- **List** shows each initiative with its project, status, deadline and days left, hours in the range, and hours all time. Its linked tasks are drawn as a trail to a flag: filled stops are done, open stops are still ahead, and a red sign marks blocked tasks. With more than 12 tasks, one marker shows how far along you are instead. The counts are always written below the trail. An **At risk** line names the reason: past its deadline, has a blocked task, or due within 14 days with under half its tasks done. Done initiatives are never at risk. When space is short, each initiative is stacked instead of in columns.
+- **Timeline** shows every project's initiatives against the same months, with a "Today" line. Each bar runs from start to deadline and fills to the share of tasks done; a bar that runs past the months shown is left open on that side. A **timeframe** control picks the window: this quarter, 6 months (last month through four ahead, the default), this year, or all dates (fitted to every initiative). Initiatives entirely outside the window are left off, with a count and a **Show all dates** link. Each bar spans from the initiative's start date (or its creation date) to its deadline, and each row shows how many linked tasks are done.
 - **Unplanned time** lists tracked time not linked to any initiative, grouped by project.
 
 Select an initiative's name (or its timeline row) to open its details: goal, deadline, risk, task progress, hours, and the Task board tasks linked to it, grouped by status. From there you can unlink a task, **Add task** (a new board task already linked), link existing open tasks from the same project (tasks you worked on during the initiative's dates are marked "Suggested" and listed first), or **Edit initiative**, where you can also delete it (undoable, like other deletes in the app). **Hours by week** lists the time tracked on linked tasks per week (weeks start Sunday, newest first; the last eight, with a link to show all).
@@ -486,7 +486,9 @@ src/
 │   ├── ExportDialog.tsx
 │   ├── FormDialog.tsx             # Shared shell for every create/edit form (modal, noValidate form, pinned footer)
 │   ├── InitiativeDialog.tsx       # Add/edit/delete dialog for a project's planning Initiatives
-│   ├── InitiativeTimeline.tsx     # Roadmap-style status swimlanes for a project's Initiatives
+│   ├── InitiativeList.tsx         # Initiatives list: one ruled sheet, stacked when narrow
+│   ├── InitiativeTimeline.tsx     # Every project's initiatives against the same months
+│   ├── InitiativeTrail.tsx        # Task progress drawn as a trail to a flag
 │   ├── InstallPrompt.tsx
 │   ├── KanbanBoard.tsx            # Kanban planning board
 │   ├── KanbanBoardControls.tsx    # View toggle and sort/filter bar above the board, backed by useTaskBoardView
@@ -548,7 +550,7 @@ src/
 │   ├── Index.tsx                 # Dashboard (start/end day, stats)
 │   ├── NotFound.tsx              # 404 page
 │   ├── ProjectList.tsx           # Project management
-│   ├── Initiatives.tsx           # Initiatives: create/edit, progress table, timeline, risk, unplanned time
+│   ├── Initiatives.tsx           # Initiatives: create/edit, list, timeline, risk, unplanned time
 │   ├── Report.tsx                # AI weekly summary
 │   ├── Settings.tsx              # App settings
 │   └── TaskList.tsx              # Active task list and NewTaskForm
@@ -561,6 +563,7 @@ src/
 │   ├── calculationUtils.ts       # Revenue and hours calculations
 │   ├── checklistUtils.ts         # GFM checklist extraction
 │   ├── exportUtils.ts            # CSV import/export
+│   ├── initiativeTrail.ts        # Trail geometry for initiative progress
 │   ├── initiativeUtils.ts        # Initiative start/deadline resolution (date/quarter) and local-date parsing
 │   ├── reportUtils.ts            # Report grouping and formatting
 │   └── timeUtil.ts               # Time formatting, 15-minute rounding, zero-floored `elapsedMs`, end-before-start check

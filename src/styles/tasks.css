@@ -1,5 +1,5 @@
 /* The Tasks page: the bar above it, the board, and the table, both drawn as one
-   ruled sheet. Change the tokens at the top first. Parts are selected by
+   ruled sheet. The Initiatives page uses the same sheet, lines, and switch. Change the tokens at the top first. Parts are selected by
    `data-slot`. This sits in the components layer, so a Tailwind utility on an
    element still wins. The colored category blaze is drawn in `today.css`. */
 
@@ -200,7 +200,7 @@
 
   /* In the table the line is drawn cell by cell. Every piece starts and ends at
      the same height, so they join up. */
-  :is([data-slot="task-item"], [data-slot="task-row"]):not(:last-child)::after,
+  :is([data-slot="task-item"], [data-slot="task-row"], [data-slot="initiative-row"]):not(:last-child)::after,
   [data-slot="task-table"] tbody tr:not(:last-child) > td::after {
     content: "";
     position: absolute;
@@ -212,11 +212,11 @@
     pointer-events: none;
   }
 
-  :is([data-slot="task-item"], [data-slot="task-row"]):nth-child(3n + 2) {
+  :is([data-slot="task-item"], [data-slot="task-row"], [data-slot="initiative-row"]):nth-child(3n + 2) {
     --rule: var(--rule-2);
   }
 
-  :is([data-slot="task-item"], [data-slot="task-row"]):nth-child(3n) {
+  :is([data-slot="task-item"], [data-slot="task-row"], [data-slot="initiative-row"]):nth-child(3n) {
     --rule: var(--rule-3);
   }
 

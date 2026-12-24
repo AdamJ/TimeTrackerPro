@@ -276,6 +276,7 @@ export interface InitiativeProgress {
   project?: Project;
   tasks: PlannedTask[];
   doneCount: number;
+  blockedCount: number;
   totalCount: number;
   percentDone: number; // 0-100, rounded
   msInRange: number;
@@ -338,6 +339,7 @@ export function getInitiativeProgress(
     project: projects.find((p) => p.id === initiative.projectId),
     tasks,
     doneCount,
+    blockedCount: tasks.filter((t) => t.status === "blocked").length,
     totalCount: tasks.length,
     percentDone: tasks.length === 0 ? 0 : Math.round((doneCount / tasks.length) * 100),
     msInRange: sumSessions(sessions, range),
