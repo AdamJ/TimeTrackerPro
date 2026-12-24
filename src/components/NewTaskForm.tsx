@@ -1,14 +1,15 @@
 import React, { useMemo, useState } from "react";
-import { Label } from "@/components/ui/label";
-import { ResponsiveSelect } from "@/components/ui/responsive-select";
+import * as RadioGroup from "@radix-ui/react-radio-group";
 import { resolveTaskInitiative } from "@/utils/progressUtils";
 import { Button } from "@/components/ui/button";
-import { Plus } from "lucide-react";
+import { Play, Plus } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
 import { useTaskTitleField } from "@/hooks/useTaskTitleField";
+import { BoardTaskPicker } from "@/components/BoardTaskPicker";
 import { FormDialog } from "@/components/FormDialog";
 import { NO_SELECTION, TaskFormFields } from "@/components/TaskFormFields";
+import { NextStopMap } from "@/components/today/TrailMap";
 
 interface NewTaskFormProps {
   onSubmit: (
@@ -24,7 +25,14 @@ interface NewTaskFormProps {
   defaultOpen?: boolean;
 }
 
-const NEW_TASK = "new";
+type TaskSource = "new" | "board";
+
+/** Today's trail so far. Mounts with the dialog, so "now" is when the form opened. */
+const FormCover: React.FC = () => {
+  const { tasks } = useTimeTracking();
+  const [now] = useState(() => new Date());
+  return <NextStopMap starts={tasks.map((task) => task.startTime)} now={now} />;
+};
 
 export const NewTaskForm: React.FC<NewTaskFormProps> = ({
   onSubmit,
@@ -37,10 +45,13 @@ export const NewTaskForm: React.FC<NewTaskFormProps> = ({
     categories,
     plannedTasks,
     initiatives,
+    currentTask,
     pullPlannedTaskToDay,
     addPlannedTaskToDay,
   } = useTimeTracking();
-  const [boardTaskId, setBoardTaskId] = useState(NEW_TASK);
+  const [source, setSource] = useState<TaskSource>("new");
+  const [hasSwitched, setHasSwitched] = useState(false);
+  const [boardTaskId, setBoardTaskId] = useState("");
   const titleField = useTaskTitleField();
   const [description, setDescription] = useState("");
   const [selectedProject, setSelectedProject] = useState(NO_SELECTION);
@@ -48,27 +59,38 @@ export const NewTaskForm: React.FC<NewTaskFormProps> = ({
   const [isOpen, setIsOpen] = useState(defaultOpen);
 
   // Open board tasks, in progress first, so time started here still counts
-  // toward the task (and through it, its initiative).
+  // toward the task (and through it, its initiative). The one being timed right
+  // now is left out: starting it again would only split its time.
   const boardTasks = useMemo(
     () =>
       plannedTasks
-        .filter((t) => t.status !== "done")
+        .filter((t) => t.status !== "done" && !t.timeEntries.some((e) => e.taskId === currentTask?.id))
         .sort(
           (a, b) =>
             Number(b.status === "in_progress") - Number(a.status === "in_progress") ||
             a.title.localeCompare(b.title)
         ),
-    [plannedTasks]
+    [plannedTasks, currentTask?.id]
   );
-  // On a phone, focusing the title opens the keyboard, which scrolls the board
-  // task picker above it out of sight before it can be noticed.
+  // On a phone, focusing the title opens the keyboard, which scrolls the
+  // switch above it out of sight before it can be noticed.
   const isMobile = useIsMobile();
-  const showPickerFirst = isMobile && boardTasks.length > 0;
-  const boardTask = boardTasks.find((t) => t.id === boardTaskId);
-  const boardTaskInitiative = boardTask ? resolveTaskInitiative(boardTask, initiatives) : undefined;
+  const showSwitchFirst = isMobile && boardTasks.length > 0;
+  const boardTask =
+    source === "board" ? boardTasks.find((t) => t.id === boardTaskId) ?? boardTasks[0] : undefined;
+
+  const changeSource = (next: string) => {
+    setSource(next as TaskSource);
+    // From here on, focus stays on the switch instead of jumping to the title.
+    setHasSwitched(true);
+    // Leaving the title for the switch is not a mistake, so don't show it as one.
+    titleField.reset(titleField.title);
+  };
 
   const resetForm = () => {
-    setBoardTaskId(NEW_TASK);
+    setSource("new");
+    setHasSwitched(false);
+    setBoardTaskId("");
     titleField.reset();
     setDescription("");
     setSelectedProject(NO_SELECTION);
@@ -122,67 +144,44 @@ export const NewTaskForm: React.FC<NewTaskFormProps> = ({
       <FormDialog
         open={isOpen}
         onClose={handleCancel}
-        title="Start New Task"
-        description="Start the timer on a new task now."
-        submitLabel="Start Task"
+        title="Start new task"
+        cover={<FormCover />}
+        description={
+          currentTask ? `This stops the timer on ${currentTask.title}.` : "Starts the timer now."
+        }
+        submitLabel="Start task"
+        submitIcon={<Play aria-hidden="true" className="h-4 w-4" />}
         onSubmit={handleSubmit}
-        openWithoutFieldFocus={showPickerFirst}
+        openWithoutFieldFocus={showSwitchFirst}
       >
         {boardTasks.length > 0 && (
-          <div className="space-y-1 mb-4">
-            <Label htmlFor="new-task-board-task">From board task</Label>
-            <ResponsiveSelect
-              id="new-task-board-task"
-              className="w-full"
-              value={boardTaskId}
-              onValueChange={setBoardTaskId}
-              aria-describedby="new-task-board-task-help"
-              options={[
-                { value: NEW_TASK, label: "None (new task)" },
-                ...boardTasks.map((t) => ({
-                  value: t.id,
-                  label: t.status === "in_progress" ? `${t.title} (In progress)` : t.title,
-                })),
-              ]}
-            />
-            <p id="new-task-board-task-help" className="text-xs text-muted-foreground">
-              {boardTask
-                ? `Starts the timer on this Task board task${
-                    boardTaskInitiative ? `, counting toward "${boardTaskInitiative.name}"` : ""
-                  }.`
-                : "Optional. Pick a task from your board so this time counts toward it."}
-            </p>
-          </div>
+          <RadioGroup.Root
+            data-slot="form-switch"
+            aria-label="What to track"
+            value={source}
+            onValueChange={changeSource}
+          >
+            <RadioGroup.Item data-slot="form-switch-option" value="new">New task</RadioGroup.Item>
+            <RadioGroup.Item data-slot="form-switch-option" value="board">From your board</RadioGroup.Item>
+          </RadioGroup.Root>
         )}
 
         {boardTask ? (
-          <dl className="space-y-2 text-sm rounded-md border p-3">
-            <div>
-              <dt className="text-xs text-muted-foreground">Task</dt>
-              <dd className="font-medium">{boardTask.title}</dd>
-            </div>
-            {boardTask.project && (
-              <div>
-                <dt className="text-xs text-muted-foreground">Project</dt>
-                <dd>{boardTask.project}</dd>
-              </div>
-            )}
-            {boardTaskInitiative && (
-              <div>
-                <dt className="text-xs text-muted-foreground">Initiative</dt>
-                <dd>{boardTaskInitiative.name}</dd>
-              </div>
-            )}
-          </dl>
+          <BoardTaskPicker
+            tasks={boardTasks}
+            value={boardTask.id}
+            onValueChange={setBoardTaskId}
+            initiativeName={resolveTaskInitiative(boardTask, initiatives)?.name}
+          />
         ) : (
           <TaskFormFields
             idPrefix="new-task"
             titleField={titleField}
             titlePlaceholder="What are you working on?"
-            autoFocusTitle={!showPickerFirst}
+            autoFocusTitle={!showSwitchFirst && !hasSwitched}
             description={description}
             onDescriptionChange={setDescription}
-            descriptionPlaceholder="Optional details, links, checklist items..."
+            descriptionPlaceholder="Details, links, or a checklist. Markdown works here."
             category={selectedCategory}
             onCategoryChange={setSelectedCategory}
             project={selectedProject}

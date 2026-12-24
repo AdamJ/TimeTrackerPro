@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NewTaskForm } from "@/components/NewTaskForm";
-import type { Initiative, PlannedTask } from "@/contexts/TimeTrackingContext";
+import type { Initiative, PlannedTask, Task } from "@/contexts/TimeTrackingContext";
 
 let isMobile = true;
 const pullPlannedTaskToDay = vi.fn();
@@ -24,10 +24,13 @@ const initiatives: Initiative[] = [{
 }];
 const projects = [{ id: "p1", name: "Website", client: "Acme" }];
 const categories: never[] = [];
+const tasks: Task[] = [];
+let currentTask: Task | null = null;
 
 vi.mock("@/hooks/useTimeTracking", () => ({
   useTimeTracking: () => ({
     projects, categories, plannedTasks, initiatives, pullPlannedTaskToDay, addPlannedTaskToDay,
+    tasks, currentTask,
   }),
 }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => isMobile }));
@@ -37,16 +40,20 @@ describe("NewTaskForm from a board task", () => {
     vi.clearAllMocks();
     isMobile = true;
     plannedTasks = allPlannedTasks;
+    currentTask = null;
   });
 
-  it("opens on phones with focus on the dialog, so the keyboard does not hide the picker", async () => {
+  const openBoard = async (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(screen.getByRole("radio", { name: "From your board" }));
+
+  it("opens on phones with focus on the dialog, so the keyboard does not hide the switch", async () => {
     const user = userEvent.setup();
     render(<NewTaskForm onSubmit={vi.fn()} defaultOpen />);
     expect(screen.getByRole("dialog")).toHaveFocus();
 
     // Changing your mind about a board task does not open the keyboard either.
-    await user.selectOptions(screen.getByLabelText("From board task"), "a");
-    await user.selectOptions(screen.getByLabelText("From board task"), "new");
+    await openBoard(user);
+    await user.click(screen.getByRole("radio", { name: "New task" }));
     expect(screen.getByLabelText(/task title/i)).not.toHaveFocus();
   });
 
@@ -54,23 +61,54 @@ describe("NewTaskForm from a board task", () => {
     plannedTasks = [];
     render(<NewTaskForm onSubmit={vi.fn()} defaultOpen />);
     expect(screen.getByLabelText(/task title/i)).toHaveFocus();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
   });
 
-  it("still focuses the title on wider screens", () => {
+  it("focuses the title on wider screens, but switching keeps focus on the switch and shows no error", async () => {
     isMobile = false;
+    const user = userEvent.setup();
     render(<NewTaskForm onSubmit={vi.fn()} defaultOpen />);
     expect(screen.getByLabelText(/task title/i)).toHaveFocus();
+
+    await openBoard(user);
+    await user.click(screen.getByRole("radio", { name: "New task" }));
+    expect(screen.getByRole("radio", { name: "New task" })).toHaveFocus();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("lists open board tasks, in progress first, and defaults to a new task", () => {
+  it("keeps what was typed when switching to the board and back", async () => {
+    const user = userEvent.setup();
     render(<NewTaskForm onSubmit={vi.fn()} defaultOpen />);
-    const select = screen.getByLabelText("From board task") as HTMLSelectElement;
-    expect(Array.from(select.options).map((o) => o.textContent)).toEqual([
-      "None (new task)",
-      "Build hero (In progress)",
-      "Write copy",
-    ]);
-    expect(screen.getByLabelText(/task title/i)).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/task title/i), "Draft");
+    await openBoard(user);
+    await user.click(screen.getByRole("radio", { name: "New task" }));
+    expect(screen.getByLabelText(/task title/i)).toHaveValue("Draft");
+  });
+
+  it("lists open board tasks, in progress first and preselected, and defaults to a new task", async () => {
+    const user = userEvent.setup();
+    render(<NewTaskForm onSubmit={vi.fn()} defaultOpen />);
+    expect(screen.getByRole("radio", { name: "New task" })).toBeChecked();
+
+    await openBoard(user);
+    const options = within(screen.getByRole("radiogroup", { name: "Open tasks" })).getAllByRole("radio");
+    expect(options.map((o) => o.textContent)).toEqual(["Build heroIn progress", "Write copyWebsite"]);
+    expect(options[0]).toBeChecked();
+    expect(screen.queryByLabelText(/task title/i)).not.toBeInTheDocument();
+  });
+
+  it("names the task whose timer stops, and leaves its board task out of the list", async () => {
+    currentTask = { id: "t1", title: "Hero sketches", startTime: new Date("2026-12-24T09:00:00") };
+    plannedTasks = allPlannedTasks.map((t) =>
+      t.id === "b" ? { ...t, timeEntries: [{ taskId: "t1", duration: 0, date: "2026-12-24" }] } : t
+    );
+    const user = userEvent.setup();
+    render(<NewTaskForm onSubmit={vi.fn()} defaultOpen />);
+    expect(screen.getByRole("dialog")).toHaveAccessibleDescription("This stops the timer on Hero sketches.");
+
+    await openBoard(user);
+    expect(screen.queryByRole("radio", { name: /build hero/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /write copy/i })).toBeChecked();
   });
 
   it("starts a to-do board task, naming its initiative, without creating a new task", async () => {
@@ -78,12 +116,12 @@ describe("NewTaskForm from a board task", () => {
     const onSubmit = vi.fn();
     const onStarted = vi.fn();
     render(<NewTaskForm onSubmit={onSubmit} onPlannedTaskStarted={onStarted} defaultOpen />);
-    await user.selectOptions(screen.getByLabelText("From board task"), "a");
+    await openBoard(user);
+    await user.click(screen.getByRole("radio", { name: /write copy/i }));
+    expect(screen.getByRole("radiogroup", { name: "Open tasks" }))
+      .toHaveAccessibleDescription("Counts toward the initiative Launch site.");
 
-    expect(screen.queryByLabelText(/task title/i)).not.toBeInTheDocument();
-    expect(screen.getByLabelText("From board task")).toHaveAccessibleDescription(/counting toward "Launch site"/);
-
-    await user.click(screen.getByRole("button", { name: "Start Task" }));
+    await user.click(screen.getByRole("button", { name: "Start task" }));
     expect(pullPlannedTaskToDay).toHaveBeenCalledWith("a");
     expect(onSubmit).not.toHaveBeenCalled();
     expect(onStarted).toHaveBeenCalledOnce();
@@ -92,8 +130,8 @@ describe("NewTaskForm from a board task", () => {
   it("resumes a board task already in progress", async () => {
     const user = userEvent.setup();
     render(<NewTaskForm onSubmit={vi.fn()} defaultOpen />);
-    await user.selectOptions(screen.getByLabelText("From board task"), "b");
-    await user.click(screen.getByRole("button", { name: "Start Task" }));
+    await openBoard(user);
+    await user.click(screen.getByRole("button", { name: "Start task" }));
     expect(addPlannedTaskToDay).toHaveBeenCalledWith("b");
     expect(pullPlannedTaskToDay).not.toHaveBeenCalled();
   });

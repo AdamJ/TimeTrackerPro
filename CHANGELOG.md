@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Start new task has the map on top and shows your board.** The form opens under a contour map with today's trail and says which task's timer will stop. A New task / From your board switch replaces the dropdown, and board tasks show as a list with their project and status, in progress first. The task you're already timing is left out. The map shrinks when a phone's keyboard is open
+  — `src/components/{NewTaskForm,BoardTaskPicker,FormDialog}.tsx`, `src/components/today/TrailMap.tsx`, `src/styles/form-dialog.css` (new), `src/utils/trailMap.ts`
+- **One Preview button for descriptions.** It replaces the Edit and Preview tabs in Start new task and the board's task form, and what you typed stays put
+  — `src/components/TaskFormFields.tsx`
 - **New look for buttons, cards, and dialogs.** Buttons have 12px corners, and the main action sits on a solid offset shadow that presses flat when clicked. Cards and desktop dialogs get a 2px frame, 20px corners, and an offset shadow; cards inside a card or dialog stay flat. Dialogs on phones are still full screen with no frame. End Day is now a plain outlined button. To adjust the look, change the tokens at the top of one file
   — `src/styles/primitives.css` (new), `src/components/ui/{button,card,dialog,alert-dialog,full-screen-panel}.tsx`, `data-slot` hooks also on `badge.tsx`, `input.tsx`, and `label.tsx`, `src/pages/Index.tsx`
 - **New look for the Dashboard's open day.** The "Day In Progress" card and the stack of task cards are now one card. The running task sits on a contour map, with a trail that marks when each of the day's tasks started, and earlier tasks are logged below it, **newest first** (the list used to run oldest first). Above the card are the date, the day's total, and the End Day and Add Task buttons. Categories show as a painted marker beside the name instead of white text on the category color. Phones get one More menu per task instead of two buttons. No Supabase or schema changes

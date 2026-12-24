@@ -10,9 +10,10 @@ const mockCategories = [
   { id: "cat1", name: "Development", color: "#0f0", isBillable: true }
 ];
 
-// Stable references: no board tasks, so the "From board task" picker stays hidden.
+// Stable references: no board tasks, so the "From your board" switch stays hidden.
 const mockPlannedTasks: never[] = [];
 const mockInitiatives: never[] = [];
+const mockTasks: never[] = [];
 
 vi.mock("@/hooks/useTimeTracking", () => ({
   useTimeTracking: () => ({
@@ -20,6 +21,8 @@ vi.mock("@/hooks/useTimeTracking", () => ({
     categories: mockCategories,
     plannedTasks: mockPlannedTasks,
     initiatives: mockInitiatives,
+    tasks: mockTasks,
+    currentTask: null,
     pullPlannedTaskToDay: vi.fn(),
     addPlannedTaskToDay: vi.fn()
   })
@@ -126,6 +129,19 @@ describe("NewTaskForm", () => {
     expect(screen.getByRole("textbox", { name: /description/i })).toBeInTheDocument();
   });
 
+  it("swaps the description for its preview and back", async () => {
+    const user = userEvent.setup();
+    render(<NewTaskForm onSubmit={vi.fn()} defaultOpen={true} />);
+    await user.type(screen.getByRole("textbox", { name: /description/i }), "**Bold** plan");
+
+    await user.click(screen.getByRole("button", { name: "Preview description" }));
+    expect(screen.queryByRole("textbox", { name: /description/i })).not.toBeInTheDocument();
+    expect(screen.getByText("Bold").tagName).toBe("STRONG");
+
+    await user.click(screen.getByRole("button", { name: "Edit description" }));
+    expect(screen.getByRole("textbox", { name: /description/i })).toHaveValue("**Bold** plan");
+  });
+
   it("moves focus back to the title when submitted empty, and links the error to it", async () => {
     const user = userEvent.setup();
     render(<NewTaskForm onSubmit={vi.fn()} defaultOpen={true} />);
@@ -153,7 +169,7 @@ describe("NewTaskForm", () => {
     const user = userEvent.setup();
     render(<NewTaskForm onSubmit={vi.fn()} onCancel={onCancel} defaultOpen={true} />);
 
-    expect(screen.getByRole("dialog", { name: /start new task/i })).toHaveAccessibleDescription(/start the timer/i);
+    expect(screen.getByRole("dialog", { name: /start new task/i })).toHaveAccessibleDescription(/starts the timer/i);
     await user.keyboard("{Escape}");
 
     expect(onCancel).toHaveBeenCalledOnce();
