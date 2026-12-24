@@ -141,7 +141,7 @@ Above Settings and Support, the task being timed shows with its time on every pa
    - Billable / non-billable flag
 3. Assign projects to tasks when creating or editing them.
 4. Press a project's row to edit it. Its More menu can archive or delete it.
-5. **Archive / Restore** — archived projects move under **Archived** at the end of the list; restore them from there at any time. Archiving keeps historical data intact while hiding the project from the active list.
+5. **Archive / Restore** — archived projects move under **Archived** at the end of the list; restore them from there at any time. Archiving keeps historical data intact while hiding the project from the active list. Cloud sync needs the `projects.archived` column: run `supabase/migrations/20261224_project_archived.sql` on existing Supabase projects. Until then, archived projects come back as active when the app next loads them.
 
 Projects enable automatic revenue calculation, per-client invoice exports, and archive filtering.
 

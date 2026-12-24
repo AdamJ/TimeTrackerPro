@@ -182,6 +182,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Archived projects stay archived when you're signed in, on every device. The database had no field for it, so they came back as active. **Run `supabase/migrations/20261224_project_archived.sql` on existing Supabase projects**; until then projects keep saving without it. No extra Supabase calls
+  — `src/services/supabaseService.ts`, `supabase/schema.sql`, `supabase/migrations/20261224_project_archived.sql` (new)
+- Two Supabase migrations the docs name were ignored by Git and never in the repository: initiative start dates and board task links. Both are now included, and new databases get the client address and contact columns
+  — `.gitignore`, `supabase/schema.sql`, `supabase/migrations/{20261110_initiative_start_date,20261222_planned_task_initiative}.sql`
 - A client that can't be saved to your account now says so instead of "Client saved", and the change is undone in the app. On load, one client that can't be saved no longer keeps categories, to-dos, and board tasks from showing. **Databases set up before June 2026 need `supabase/migrations/20260609_clients_address_contact.sql`**, or every client save is refused
   — `src/components/ClientDialog.tsx`, `src/components/settings/ProjectsTab.tsx`, `src/contexts/TimeTrackingContext.tsx`
 - Renaming a client now renames it on its projects too. They used to keep the old name, so the old client came back the next time the app loaded

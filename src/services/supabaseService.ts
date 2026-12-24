@@ -586,6 +586,11 @@ export class SupabaseService implements DataService {
 		if (error) throw error;
 	}
 
+	// Whether projects has the archived column (migration
+	// 20261224_project_archived.sql). Unknown until a save fails on it; then
+	// saves leave it out for the rest of the session, as with initiative_id.
+	private static projectArchivedColumn: boolean | null = null;
+
 	// Upsert-only: never deletes a row absent from `projects`, since `projects`
 	// may be a stale snapshot missing rows another device already saved.
 	// Deletion only happens via the explicit, single-row deleteProject.
@@ -609,13 +614,24 @@ export class SupabaseService implements DataService {
 			client: project.client,
 			hourly_rate: project.hourlyRate || null,
 			color: project.color || null,
-			is_billable: project.isBillable !== false
+			is_billable: project.isBillable !== false,
+			archived: project.archived === true
 		}));
+		const withoutArchived = () => projectsToUpsert.map(({ archived: _archived, ...row }) => row);
 
-		const { error } = await supabase
+		let { error } = await supabase
 			.from("projects")
-			.upsert(projectsToUpsert, { onConflict: "id" });
+			.upsert(SupabaseService.projectArchivedColumn === false ? withoutArchived() : projectsToUpsert, { onConflict: "id" });
 		trackDbCall("upsert", "projects");
+
+		if (SupabaseService.projectArchivedColumn !== false && isMissingColumnError(error, "archived")) {
+			console.warn("projects.archived is missing; run supabase/migrations/20261224_project_archived.sql. Saving without archived projects.");
+			SupabaseService.projectArchivedColumn = false;
+			({ error } = await supabase
+				.from("projects")
+				.upsert(withoutArchived(), { onConflict: "id" }));
+			trackDbCall("upsert", "projects");
+		}
 
 		if (error) {
 			console.error("❌ Error upserting projects:", error);
@@ -651,7 +667,8 @@ export class SupabaseService implements DataService {
 			client: project.client,
 			hourlyRate: project.hourly_rate || undefined,
 			color: project.color || undefined,
-			isBillable: project.is_billable !== false
+			isBillable: project.is_billable !== false,
+			archived: project.archived === true
 		}));
 
 		setCachedProjects(result, user.id);
