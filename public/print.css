@@ -247,8 +247,30 @@
     break-after: avoid;
   }
 
+  /* Tailwind's reset removes bullets, numbers, and paragraph spacing. */
+  body.print-summary-mode .summary-print-markdown p,
+  body.print-summary-mode .summary-print-markdown :is(ul, ol) {
+    margin: 0 0 6pt;
+    orphans: 2;
+    widows: 2;
+  }
+
+  body.print-summary-mode .summary-print-markdown :is(ul, ol) {
+    padding-left: 16pt;
+    list-style: disc outside;
+  }
+
+  body.print-summary-mode .summary-print-markdown ol {
+    list-style-type: decimal;
+  }
+
   body.print-summary-mode .summary-print-markdown li {
+    margin: 0 0 2pt;
     break-inside: avoid;
+  }
+
+  body.print-summary-mode .summary-print-markdown li > :is(p, ul, ol) {
+    margin: 2pt 0 0;
   }
 }
 

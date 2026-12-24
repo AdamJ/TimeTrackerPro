@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -189,5 +191,29 @@ describe("printing", () => {
       window.dispatchEvent(new Event("beforeprint"));
     });
     expect(portal()?.querySelector(".report-print-title")).toHaveTextContent("Weekly Report");
+  });
+
+  it("keeps bullets and numbers, and adds no gaps between list items", () => {
+    const style = document.createElement("style");
+    const printCss = readFileSync(resolve(__dirname, "../../../public/print.css"), "utf8").replace(/@media print/g, "@media screen");
+    // Tailwind's reset, which the print styles have to undo.
+    style.textContent = `ol, ul { list-style: none; } ${printCss}`;
+    try {
+      vi.spyOn(window, "print").mockImplementation(() => undefined);
+      render(<WrittenReport {...props} report={{ ...props.report, text: "- One\n- Two\n\n1. First" }} />);
+      fireEvent.click(screen.getByRole("button", { name: "Print or PDF" }));
+      // Added last, because the print styles hide buttons.
+      document.head.append(style);
+      const listStyle = (selector: string) => {
+        const { listStyle: all, listStyleType: type } = getComputedStyle(portal()!.querySelector(selector)!);
+        return `${all} ${type}`;
+      };
+      expect(listStyle("ul")).toContain("disc");
+      expect(listStyle("ol")).toContain("decimal");
+      // `whitespace-pre-wrap` prints the line breaks between items as empty lines.
+      expect(portal()!.querySelector(".summary-print-markdown")).toHaveClass("whitespace-normal!");
+    } finally {
+      style.remove();
+    }
   });
 });

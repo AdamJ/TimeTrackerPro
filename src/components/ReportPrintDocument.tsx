@@ -56,7 +56,7 @@ export function ReportPrintDocument({
           )}
         </dl>
       </header>
-      <MarkdownDisplay content={summary} className="summary-print-markdown" />
+      <MarkdownDisplay content={summary} className="summary-print-markdown whitespace-normal!" />
     </div>
   );
 }
