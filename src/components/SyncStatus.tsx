@@ -47,7 +47,7 @@ export const SyncStatus = memo(function SyncStatus({
                 size="default"
                 className="w-full"
                 aria-label="Offline">
-                <CloudOff aria-hidden="true" className="h-4 w-4 text-violet-9" />
+                <CloudOff aria-hidden="true" className="h-4 w-4" />
                 Browser Storage
               </SidebarMenuButton>
             </TooltipTrigger>
@@ -75,13 +75,13 @@ export const SyncStatus = memo(function SyncStatus({
         >
           {isSyncing ? (
             <>
-              <RefreshCw aria-hidden="true" className="animate-spin text-blue-9" />
-              <span className="text-blue-9">Saving</span>
+              <RefreshCw aria-hidden="true" className="animate-spin" />
+              <span>Saving</span>
             </>
           ) : hasUnsavedChanges ? (
             <>
-              <AlertCircle aria-hidden="true" className="text-orange-9" />
-              <span className="text-orange-9">Unsaved changes</span>
+              <AlertCircle aria-hidden="true" className="text-destructive" />
+              <span className="text-destructive">Unsaved changes</span>
             </>
           ) : (
             <>

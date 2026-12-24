@@ -6,7 +6,7 @@
 import { useEffect, useRef } from "react";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
 import { useBackgroundNotificationSetting } from "@/hooks/useBackgroundNotificationSetting";
-import { formatDurationLong } from "@/utils/timeUtil";
+import { formatDuration, formatDurationLong } from "@/utils/timeUtil";
 
 const NOTIFY_AFTER_HIDDEN_MS = 5 * 60 * 1000;
 const TITLE_TICK_MS = 1000;
@@ -35,7 +35,7 @@ export const BackgroundTimerNotifier = () => {
 			if (!currentTask) return;
 
 			const elapsedMs = Date.now() - currentTask.startTime.getTime();
-			document.title = `${formatDurationLong(elapsedMs)} · ${currentTask.title}`;
+			document.title = `${formatDuration(elapsedMs)} · ${currentTask.title}`;
 
 			const hiddenSince = hiddenSinceRef.current;
 			if (

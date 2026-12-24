@@ -27,7 +27,6 @@ import {
 import { Clock, Edit, RotateCcw, FileText } from "lucide-react";
 import {
 	formatDuration,
-	formatDurationLong,
 	formatTime,
 	formatDate,
 	generateDailySummary,
@@ -143,7 +142,7 @@ const ArchiveItemComponent: React.FC<ArchiveItemProps> = ({ day, onEdit }) => {
 							<div className="flex items-center space-x-2">
 								<Clock aria-hidden="true" className="w-4 h-4 text-chart-2 print:text-black" />
 								<span className="font-semibold text-chart-2 print:text-black">
-									{formatDurationLong(day.totalDuration)}
+									{formatDuration(day.totalDuration)}
 								</span>
 							</div>
 						</div>

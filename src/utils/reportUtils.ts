@@ -7,6 +7,7 @@ import { z } from "zod";
 import { DayRecord, TodoItem } from '@/contexts/TimeTrackingContext';
 import type { Initiative, PlannedTask, Project } from "@/contexts/TimeTrackingContext";
 import { INITIATIVE_STATUS_LABELS, resolveInitiativeDeadline } from "@/utils/initiativeUtils";
+import { formatDuration } from "@/utils/timeUtil";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -231,16 +232,6 @@ function formatWeekLabel(start: Date, end: Date): string {
       ? `${SHORT_MONTH[end.getMonth()]} ${end.getDate()}, ${end.getFullYear()}`
       : `${SHORT_MONTH[end.getMonth()]} ${end.getDate()}, ${end.getFullYear()}`;
   return `${startStr} – ${endStr}`;
-}
-
-/** Converts milliseconds to a human-readable "Xh Ym" string. */
-export function formatDuration(ms: number): string {
-  const totalMinutes = Math.round(Math.max(0, ms) / 60000);
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  if (hours === 0) return `${minutes}m`;
-  if (minutes === 0) return `${hours}h`;
-  return `${hours}h ${minutes}m`;
 }
 
 /** Short day label: "Mon Jan 15" */

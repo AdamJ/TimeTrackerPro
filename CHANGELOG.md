@@ -69,6 +69,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Durations read the same everywhere, as "1h 27m", "2h", or "45m". The Dashboard, sidebar, Archive, and past-day dialogs used to show "1:27", and 45 minutes as "45:00", which looked like a stopwatch. Three separate formatters are now one. Partial minutes are dropped, so a report total can read a minute lower than before
+  — `src/utils/timeUtil.ts` (`formatDuration`), `src/utils/reportUtils.ts`, `src/components/PlannedTaskCard.tsx`, `src/components/ArchiveItem.tsx`, `src/components/BackgroundTimerNotifier.tsx`, `src/pages/Report.tsx`
+- Styling rules are now "Radix for behavior, our components for appearance", and hand-authored CSS is not restyled unless asked
+  — `AGENTS.md`, `agents/styles.md`, `agents/conventions.md`, `.claude/SKILLS/new-feature/SKILL.md`, `README-EXT.md`
+- Removed the unused `src/trailpeak-theme.css` (never imported, with older, lower-contrast values) and the unused `@radix-ui/colors` package
+  — `src/trailpeak-theme.css` (removed), `package.json`, `pnpm-lock.yaml`
 - Upgraded the main toolchain and UI libraries: React 19, Vite 8, Vitest 5, `vite-plugin-pwa` 2, `react-day-picker` 10, `motion` 14, `sonner` 2, `next-themes` 0.4, `@hookform/resolvers` 7, `dotenv` 18, jsdom 31, and Testing Library, plus same-major updates for Radix, Supabase, Tailwind, Tauri, and the other direct dependencies. Every version is at least 30 days old. ESLint 10 and TypeScript 7 are held back until `eslint-plugin-jsx-a11y` and `typescript-eslint` support them. ESLint keeps only the two long-standing `react-hooks` rules, since v7's preset adds React Compiler rules
   — `package.json`, `pnpm-lock.yaml`, `src-tauri/Cargo.lock`, `vite.config.ts`, `eslint.config.js`, `src/components/ui/calendar.tsx`, `src/components/ExportDialog.tsx`, `src/hooks/useElectronBackup.ts`
 - Removed the `minimumReleaseAgeExclude` list, since every release on it is now over 30 days old
@@ -150,6 +156,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Colors that had silently disappeared are back: the running task's "Active" badge (it was white on white), badge fills, the timeline's Today line, status icons, and success messages. 54 classes used numbered Radix colors that the theme no longer defines. `pnpm check:design-tokens` now rejects them instead of recommending them
+  — `scripts/check-design-tokens.mjs`, `src/lib/checkDesignTokens.test.ts` (new), `src/components/TaskItem.tsx`, `src/components/PlannedTaskCard.tsx`, `src/components/InitiativeTimeline.tsx`, `src/components/ExportDialog.tsx`, `src/components/SyncStatus.tsx`, `src/components/DaySummary.tsx`, and five other components
 - The archive editor's "End time must be after start time" message still appears when Save Changes opens a collapsed day summary under React 19
   — `src/components/ArchiveEditDialog.tsx`
 - Screen readers announce the Tasks filter button as "Filter 2 active" instead of "Filter 2active"

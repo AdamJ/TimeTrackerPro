@@ -31,7 +31,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 - When fixing a bug, add a regression test as part of the same change.
 - Verify version alignment between related dev tools (e.g., vitest + @vitest/coverage) when test errors appear.
 
-### Test File Inventory (~614 JS/TS tests across 61 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
+### Test File Inventory (~776 JS/TS tests across 73 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
 
 | File | Coverage |
 |---|---|
@@ -39,7 +39,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 | `src/utils/checklistUtils.test.ts` | `parseTaskChecklist`, `toggleDescriptionChecklistItem` |
 | `src/utils/exportUtils.test.ts` | `exportToCSV`, `exportToJSON`, `generateInvoiceData`, `parseCSVImport` |
 | `src/utils/reportUtils.test.ts` | Report generation utilities |
-| `src/utils/timeUtil.test.ts` | Time formatting utilities, `elapsedMs` zero floor, `isEndBeforeStart` |
+| `src/utils/timeUtil.test.ts` | Time formatting utilities (one `formatDuration`: "1h 27m"), `elapsedMs` zero floor, `isEndBeforeStart` |
 | `src/utils/progressUtils.test.ts` | Archive-over-stored durations, range windows, timeline timeframe windows and overlap, weekly hours, linked tasks and dangling links, link suggestions, at-risk rule order (never for Done/Cancelled/On hold), day counting, rollups and linked/unplanned totals, deadline sort |
 | `src/pages/Initiatives.test.tsx` | Initiatives page summary cards, labelled progress bar values, risk badge text, detail panel → Edit, New initiative preset from `?project=` and required Project, URL project filter, Table/Timeline toggle grouped by project, timeline timeframe filter with hidden count and Show all dates, `PlanningRedirect`, Unplanned time table, empty state |
 | `src/components/InitiativeDetailDialog.test.tsx` | Detail panel content, hours by week, unlink, suggested-first link list, Edit visibility, Add task preset, scrolls within the viewport as a centered modal |
@@ -98,6 +98,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 | `src/services/localStorageService/clearLocalData.test.ts` | "Remove from this device" clearing (data keys, backups, report summaries removed; UI prefs kept) and legacy service-worker cache deletion |
 | `server/app.test.ts` | SQL API bearer-token enforcement, open `/api/health`, CORS origin allowlist, `parseAllowedOrigins` (`// @vitest-environment node`) |
 | `src/lib/pwaCss.test.ts` | Every 44px touch-target rule in `public/pwa.css` sits under `(pointer: coarse)` (not a max-width query), and `tailwind-merge` replaces `w-full` with the later `w-(--var)` shorthand |
+| `src/lib/checkDesignTokens.test.ts` | `check:design-tokens` rejects numbered Radix and Tailwind palette classes, accepts theme tokens |
 | `src/lib/supabase.test.ts` | Per-user data cache keying (projects/categories/clients) |
 | `src/lib/supabase.unconfigured.test.ts` | Regression: importing `@/lib/supabase` with no `VITE_SUPABASE_*` vars must not throw (it used to blank the app) and reports `isSupabaseConfigured` correctly |
 | `src/lib/electronMenuActions.test.ts` | Menu action pending-action/navigate pattern (name predates the Tauri migration; still applies to both web and desktop menu actions) |
@@ -147,7 +148,7 @@ After implementing changes, run lint and tests before considering a task complet
 | UI Framework | React 19 + TypeScript 5.9                                                                                                          |
 | Build        | Vite 8 + SWC                                                                                                                       |
 | Routing      | React Router 6                                                                                                                     |
-| Styling      | Tailwind CSS 4 + Radix UI + shadcn/ui; `cn()` uses tailwind-merge 3 (needed for `w-(--var)`)                                       |
+| Styling      | Tailwind CSS 4 + Radix UI (behavior) + our components; `cn()` uses tailwind-merge 3 (needed for `w-(--var)`)                                       |
 | Icons        | Radix Icons (primary), Lucide (fallback)                                                                                           |
 | Forms        | React Hook Form + Zod                                                                                                              |
 | Backend      | Supabase (optional) or localStorage                                                                                                |
@@ -165,8 +166,9 @@ After implementing changes, run lint and tests before considering a task complet
 - **Indentation**: Spaces (not tabs), width = 2
 - **Quotes**: Always double quotes (`""`) — never single quotes (`''`)
 - **Imports**: Always use `@/` alias — never relative paths like `../../`
-- **Colors**: Prefer semantic tokens (`bg-primary`, `bg-muted`, etc.) for theming. Radix scale classes (`bg-mauve-3`, `text-blue-11`, `border-violet-6`) are allowed for explicit color needs — use steps 1-2 for backgrounds, 3-5 for component fills, 6-8 for borders, 9-10 for solid fills, 11-12 for text. Never use arbitrary Tailwind palette colors like `bg-blue-500`.
-- **Components**: Always use shadcn/ui components — never raw HTML with custom styles
+- **Colors**: Use the theme tokens defined in `src/index.css` (`bg-primary`, `bg-muted`, `text-muted-foreground`, `text-chart-2`). There are no numbered color scales: Radix steps like `bg-blue-9` generate no CSS, so the color silently disappears, and Tailwind palette colors like `bg-blue-500` are off theme. `pnpm check:design-tokens` rejects both.
+- **Components**: Radix for behavior, our components for appearance. Use the components in `src/components/ui` for anything interactive (focus, keyboard, dismissal, ARIA), and never rebuild that behavior on raw HTML. Appearance is ours and does not have to look like stock shadcn/ui
+- **Hand-authored CSS**: Don't restyle it, or convert it to utilities, unless asked. Ask before editing anything in `src/components/ui`
 
 ```typescript
 // ✅ CORRECT
@@ -174,7 +176,7 @@ export const MyComponent = () => {
   return <div className="bg-primary text-primary-foreground">Hello</div>;
 };
 
-// ❌ WRONG — spaces, single quotes, arbitrary Tailwind color (use bg-blue-9 instead)
+// ❌ WRONG — spaces, single quotes, Tailwind palette color (use a theme token instead)
 export const MyComponent = () => {
   return <div className='bg-blue-500'>Hello</div>;
 };
@@ -269,8 +271,7 @@ export const MyComponent = () => {
 - `endDay` clamps its rounded end time to the latest of the day start, the running task's start, and the latest recorded task end.
 - `adjustTaskTime` collapses an end-before-start edit to a zero-length task; calculation and format helpers ignore or zero any negative value already in storage.
 - Archive editors (`ArchivedTaskRow`, the `ArchiveEditDialog` day form and Add Task form) reject an end before the start via `isEndBeforeStart` and `END_BEFORE_START_MESSAGE`. Equal times are allowed, since rounding can collapse a short task to zero length.
-
----
+- Show durations with `formatDuration` from `@/utils/timeUtil` ("1h 27m", whole minutes, rounded down, never seconds). Don't add another formatter; `formatDurationLong` is for text read as a sentence.
 
 ## Cross-Device Current Day
 
@@ -375,7 +376,7 @@ pnpm tauri:ios:build    # build the iOS app bundle — requires Xcode + an Apple
 
 1. `pnpm lint` — fix all errors
 2. `pnpm typecheck` — `tsc -b` must pass (`pnpm build` is `vite build` only, no type checking)
-3. `pnpm check:design-tokens` — no default Tailwind palette (`bg-blue-500`) or hex (`text-[#fff]`) classes in `src/` (skips `src/components/ui`; suppress a line with a `design-allow` comment)
+3. `pnpm check:design-tokens` — no default Tailwind palette (`bg-blue-500`), numbered Radix scale (`bg-blue-9`), or hex (`text-[#fff]`) classes in `src/` (skips `src/components/ui`; suppress a line with a `design-allow` comment)
 4. `pnpm check:a11y` — `eslint-plugin-jsx-a11y` recommended rules via `eslint.a11y.config.js`
 5. `pnpm lint:markdown` — `markdownlint-cli2` per `.markdownlint-cli2.jsonc` (`pnpm exec markdownlint-cli2 --fix` autofixes most issues)
 6. `pnpm build` — ensure no type errors

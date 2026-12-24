@@ -66,7 +66,7 @@ export const StartDayDialog: React.FC<StartDayDialogProps> = ({
       <DialogContent className="md:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center space-x-2">
-            <Calendar aria-hidden="true" className="w-5 h-5 text-blue-9" />
+            <Calendar aria-hidden="true" className="w-5 h-5 text-primary" />
             <span>Start Your Work Day</span>
           </DialogTitle>
           <DialogDescription>

@@ -55,7 +55,7 @@ export const PlannedTaskPicker: React.FC = () => {
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{task.title}</p>
                     {task.project && (
-                      <Badge variant="outline" className="mt-1 border-mauve-7 text-mauve-11">
+                      <Badge variant="outline" className="mt-1 text-muted-foreground">
                         <Briefcase className="w-2.5 h-2.5 inline mr-0.5" />
                         {task.project}
                       </Badge>

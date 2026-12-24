@@ -35,6 +35,7 @@ import { Badge } from "@/components/ui/badge";
 import { Edit, Trash2, Play, MoveRight, MoreVertical, PencilIcon, Briefcase, Tag, Users, PlusCircle, Clock, CirclePlay, Target } from "lucide-react";
 import { DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { getReadableTextColor } from "@/utils/colorUtils";
+import { formatDuration } from "@/utils/timeUtil";
 import { PLANNED_TASK_STATUS_LABELS } from "@/utils/plannedTaskUtils";
 
 interface PlannedTaskCardProps {
@@ -52,15 +53,6 @@ const OTHER_STATUSES = (current: PlannedTaskStatus): PlannedTaskStatus[] =>
   (["todo", "in_progress", "done", "blocked"] as PlannedTaskStatus[]).filter(
     (s) => s !== current,
   );
-
-const formatDuration = (ms: number): string => {
-  if (ms <= 0) return "0m";
-  const totalMinutes = Math.floor(ms / 60000);
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  if (hours === 0) return `${minutes}m`;
-  return minutes === 0 ? `${hours}h` : `${hours}h ${minutes}m`;
-};
 
 const PlannedTaskCardComponent: React.FC<PlannedTaskCardProps> = ({
   task,
@@ -168,7 +160,7 @@ const PlannedTaskCardComponent: React.FC<PlannedTaskCardProps> = ({
                         {showProject && (
                           <Badge
                             variant="outline"
-                            className="border-mauve-7 text-mauve-11"
+                            className="text-muted-foreground"
                           >
                             <Briefcase className="w-2.5 h-2.5 inline mr-0.5" />
                             {task.project}
@@ -177,7 +169,7 @@ const PlannedTaskCardComponent: React.FC<PlannedTaskCardProps> = ({
                         {showInitiative && (
                           <Badge
                             variant="outline"
-                            className="border-mauve-7 text-mauve-11 max-w-full"
+                            className="text-muted-foreground max-w-full"
                             title={`Initiative: ${initiative.name}`}
                           >
                             <Target className="w-2.5 h-2.5 inline mr-0.5 shrink-0" aria-hidden="true" />
@@ -188,7 +180,7 @@ const PlannedTaskCardComponent: React.FC<PlannedTaskCardProps> = ({
                         {showClient && (
                           <Badge
                             variant="outline"
-                            className="bg-cyan-3 text-cyan-11 border-cyan-6"
+                            className="bg-secondary text-secondary-foreground"
                           >
                             <Users className="w-2.5 h-2.5 inline mr-0.5" />
                             {task.client}
@@ -197,7 +189,7 @@ const PlannedTaskCardComponent: React.FC<PlannedTaskCardProps> = ({
                         {showTime && (
                           <Badge
                             variant="outline"
-                            className="bg-violet-3 text-violet-11 border-violet-6"
+                            className="bg-accent text-accent-foreground"
                           >
                             <Clock className="w-2.5 h-2.5 inline mr-0.5" />
                             {formatDuration(task.timeSpent)}

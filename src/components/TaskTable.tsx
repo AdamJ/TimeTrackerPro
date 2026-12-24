@@ -16,7 +16,7 @@ import { PlannedTask } from "@/contexts/TimeTrackingContext";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
 import { PLANNED_TASK_STATUS_LABELS } from "@/utils/plannedTaskUtils";
-import { formatDuration } from "@/utils/reportUtils";
+import { formatDuration } from "@/utils/timeUtil";
 
 interface TaskTableProps {
   /** Tasks to list, already filtered and sorted. */

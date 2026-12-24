@@ -2,7 +2,6 @@
 import { describe, it, expect } from "vitest";
 import {
 	filterWeekByProject,
-	formatDuration,
 	getWeekClientNames,
 	groupByCalendarWeek,
 	getMostRecentCompleteWeek,
@@ -57,28 +56,6 @@ function makeWeek(days: ArchivedDay[]): WeekGroup {
 		projects,
 	};
 }
-
-// ---------------------------------------------------------------------------
-// formatDuration
-// ---------------------------------------------------------------------------
-
-describe("formatDuration", () => {
-	it("formats hours and minutes", () => {
-		expect(formatDuration(3 * 3600000 + 45 * 60000)).toBe("3h 45m");
-	});
-
-	it("formats whole hours with no minutes", () => {
-		expect(formatDuration(2 * 3600000)).toBe("2h");
-	});
-
-	it("formats minutes only when under an hour", () => {
-		expect(formatDuration(30 * 60000)).toBe("30m");
-	});
-
-	it("returns 0m for zero", () => {
-		expect(formatDuration(0)).toBe("0m");
-	});
-});
 
 // ---------------------------------------------------------------------------
 // filterWeekByProject

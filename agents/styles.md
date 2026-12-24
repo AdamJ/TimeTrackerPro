@@ -2,52 +2,41 @@
 
 The following rules govern style choices for UI and visual design.
 
-## Library
+## Principle
 
-- This project uses [Radix](https://www.radix-ui.com) for it's frontend library.
+Radix for behavior, our components for appearance.
+
+- [Radix](https://www.radix-ui.com) primitives handle focus, keyboard, dismissal, and ARIA. Don't rebuild that by hand.
+- How things look is ours. It does not need to match stock shadcn/ui or Radix Themes.
+- Don't restyle hand-authored CSS, or convert it to utility classes, unless asked.
+- Files in `src/components/ui` are shared by every screen. Ask before editing them.
 
 ## Colors
 
-- Follow the color usage guidelines under [Radix Colors](https://www.radix-ui.com/colors/docs/overview/usage).
-- All 31 Radix color scales are available as Tailwind utilities (`bg-mauve-1` through `bg-mauve-12`, etc.).
-- Prefer semantic tokens (`bg-primary`, `bg-muted`, `text-foreground`) for theming and dark mode.
-- Use Radix scale classes for explicit color needs. Step semantics:
+- Use the theme tokens defined in `src/index.css` for every color.
+- There are no numbered color scales. Classes like `bg-blue-9` generate no CSS, so the color silently disappears. Tailwind palette colors like `bg-blue-500` are off theme. `pnpm check:design-tokens` rejects both.
 
-| Steps | Use for |
+| Need | Token |
 |---|---|
-| 1–2 | App and page backgrounds |
-| 3–5 | Component backgrounds and subtle fills |
-| 6–8 | Borders and separators |
-| 9–10 | Solid fills, buttons, badges |
-| 11–12 | Text and high-contrast content |
+| Page and card surfaces | `bg-background`, `bg-card` |
+| Quiet fills, headers, neutral badges | `bg-muted`, `bg-secondary` |
+| Hover and stronger fills | `bg-accent` |
+| Primary actions, the running task | `bg-primary`, `text-primary`, `ring-ring` |
+| Success, and billable time | `text-chart-2`, `border-chart-2` |
+| Errors, blocked, and unsaved work | `text-destructive`, `bg-destructive` |
+| Secondary text | `text-muted-foreground` |
 
-- Dark mode is automatic — Radix dark CSS vars activate when the `.dark` class is present on the root element.
-- Never use arbitrary Tailwind palette colors like `bg-blue-500` — use `bg-blue-9` instead.
+- Text needs 4.5:1 contrast on its background. `text-chart-2` passes on `bg-background` (5.1:1) but not on `bg-secondary` or `bg-muted` (4.25:1), so use it there for icons only.
+- Never signal a state with color alone. Pair it with text or an icon.
+- For a color a person picks (categories), choose the text color with `getReadableTextColor` from `@/utils/colorUtils`.
+- Dark token values exist in `src/index.css`, but nothing in the app turns dark mode on yet.
 
-## Components
+## Typography and spacing
 
-- Follow the component references and structures as defined in the [Radix documentation](https://www.radix-ui.com/primitives/docs/overview/introduction).
-
-## Styling
-
-- Follow the guidelines from the [Radix Styling Guide](https://www.radix-ui.com/primitives/docs/guides/styling).
-
-## Typography
-
-- Follow the typography rules as laid out on [https://www.radix-ui.com/themes/docs/theme/typography](https://www.radix-ui.com/themes/docs/theme/typography).
-
-## Spacing
-
-- Radix has specific guidance on Spacing. Follow the guideline found here: [Spacing](https://www.radix-ui.com/themes/docs/theme/spacing).
-- If there are conflicts in spacing, default to the Radix defaults.
+- Headings use Playfair Display and body text uses Inter, both set in `src/index.css`.
+- In utility classes, use theme values for spacing and font sizes.
 
 ## Icons
 
 - By default, use [Radix icons](https://www.radix-ui.com/icons).
-- If an icon does not exist, use [Lucid](https://lucide.dev) as a fallback.
-
-## Avoid
-
-- Avoid using custom colors as there is no guarantee that they will fit the Radix theme nor provide proper contrast.
-- Avoid custom spacing and font sizes in order to keep readability to a premium.
-- Avoid breaking Radix rules governing typography.
+- If an icon does not exist, use [Lucide](https://lucide.dev) as a fallback.

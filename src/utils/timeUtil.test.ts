@@ -13,39 +13,39 @@ import {
 
 describe("timeUtil", () => {
 	describe("formatDuration", () => {
-		it("should format duration in milliseconds to H:MM format", () => {
+		it("should format duration in milliseconds as hours and minutes", () => {
 			// 1 hour = 3,600,000 ms
-			expect(formatDuration(3600000)).toBe("1:00");
+			expect(formatDuration(3600000)).toBe("1h");
 
 			// 1.5 hours = 5,400,000 ms
-			expect(formatDuration(5400000)).toBe("1:30");
+			expect(formatDuration(5400000)).toBe("1h 30m");
 
 			// 30 minutes = 1,800,000 ms
-			expect(formatDuration(1800000)).toBe("30:00");
+			expect(formatDuration(1800000)).toBe("30m");
 
 			// 2 hours 45 minutes = 9,900,000 ms
-			expect(formatDuration(9900000)).toBe("2:45");
+			expect(formatDuration(9900000)).toBe("2h 45m");
 
 			// 0 duration
-			expect(formatDuration(0)).toBe("0:00");
+			expect(formatDuration(0)).toBe("0m");
 		});
 
 		it("should handle negative durations as zero", () => {
 			// Negative durations are treated as 0
-			expect(formatDuration(-3600000)).toBe("0:00");
+			expect(formatDuration(-3600000)).toBe("0m");
 		});
 
 		it("should treat sub-hour negative durations as zero", () => {
-			expect(formatDuration(-1800000)).toBe("0:00");
+			expect(formatDuration(-1800000)).toBe("0m");
 			expect(formatDurationLong(-1800000)).toBe("0 minutes");
 		});
 
-		it("should round partial minutes correctly", () => {
+		it("should drop partial minutes", () => {
 			// 1 hour 30 minutes 30 seconds
-			expect(formatDuration(5430000)).toBe("1:30");
+			expect(formatDuration(5430000)).toBe("1h 30m");
 
-			// 1 hour 30 minutes 59 seconds (should still be 1:30)
-			expect(formatDuration(5459000)).toBe("1:30");
+			// 1 hour 30 minutes 59 seconds (should still be 1h 30m)
+			expect(formatDuration(5459000)).toBe("1h 30m");
 		});
 	});
 

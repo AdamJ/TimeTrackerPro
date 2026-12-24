@@ -55,11 +55,10 @@ import { Task } from '../../contexts/TimeTrackingContext';
 
 ### Design System
 
-- **Follow Radix UI guidelines**: [https://www.radix-ui.com](https://www.radix-ui.com)
-- **Use Radix Colors**: [https://www.radix-ui.com/colors](https://www.radix-ui.com/colors)
-- **Prefer semantic tokens** (`bg-primary`, `bg-muted`, etc.) for theming
-- **Radix scale classes allowed** for explicit color: `bg-mauve-3`, `text-blue-11`, `border-violet-6` (steps 1-12)
-- **Never** use arbitrary Tailwind palette numbers like `bg-blue-500`
+- **Radix for behavior, our components for appearance.** Radix handles focus, keyboard, dismissal, and ARIA; how things look is ours
+- **Don't restyle hand-authored CSS unless asked**, and ask before editing `src/components/ui`
+- **Use theme tokens** from `src/index.css` for every color (`bg-primary`, `bg-muted`, `text-chart-2`)
+- **Never** use numbered color classes: Radix steps (`bg-blue-9`) generate no CSS, and Tailwind palette numbers (`bg-blue-500`) are off theme
 
 ### Icons
 
@@ -68,14 +67,13 @@ import { Task } from '../../contexts/TimeTrackingContext';
 
 ### Spacing & Typography
 
-- **Follow Radix spacing**: [https://www.radix-ui.com/themes/docs/theme/spacing](https://www.radix-ui.com/themes/docs/theme/spacing)
-- **Follow Radix typography**: [https://www.radix-ui.com/themes/docs/theme/typography](https://www.radix-ui.com/themes/docs/theme/typography)
-- **Don't use custom spacing or font sizes** — Use theme values
+- **Use theme values** for spacing and font sizes in utility classes
+- Hand-authored component CSS sets its own values as component tokens
 
 ### Component Usage
 
 ```typescript
-// ✅ CORRECT — Using shadcn/ui components
+// ✅ CORRECT — Using our components
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 

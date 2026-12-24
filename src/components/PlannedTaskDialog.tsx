@@ -5,7 +5,7 @@ import { ResponsiveSelect } from "@/components/ui/responsive-select";
 import { PlannedTask, PlannedTaskStatus } from "@/contexts/TimeTrackingContext";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
 import { useTaskTitleField } from "@/hooks/useTaskTitleField";
-import { formatDuration } from "@/utils/reportUtils";
+import { formatDuration } from "@/utils/timeUtil";
 import { PLANNED_TASK_STATUS_LABELS } from "@/utils/plannedTaskUtils";
 import { INITIATIVE_STATUS_LABELS, isClosedInitiativeStatus } from "@/utils/initiativeUtils";
 import { FormDialog } from "@/components/FormDialog";

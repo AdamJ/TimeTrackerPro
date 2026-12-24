@@ -39,7 +39,6 @@ import {
   getMostRecentCompleteWeek,
   filterWeekByProject,
   resolveReportClient,
-  formatDuration,
   serializeWeekForPrompt,
   weekKey,
   WeekGroup,
@@ -54,6 +53,7 @@ import {
   getReportContextHelp,
   getWeekInitiatives
 } from '@/utils/reportUtils';
+import { formatDuration } from "@/utils/timeUtil";
 import { getReportProfile, getReportAuthorLine } from "@/lib/reportProfile";
 import { useReportSummary } from '@/hooks/useReportSummary';
 import { useReportStorage, SavedSummary } from '@/hooks/useReportStorage';

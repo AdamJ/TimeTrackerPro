@@ -582,7 +582,7 @@ src/
 | Constants   | UPPER_SNAKE_CASE (`STORAGE_KEYS`)                    |
 | Forms       | New create/edit forms use `FormDialog` (a modal, never a Sheet); dialogs are full screen below `md`, so size them with `md:` classes |
 | Touch       | Target sizes key off `pointer: coarse`, not viewport width; icon-only responsive buttons use `sr-only sm:not-sr-only` for their label |
-| Styling     | Prefer semantic tokens (`bg-primary`, `bg-muted`, etc.) for theming. Radix scale classes (`bg-mauve-3`, `text-blue-11`, `border-violet-6`) are allowed for explicit color needs — use steps 1-2 for backgrounds, 3-5 for component fills, 6-8 for borders, 9-10 for solid fills, 11-12 for text. Never use arbitrary Tailwind palette colors like `bg-blue-500`. |
+| Styling     | Use the theme tokens defined in `src/index.css` (`bg-primary`, `bg-muted`, `text-muted-foreground`, `text-chart-2`). There are no numbered color scales: Radix steps like `bg-blue-9` generate no CSS, so the color silently disappears, and Tailwind palette colors like `bg-blue-500` are off theme. `pnpm check:design-tokens` rejects both. |
 
 See [CLAUDE.md](CLAUDE.md) for comprehensive conventions.
 
@@ -592,16 +592,14 @@ See [CLAUDE.md](CLAUDE.md) for comprehensive conventions.
 
 Tailwind CSS v4 (CSS-first config — no `tailwind.config.ts`). All theme tokens live in `src/index.css`:
 
-- **`@theme` block** — maps semantic tokens (`--color-background`, `--color-primary`, `--color-border`, etc.) and Radix color scales (`--color-gray-1`...`--color-gray-12`, etc.) to CSS custom properties so Tailwind generates utilities like `bg-background`, `text-primary`, `bg-mauve-3`.
+- **`@theme` block** — maps semantic tokens (`--color-background`, `--color-primary`, `--color-border`, etc.) to CSS custom properties so Tailwind generates utilities like `bg-background` and `text-primary`.
 - **`:root` / `.dark`** (`@layer base`) — define the actual HSL values for `--background`, `--foreground`, `--primary`, `--border`, `--ring`, `--sidebar-*`, etc. Switching themes = overriding these in `.dark`.
-- **`@radix-ui/colors`** — light/dark scale imports for the colors actually used in the app (`gray`, `mauve`, `slate`, `red`, `purple`, `violet`, `indigo`, `blue`, `cyan`, `green`, `brown`, `orange`) provide the `--gray-1`...`--gray-12` etc. raw values consumed by `@theme`. Add a new scale's import + `@theme` mapping only when a component needs it.
 - **`components.json`** — `"tailwind": { "config": "" }` (v4 has no JS config), `cssVariables: true`, `baseColor: "neutral"`.
 
 **Rules:**
 
-- Use semantic tokens (`bg-primary`, `bg-muted`, `text-foreground`) for theming first.
-- For explicit colors, use Radix scale classes (`bg-mauve-3`, `text-blue-11`, `border-violet-6`) — steps 1–2 backgrounds, 3–5 component fills, 6–8 borders, 9–10 solid fills, 11–12 text.
-- Never use arbitrary Tailwind palette colors (`bg-blue-500`).
+- Use the theme tokens defined in `src/index.css` (`bg-primary`, `bg-muted`, `text-muted-foreground`, `text-chart-2`). There are no numbered color scales: Radix steps like `bg-blue-9` generate no CSS, so the color silently disappears, and Tailwind palette colors like `bg-blue-500` are off theme. `pnpm check:design-tokens` rejects both.
+- Radix for behavior, our components for appearance. Don't restyle hand-authored CSS unless asked.
 - Don't add a second design system (e.g. `@radix-ui/themes`) — its `<Theme>` wrapper sets its own `--color-background` etc. on `.radix-themes`, which collides with and overrides the shadcn `@theme` tokens above, breaking `bg-background` app-wide. Use Radix Primitives + shadcn/ui only.
 
 To add a new theme color: add the HSL value to `:root`/`.dark`, then map it in `@theme` as `--color-<name>: hsl(var(--<name>))`.

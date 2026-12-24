@@ -78,7 +78,7 @@ const TaskItemComponent: React.FC<TaskItemProps> = ({
         animate={isActive ? "active" : "inactive"}
         transition={{ duration: 0.15, ease: "easeOut" }}
         className={`transition-shadow duration-200 ${
-          isActive ? "ring-2 ring-blue-8 shadow-md shadow-blue-4 bg-white" : "hover:shadow-md"
+          isActive ? "ring-2 ring-ring shadow-md bg-white" : "hover:shadow-md"
         }`}
       >
         <CardContent className="px-4 py-0! md:py-4!">
@@ -103,7 +103,7 @@ const TaskItemComponent: React.FC<TaskItemProps> = ({
                   {task.title}
                 </h3>
                 {isActive && (
-                  <Badge variant="outline" className="bg-indigo-9 text-white border-transparent">
+                  <Badge variant="outline" className="bg-primary text-primary-foreground border-transparent">
                     Active
                   </Badge>
                 )}
@@ -126,12 +126,12 @@ const TaskItemComponent: React.FC<TaskItemProps> = ({
                   </Badge>
                 )}
                 {task.project && (
-                  <Badge variant="outline" className="border-mauve-7 text-mauve-11">
+                  <Badge variant="outline" className="text-muted-foreground">
                     {task.project}
                   </Badge>
                 )}
                 {task.client && (
-                  <Badge variant="outline" className="bg-cyan-3 text-cyan-11 border-cyan-6">
+                  <Badge variant="outline" className="bg-secondary text-secondary-foreground">
                     <ClipboardCheck className="w-3 h-3 inline-flex" />
                     {task.client}
                   </Badge>

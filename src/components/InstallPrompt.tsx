@@ -111,7 +111,7 @@ export const InstallPrompt = memo(function InstallPrompt() {
           <Card className="w-[min(20rem,calc(100vw-2rem))] shadow-lg">
             <button
               onClick={handleDismiss}
-              className="absolute top-2 right-2 p-1 rounded-full hover:bg-mauve-3 transition-colors"
+              className="absolute top-2 right-2 p-1 rounded-full hover:bg-accent transition-colors"
               aria-label="Dismiss install prompt"
             >
               <X className="h-4 w-4" />
