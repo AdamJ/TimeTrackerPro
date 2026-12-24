@@ -10,6 +10,7 @@
 
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./styles/primitives.css";
 @import "./styles/today.css";
 
 /* ---------- Brand fonts ----------

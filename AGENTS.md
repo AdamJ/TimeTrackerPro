@@ -31,7 +31,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 - When fixing a bug, add a regression test as part of the same change.
 - Verify version alignment between related dev tools (e.g., vitest + @vitest/coverage) when test errors appear.
 
-### Test File Inventory (~788 JS/TS tests across 74 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
+### Test File Inventory (~793 JS/TS tests across 75 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
 
 | File | Coverage |
 |---|---|
@@ -67,6 +67,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 | `src/components/ui/dialog.test.tsx` | `DialogContent` full screen on mobile by default (`fullScreenOnMobile={false}` opts out), centered modal classes from `md` up, sized to the visual viewport; `DialogFooter` pins to the bottom only inside a full-screen panel |
 | `src/components/ui/full-screen-panel.test.tsx` | Focused field scrolls clear of the pinned footer when the keyboard shrinks the panel or focus moves, buttons and wide screens left alone, no height transition, footer buttons in one row |
 | `src/components/ui/alert-dialog.test.tsx` | `AlertDialogContent` full screen on mobile by default, keeps `size`/group styling for the centered layout from `md` up, `AlertDialogFooter` pins to the bottom, opt-out and wide-screen behavior |
+| `src/components/ui/slots.test.tsx` | `data-slot` styling hooks on Button (kept when a trigger wraps it), Dialog, AlertDialog, Badge, Input, Label |
 | `src/components/AppSidebar.test.tsx` | Mobile sidebar sheet: narrower than the screen (no `w-full` leftover from tailwind-merge v2 not knowing `w-(--var)`), visible Close button, closes after navigating |
 | `src/components/PageLayout.test.tsx` | `PageLayout` renders children, delegates title/actions to context |
 | `src/components/SummaryOutput.test.tsx` | Summary output rendering, .txt/.md downloads, `defaultMode`, print copy mounted in `<body>` only while printing, templated print document (header, title-block stripping, `document.title`, `beforeprint`) |
@@ -245,6 +246,7 @@ export const MyComponent = () => {
 | `src/components/TaskFormFields.tsx`           | Fields shared by both task forms: required title (inline error), description with Edit/Preview tabs and a labelled textarea, category, project; extra fields (status) go in as children. `NO_SELECTION` (`"none"`) is the select sentinel |
 | `src/hooks/useTaskTitleField.ts`              | Required-title state: error after blur or a failed submit (never while typing); a failed submit focuses the field |
 | `src/components/today/`                       | The Dashboard's open day as one card. `TodayCard` puts the running task on `RunningTaskCover` (contour map from `TrailMap`) and lists the rest as `LogEntry` rows, newest first; `TaskActions` wraps both with the edit/delete buttons (one More menu on phones), context menu, long press, and dialogs. Replaced `TaskItem.tsx` |
+| `src/styles/primitives.css`                   | The look of Button (radius, offset shadow on the default variant), Card (quiet when nested in a card or dialog), and Dialog/AlertDialog (frame, shadow, overlay; none when full screen). Tokens at the top. Change appearance here, not with classes in `src/components/ui` |
 | `src/styles/today.css`                        | All of the day card's styling: component tokens at the top, parts selected by `data-slot`, in the `components` layer. Layout follows the card's width (container query), not the window's. Keep cover text inside `--cover-clear` so it stays off the lighter bands (4.5:1) |
 | `src/utils/trailMap.ts`                       | Pure geometry for the map: contour bands, the trail, and one stop per task by start time (`placeTrailStops`) |
 | `src/components/PlannedTaskPicker.tsx`        | Empty started-day card on the Dashboard: lists in-progress/to-do planned tasks with Start (`pullPlannedTaskToDay`) / Resume (`addPlannedTaskToDay`) buttons. Task Board cards and the Tasks page header can also start the day (`startDayAndPullPlannedTask`, "now" rounded to 15 min, no dialog) |

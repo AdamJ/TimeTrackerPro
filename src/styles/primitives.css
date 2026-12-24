@@ -1,0 +1,81 @@
+/* The look of the shared Button, Card, and Dialog. Change the tokens first.
+   Radix still handles their behavior. Parts are selected by `data-slot`, and
+   this sits in the components layer, so a Tailwind utility on one element
+   still wins. */
+
+:root {
+  --button-radius: 12px;
+  --button-shadow: 4px;
+  --button-shadow-small: 2px;
+  --button-shadow-color: var(--border);
+
+  --card-radius: 20px;
+  --card-border: 2px solid var(--border);
+  --card-shadow: 4px 4px 0 0 var(--shadow-deep);
+  --card-inner-radius: 12px;
+  --card-inner-border: 1px solid var(--border);
+
+  --dialog-radius: 20px;
+  --dialog-border: 2px solid var(--border);
+  --dialog-shadow: 8px 8px 0 0 var(--border);
+  --dialog-overlay: oklch(0.2528 0.0313 63.53 / 0.6); /* earth-soil */
+}
+
+@layer components {
+  /* ---------- Button ---------- */
+
+  /* Only the main action is raised. It presses flat when clicked. */
+  [data-slot="button"][data-variant="default"] {
+    --shadow-size: var(--button-shadow);
+    box-shadow: var(--shadow-size) var(--shadow-size) 0 0 var(--button-shadow-color);
+  }
+
+  [data-slot="button"][data-variant="default"]:is([data-size="sm"], [data-size="icon"]) {
+    --shadow-size: var(--button-shadow-small);
+  }
+
+  [data-slot="button"][data-variant="default"]:active {
+    translate: var(--shadow-size) var(--shadow-size);
+    box-shadow: none;
+  }
+
+  /* Flat when it can't be pressed, or already is (the chosen half of a toggle). */
+  [data-slot="button"][data-variant="default"]:is(:disabled, [aria-pressed="true"]) {
+    box-shadow: none;
+  }
+
+  /* ---------- Card ---------- */
+
+  [data-slot="card"] {
+    border: var(--card-border);
+    border-radius: var(--card-radius);
+    box-shadow: var(--card-shadow);
+  }
+
+  /* A card inside a card or dialog, such as a task in a board column, stays quiet. */
+  :is([data-slot="card"], [data-slot="dialog-content"]) [data-slot="card"] {
+    border: var(--card-inner-border);
+    border-radius: var(--card-inner-radius);
+    box-shadow: none;
+  }
+
+  /* ---------- Dialog ---------- */
+
+  :is([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"]) {
+    background: var(--dialog-overlay);
+  }
+
+  /* Phones show dialogs full screen, edge to edge, so they get no frame. */
+  :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"]):not([data-full-screen]) {
+    border: var(--dialog-border);
+    border-radius: var(--dialog-radius);
+    box-shadow: var(--dialog-shadow);
+  }
+
+  @media print {
+    [data-slot="card"],
+    [data-slot="button"] {
+      box-shadow: none;
+    }
+  }
+}
