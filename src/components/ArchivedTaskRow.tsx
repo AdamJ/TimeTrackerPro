@@ -24,12 +24,20 @@ import {
 import { Task, Project } from "@/contexts/TimeTrackingContext";
 import { TaskCategory } from "@/config/categories";
 
+/** What the open row would save, reported while it differs from the task. */
+export interface ArchivedTaskDraft {
+  task: Task;
+  isValid: boolean;
+}
+
 interface ArchivedTaskRowProps {
   task: Task;
   isExpanded: boolean;
   onToggleExpand: (taskId: string) => void;
   onSave: (updatedTask: Task) => void;
   onDelete: (taskId: string) => void;
+  /** Told what is typed but not saved, and null once nothing is. Must be stable. */
+  onDraftChange?: (draft: ArchivedTaskDraft | null) => void;
   categories: TaskCategory[];
   projects: Project[];
 }
@@ -64,6 +72,7 @@ export const ArchivedTaskRow: React.FC<ArchivedTaskRowProps> = React.memo(({
   onToggleExpand,
   onSave,
   onDelete,
+  onDraftChange,
   categories,
   projects,
 }) => {
@@ -74,23 +83,27 @@ export const ArchivedTaskRow: React.FC<ArchivedTaskRowProps> = React.memo(({
     category: "none",
   });
   const [timeData, setTimeData] = useState({ startTime: "", endTime: "" });
+  // The form as it was filled in from the task, to tell whether it was edited.
+  const [initialForm, setInitialForm] = useState("");
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   useEffect(() => {
     if (isExpanded) {
       const projectId = projects.find((p) => p.name === task.project)?.id || "none";
 
-      setFormData({
+      const nextForm = {
         title: task.title || "",
         description: task.description || "",
         project: projectId,
         category: task.category || "none",
-      });
-
-      setTimeData({
+      };
+      const nextTimes = {
         startTime: formatTimeForInput(task.startTime),
         endTime: task.endTime ? formatTimeForInput(task.endTime) : "",
-      });
+      };
+      setFormData(nextForm);
+      setTimeData(nextTimes);
+      setInitialForm(JSON.stringify([nextForm, nextTimes]));
     }
     if (!isExpanded) {
       setConfirmingDelete(false);
@@ -101,7 +114,7 @@ export const ArchivedTaskRow: React.FC<ArchivedTaskRowProps> = React.memo(({
   const endBeforeStart = isEndBeforeStart(timeData.startTime, timeData.endTime);
   const endErrorId = `archive-task-end-error-${task.id}`;
 
-  const handleSave = () => {
+  const buildTask = (): Task => {
     const selectedProject =
       formData.project !== "none"
         ? projects.find((p) => p.id === formData.project)
@@ -116,7 +129,7 @@ export const ArchivedTaskRow: React.FC<ArchivedTaskRowProps> = React.memo(({
       ? parseTimeInput(timeData.endTime, task.startTime)
       : undefined;
 
-    const updatedTask: Task = {
+    return {
       ...task,
       title: formData.title.trim(),
       description: formData.description.trim() || undefined,
@@ -129,9 +142,19 @@ export const ArchivedTaskRow: React.FC<ArchivedTaskRowProps> = React.memo(({
         ? elapsedMs(newStartTime, newEndTime)
         : task.duration,
     };
-
-    onSave(updatedTask);
   };
+
+  const isValid = Boolean(formData.title.trim()) && !endBeforeStart;
+  const isEdited =
+    isExpanded && initialForm !== "" && JSON.stringify([formData, timeData]) !== initialForm;
+
+  useEffect(() => {
+    if (!isEdited || !onDraftChange) return;
+    onDraftChange({ task: buildTask(), isValid });
+    return () => onDraftChange(null);
+    // buildTask is rebuilt every render from the values listed here
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isEdited, isValid, formData, timeData, task, onDraftChange]);
 
   return (
     <>
@@ -399,8 +422,8 @@ export const ArchivedTaskRow: React.FC<ArchivedTaskRowProps> = React.memo(({
                   Cancel
                 </Button>
                 <Button
-                  onClick={handleSave}
-                  disabled={!formData.title.trim() || endBeforeStart}
+                  onClick={() => onSave(buildTask())}
+                  disabled={!isValid}
                   variant="default"
                   size="sm"
                 >
