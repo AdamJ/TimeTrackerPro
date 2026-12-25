@@ -31,7 +31,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 - When fixing a bug, add a regression test as part of the same change.
 - Verify version alignment between related dev tools (e.g., vitest + @vitest/coverage) when test errors appear.
 
-### Test File Inventory (~968 JS/TS tests across 87 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
+### Test File Inventory (~972 JS/TS tests across 88 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
 
 | File | Coverage |
 |---|---|
@@ -96,6 +96,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 | `src/components/BulkEditTasksDialog.test.tsx` | Bulk edit: active clients/projects only, nothing-chosen error, client-only change and field-level Undo, project brings its client and unlinks other projects' initiatives, picked client wins |
 | `src/components/KanbanColumn.test.tsx` | "Show N hidden tasks" button only when tasks are hidden, "Add task" in every column opens the new-task dialog with that column's status, labelled sections when `groups` is given |
 | `src/pages/Archive.test.tsx` | Archive page: latest month and its totals, days opening and closing, category filter, editing from a task, Saved status (and when the day moved out of view), delete and reopen confirmations, going to an added past day, printing every day in full, empty state |
+| `src/components/archive/FoldedText.test.tsx` | Short text shown whole, long text folding with Show more / Show less, opening when a link inside gets focus, measured again when the width changes |
 | `src/components/archive/ArchiveEditor.test.tsx` | Day editor: every edit saved in one call, change count, "changed from" text, Put back, missing title and end-before-start errors with focus on the field, failed save kept and retried, locked while saving, Discard with Undo, prompt before closing, folded tasks on phones |
 | `src/utils/archiveDraft.test.ts` | Day editor logic: change counts, unchanged values kept exactly, last task's end rounded with the day's, client from a new project, cleared notes, date change moving every task, work past midnight |
 | `src/utils/archiveUtils.test.ts` | Archive months and date ranges by local date, weeks from Sunday and their names, day strip blocks |
@@ -287,7 +288,7 @@ export const MyComponent = () => {
 | `src/components/KanbanBoardControls.tsx`      | Tasks page bar, one row: Filter popover (five filters, active count, Clear all), removable chips from `md` up only, Display popover (sort, plus grouping and Show on cards badge checkboxes on the board; labelled Sort in the table view), Board/Table switch |
 | `src/components/TaskTable.tsx`                | Tasks page table view (`viewMode: "table"` in `useTaskBoardView`): every status in one list with multi-select; a stacked list on phones. Selection is always intersected with the listed tasks, so filtered-out tasks are never edited |
 | `src/components/BulkEditTasksDialog.tsx`      | Changes project/client/status/category on several board tasks through `updatePlannedTasks` (one batched save, returns the previous tasks for Undo) |
-| `src/components/archive/` | The Archive page's parts. `ArchiveDay` is a day's line that opens to its notes, tasks, and actions; `ArchiveControls` picks dates and filters; `ArchiveEditor` edits a whole day with one Save day (a single `updateArchivedDay`), with `ArchiveTaskFields` per task. Mount the editor anew for each day: it reads `day` only when it opens |
+| `src/components/archive/` | The Archive page's parts. `ArchiveDay` is a day's line that opens to its notes, tasks, and actions; `FoldedText` folds its long notes and descriptions (more than 5 lines) to 3; `ArchiveControls` picks dates and filters; `ArchiveEditor` edits a whole day with one Save day (a single `updateArchivedDay`), with `ArchiveTaskFields` per task. Mount the editor anew for each day: it reads `day` only when it opens |
 | `src/utils/archiveDraft.ts` | What the day editor holds while editing (`DayDraft`), and the pure functions around it: `getChangeCount`, `getTaskChanges`, `getDraftErrors`, and `buildDayUpdate`, which turns the draft into one update. Fields that weren't changed keep their exact saved value |
 | `src/utils/archiveUtils.ts` | Archive months, date ranges, weeks (`groupByWeek`), and the day strip's blocks |
 | `src/styles/archive.css` | The look of the Archive page and its editor. The sheet and lines come from `tasks.css` |
