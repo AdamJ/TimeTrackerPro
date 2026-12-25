@@ -221,7 +221,7 @@ describe("printing", () => {
       expect(listStyle("ul")).toContain("disc");
       expect(listStyle("ol")).toContain("decimal");
       // `whitespace-pre-wrap` prints the line breaks between items as empty lines.
-      expect(portal()!.querySelector(".summary-print-markdown")).toHaveClass("whitespace-normal!");
+      expect(portal()!.querySelector(".summary-print-markdown")).not.toHaveClass("whitespace-pre-wrap");
     } finally {
       style.remove();
     }

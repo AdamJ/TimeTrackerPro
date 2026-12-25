@@ -1,0 +1,48 @@
+/* Written text shown by `MarkdownDisplay`: task descriptions, day notes, their
+   previews, and reports. Tailwind's reset takes away bullets, numbers, and the
+   space between paragraphs, and this puts them back. A page's own styles come
+   later and still win. The printed report is styled in `public/print.css`. */
+
+@layer components {
+  [data-slot="markdown"] {
+    overflow-wrap: anywhere;
+  }
+
+  [data-slot="markdown"] :is(p, ul, ol, pre) + * {
+    margin-top: 0.375rem;
+  }
+
+  [data-slot="markdown"] :is(ul, ol) {
+    padding-left: 1.25rem;
+    list-style: disc;
+  }
+
+  [data-slot="markdown"] ol {
+    list-style: decimal;
+  }
+
+  /* A checklist has its boxes instead of bullets. */
+  [data-slot="markdown"] .task-list-item {
+    list-style: none;
+  }
+
+  [data-slot="markdown"] > .contains-task-list {
+    padding-left: 0;
+  }
+
+  /* The boxes are read-only, so they don't need the 44px touch size that
+     public/pwa.css (unlayered, hence the !important) gives inputs. */
+  [data-slot="markdown"] input[type="checkbox"] {
+    min-width: 0 !important;
+    min-height: 0 !important;
+  }
+
+  [data-slot="markdown"] a {
+    text-decoration: underline;
+  }
+
+  [data-slot="markdown"] a:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+}

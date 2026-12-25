@@ -9,10 +9,10 @@ export const ReportText: React.FC<{ text: string }> = ({ text }) => {
   const hours = useMemo(() => splitReportHours(body), [body]);
 
   if (!body.trim()) return <p>This report is empty.</p>;
-  if (!hours) return <MarkdownDisplay content={body} className="whitespace-normal!" />;
+  if (!hours) return <MarkdownDisplay content={body} />;
   return (
     <>
-      <MarkdownDisplay content={hours.before} className="whitespace-normal!" />
+      <MarkdownDisplay content={hours.before} />
       <h2>Time by project</h2>
       <ul data-slot="report-hours">
         {hours.rows.map(({ project, label, share }) => (
@@ -23,7 +23,7 @@ export const ReportText: React.FC<{ text: string }> = ({ text }) => {
           </li>
         ))}
       </ul>
-      <MarkdownDisplay content={hours.after} className="whitespace-normal!" />
+      <MarkdownDisplay content={hours.after} />
     </>
   );
 };

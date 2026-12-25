@@ -1,7 +1,7 @@
 import React, { useMemo, useRef } from "react";
 import { ChevronRight, CircleCheck, MoreHorizontal, Pencil, Trash2, Undo2 } from "lucide-react";
-import { MarkdownDisplay } from "@/components/MarkdownDisplay";
 import { DayStrip } from "@/components/archive/DayStrip";
+import { FoldedText } from "@/components/archive/FoldedText";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -67,26 +67,13 @@ export const ArchiveDay: React.FC<ArchiveDayProps> = React.memo(({
     const value = getDayStats({ ...day, tasks: [task] }, projectMap, categoryMap).revenue;
     return (
       <li key={task.id} data-slot="archive-task">
+        <h4 data-slot="archive-task-title">
+          <button type="button" onClick={() => onEdit(day, task.id)}>
+            <span className="sr-only">Edit</span> {task.title}
+            <Pencil aria-hidden="true" />
+          </button>
+        </h4>
         <TimeRange start={task.startTime} end={task.endTime} />
-        <div data-slot="archive-task-text">
-          <h4 data-slot="archive-task-title">
-            <button type="button" onClick={() => onEdit(day, task.id)}>
-              <span className="sr-only">Edit</span> {task.title}
-              <Pencil aria-hidden="true" />
-            </button>
-          </h4>
-          {task.project && (
-            <p data-slot="archive-task-project">
-              {task.project}
-              {task.client && `, ${task.client}`}
-            </p>
-          )}
-          {task.description && (
-            <div data-slot="task-description">
-              <MarkdownDisplay content={task.description} />
-            </div>
-          )}
-        </div>
         <p data-slot="archive-task-category">
           {category && (
             <>
@@ -95,8 +82,17 @@ export const ArchiveDay: React.FC<ArchiveDayProps> = React.memo(({
             </>
           )}
         </p>
+        <p data-slot="archive-task-project">
+          {task.project}
+          {task.project && task.client && `, ${task.client}`}
+        </p>
         <p data-slot="archive-duration">{formatDuration(task.duration ?? 0)}</p>
         <p data-slot="archive-value">{value > 0 && formatMoney(value)}</p>
+        {task.description && (
+          <div data-slot="task-description">
+            <FoldedText content={task.description} label={`the description of ${task.title}`} />
+          </div>
+        )}
       </li>
     );
   };
@@ -137,17 +133,17 @@ export const ArchiveDay: React.FC<ArchiveDayProps> = React.memo(({
           {day.notes && (
             <div data-slot="archive-notes">
               <span className="sr-only">Notes: </span>
-              <MarkdownDisplay content={day.notes} />
+              <FoldedText content={day.notes} label={`the notes for ${name}`} />
             </div>
           )}
           {day.tasks.length > 0 && <ul aria-label={`Tasks on ${name}`}>{day.tasks.map(renderTask)}</ul>}
           <div data-slot="archive-day-foot">
-            <Button variant="outline" className="h-11 border max-md:flex-1" onClick={() => onEdit(day)}>
+            <Button variant="outline" className="h-9 border max-md:flex-1 pointer-coarse:h-11" onClick={() => onEdit(day)}>
               <Pencil aria-hidden="true" />
               Edit day
             </Button>
             {!isMobile && (
-              <Button variant="ghost" className="h-11" onClick={() => onReopen(day)}>
+              <Button variant="ghost" className="h-9 pointer-coarse:h-11" onClick={() => onReopen(day)}>
                 <Undo2 aria-hidden="true" />
                 Reopen day
               </Button>
@@ -160,7 +156,7 @@ export const ArchiveDay: React.FC<ArchiveDayProps> = React.memo(({
             )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="size-11" aria-label={`More actions for ${name}`}>
+                <Button variant="ghost" size="icon" className="size-9 pointer-coarse:size-11" aria-label={`More actions for ${name}`}>
                   <MoreHorizontal aria-hidden="true" />
                 </Button>
               </DropdownMenuTrigger>

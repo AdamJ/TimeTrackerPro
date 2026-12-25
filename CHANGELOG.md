@@ -95,6 +95,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **An opened day in the Archive takes up less space.** Notes and descriptions longer than five lines fold to three, with **Show more**. A task's times, category, and project sit in one line under its title instead of in columns beside it, so descriptions get the full width. Printing still shows everything
+  — `src/components/archive/FoldedText.tsx` (new), `src/components/archive/ArchiveDay.tsx`, `src/styles/archive.css`
 - **Signing out leaves nothing on the device unless you ask.** The dialog has one **Sign out** button, and **Keep a copy of my time on this device** is a checkbox that starts off, in place of two buttons with "Keep a copy" as the main one. Weekly reports and their notes are cleared on every sign-out, also when a session expires. Unsaved changes are saved to your account first (the same save as the sidebar's, only when something is unsaved), and if that fails the dialog says so before you sign out
   — `src/components/{SignOutDialog,UserMenu}.tsx`, `src/contexts/AuthContext.tsx`, `src/services/localStorageService/clearLocalData.ts` (`clearSavedReports`), `src/hooks/useReportStorage.ts`
 - Durations read the same everywhere, as "1h 27m", "2h", or "45m". The Dashboard, sidebar, Archive, and past-day dialogs used to show "1:27", and 45 minutes as "45:00", which looked like a stopwatch. Three separate formatters are now one. Partial minutes are dropped, so a report total can read a minute lower than before
@@ -186,6 +188,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Bullets and numbers show in task descriptions and day notes.** Lists had no markers, and in the Archive, on the board, and in previews an empty line sat between every item. Lists, nested lists, and checklists now look right everywhere, archived days are much shorter, checklist boxes in notes are no longer oversized on phones, and links are underlined
+  — `src/styles/markdown.css` (new), `src/components/MarkdownDisplay.tsx`, `src/styles/{today,archive}.css`
 - **Printed Weekly Reports have their bullets back, without the wide gaps.** Lists printed with no bullets or numbers, and an empty line sat between every item. Lists, nested lists, and paragraphs now print evenly spaced, so a typical report fits on one page instead of two
   — `public/print.css`, `src/components/ReportPrintDocument.tsx`
 - **Category descriptions are saved to your account.** The database had no field for them, so they were gone on the next load. **Run `supabase/migrations/20261225_category_description.sql` on existing Supabase projects**; until then categories keep saving without them. No extra Supabase calls once it has run. The self-hosted SQL backend adds the column on startup

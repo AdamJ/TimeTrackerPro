@@ -8,17 +8,10 @@ interface MarkdownDisplayProps {
   className?: string;
 }
 
-export const MarkdownDisplay: React.FC<MarkdownDisplayProps> = React.memo(({ content, className = "" }) => {
+/** Renders Markdown. Its look is in `src/styles/markdown.css`. */
+export const MarkdownDisplay: React.FC<MarkdownDisplayProps> = React.memo(({ content, className }) => {
   return (
-    <div className={`prose prose-sm max-w-none dark:prose-invert
-      prose-p:leading-relaxed prose-p:my-1
-      prose-li:my-0.5 prose-li:marker:text-primary prose-ul:list-disc prose-ol:list-decimal
-      prose-headings:font-bold prose-headings:text-foreground
-      prose-a:text-primary prose-a:underline
-      prose-strong:text-foreground prose-strong:font-bold
-      prose-pre:bg-muted prose-pre:text-foreground prose-pre:p-2 prose-pre:rounded-lg
-      whitespace-pre-wrap
-      ${className}`}>
+    <div data-slot="markdown" className={className}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkBreaks]}
         components={{
