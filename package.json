@@ -124,7 +124,7 @@
     "eslint-plugin-react-refresh": "0.5.8",
     "form-data": "4.0.6",
     "globals": "17.14.0",
-    "hono": "4.13.21",
+    "hono": "4.13.26",
     "jsdom": "31.0.1",
     "markdownlint-cli2": "0.24.2",
     "postcss": "8.5.33",
