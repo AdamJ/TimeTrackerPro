@@ -73,7 +73,7 @@ UI updates immediately, then syncs to backend:
 
 ```typescript
 setTasks(prev => [...prev, newTask]); // Update UI
-await dataService.saveCurrentDay(state); // Sync to backend
+await saveDay(state); // Sync to backend; false when it didn't get there
 ```
 
 ---
