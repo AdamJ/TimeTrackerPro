@@ -141,7 +141,7 @@ describe("SupabaseService — upsert-only bulk saves (#215)", () => {
 			expect(builder.upsert).toHaveBeenCalledTimes(2);
 			expect(builder.upsert.mock.calls[1][0][0]).not.toHaveProperty("archived");
 
-			await service.saveProjects([archived]);
+			await service.saveProjects([{ ...archived }]);
 			expect(builder.upsert).toHaveBeenCalledTimes(3);
 			expect(builder.upsert.mock.calls[2][0][0]).not.toHaveProperty("archived");
 		});
@@ -216,7 +216,7 @@ describe("SupabaseService — upsert-only bulk saves (#215)", () => {
 				expect(builder.upsert).toHaveBeenCalledTimes(2);
 				expect(builder.upsert.mock.calls[1][0][0]).not.toHaveProperty("description");
 
-				await service.saveCategories([described]);
+				await service.saveCategories([{ ...described }]);
 				expect(builder.upsert).toHaveBeenCalledTimes(3);
 				expect(builder.upsert.mock.calls[2][0][0]).not.toHaveProperty("description");
 			});
@@ -897,5 +897,104 @@ describe("SupabaseService — recoverLocalCurrentDay", () => {
 		localServiceMocks.getCurrentDay.mockRejectedValue(new Error("localStorage read failed"));
 
 		expect(await service.recoverLocalCurrentDay(null)).toBe(false);
+	});
+});
+
+// An unchanged device used to send every list on each reconnect, undoing newer
+// edits and bringing back rows deleted on another device.
+describe("SupabaseService: saves only what changed", () => {
+	let service: SupabaseService;
+	const start = new Date("2026-06-01T09:00:00.000Z");
+	const respond = (data: unknown) => {
+		(builder as unknown as { then: typeof Promise.prototype.then }).then = (resolve, reject) =>
+			Promise.resolve({ data, error: null }).then(resolve, reject);
+	};
+	const sentIds = () => (builder.upsert.mock.calls.at(-1)?.[0] as { id: string }[]).map(row => row.id);
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		getCachedUserMock.mockResolvedValue({ id: "user-1" });
+		getCachedProjectsMock.mockReturnValue(null);
+		getCachedCategoriesMock.mockReturnValue(null);
+		getCachedClientsMock.mockReturnValue(null);
+		respond([]);
+		service = new SupabaseService();
+	});
+
+	it("sends nothing for a loaded list, then only the edited row, once", async () => {
+		respond([{ id: "p1", name: "Alpha", client: "Acme" }, { id: "p2", name: "Beta", client: "Acme" }]);
+		const [alpha, beta] = await service.getProjects();
+		await service.saveProjects([alpha, beta]);
+		expect(builder.upsert).not.toHaveBeenCalled();
+
+		const edited = [alpha, { ...beta, hourlyRate: 90 }];
+		await service.saveProjects(edited);
+		expect(sentIds()).toEqual(["p2"]);
+		await service.saveProjects(edited);
+		expect(builder.upsert).toHaveBeenCalledOnce();
+	});
+
+	it("sends a row again after a failed save, and after Undo of a delete", async () => {
+		const todo: TodoItem = { id: "a", text: "Call Sam", completed: false, createdAt: start.toISOString() };
+		builder.upsert.mockReturnValueOnce(Promise.resolve({ error: { message: "down" } }) as never);
+		await expect(service.saveTodos([todo])).rejects.toBeTruthy();
+		await service.saveTodos([todo]);
+		expect(builder.upsert).toHaveBeenCalledTimes(2);
+
+		await service.deleteTodo("a");
+		await service.saveTodos([todo]);
+		expect(builder.upsert).toHaveBeenCalledTimes(3);
+	});
+
+	it("doesn't resend a day that updateArchivedDay stored", async () => {
+		const day: DayRecord = { id: "d1", date: "x", tasks: [], totalDuration: 0, startTime: start, endTime: start };
+		await service.saveArchivedDays([day]);
+		const updated = { ...day, notes: "New" };
+		await service.updateArchivedDay("d1", { notes: "New" }, updated);
+		builder.upsert.mockClear();
+		await service.saveArchivedDays([updated]);
+		expect(builder.upsert).not.toHaveBeenCalled();
+	});
+
+	describe("the open day", () => {
+		const task = (id: string) => ({ id, title: id, startTime: start });
+		const day = (tasks: CurrentDayData["tasks"]): CurrentDayData => ({
+			isDayStarted: true, dayStartTime: start, currentTask: null, tasks
+		});
+		const current = (...ids: string[]) => ids.map(id => ({ id, is_current: true }));
+
+		it("isn't sent again unchanged", async () => {
+			const open = day([task("t1")]);
+			await service.saveCurrentDay(open);
+			fromMock.mockClear();
+			await service.saveCurrentDay({ ...open });
+			expect(fromMock).not.toHaveBeenCalled();
+		});
+
+		it("sends only the new task, and leaves one added on another device alone", async () => {
+			const t1 = task("t1");
+			await service.saveCurrentDay(day([t1]));
+			respond(current("t1", "other-device"));
+			await service.saveCurrentDay(day([t1, task("t2")]));
+			expect(sentIds()).toEqual(["t2"]);
+			expect(builder.delete).not.toHaveBeenCalled();
+		});
+
+		it("still deletes a task removed here", async () => {
+			const [t1, t2] = [task("t1"), task("t2")];
+			await service.saveCurrentDay(day([t1, t2]));
+			respond(current("t1", "t2"));
+			await service.saveCurrentDay(day([t1]));
+			expect(builder.in).toHaveBeenCalledWith("id", ["t2"]);
+		});
+
+		it("sends every task when an archived day is reopened", async () => {
+			const tasks = [task("t1"), task("t2")];
+			await service.saveCurrentDay(day(tasks));
+			await service.saveArchivedDays([{ id: "d1", date: "x", tasks, totalDuration: 0, startTime: start, endTime: start }]);
+			await service.deleteArchivedDay("d1");
+			await service.saveCurrentDay(day(tasks));
+			expect(sentIds()).toEqual(["t1", "t2"]);
+		});
 	});
 });

@@ -9,7 +9,7 @@ const service = vi.hoisted(() => {
   const names = [
     "saveCurrentDay", "getCurrentDay", "saveArchivedDays", "getArchivedDays", "saveProjects", "getProjects",
     "saveClients", "getClients", "saveCategories", "getCategories", "saveTodos", "getTodos", "savePlannedTasks",
-    "getPlannedTasks", "upsertPlannedTask", "upsertPlannedTasks", "getInitiatives", "migrateFromLocalStorage",
+    "getPlannedTasks", "upsertPlannedTask", "upsertPlannedTasks", "getInitiatives", "saveInitiatives", "migrateFromLocalStorage",
     "recoverLocalCurrentDay",
   ] as const;
   return Object.fromEntries(names.map((name) => [name, vi.fn()])) as Record<(typeof names)[number], ReturnType<typeof vi.fn>>;

@@ -31,7 +31,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 - When fixing a bug, add a regression test as part of the same change.
 - Verify version alignment between related dev tools (e.g., vitest + @vitest/coverage) when test errors appear.
 
-### Test File Inventory (~989 JS/TS tests across 92 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
+### Test File Inventory (~999 JS/TS tests across 92 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
 
 | File | Coverage |
 |---|---|
@@ -49,11 +49,11 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 | `src/contexts/TimeTrackingContext.forceSync.test.tsx` | `forceSyncToDatabase` behavior, and a client that can't be saved: reported, and the rest still loads |
 | `src/contexts/TimeTrackingContext.guestMigration.test.tsx` | Full guest migration only on the first signed-in load per account (and after guest use), later loads only recover the current-day crash copy with no extra reads, failed migration retried |
 | `src/contexts/TimeTrackingContext.crossDevice.test.tsx` | Signed-in cross-device reconcile: no Unfinished Work Day prompt for a day archived elsewhere, Discard deletes nothing once the server has moved on, a local day that never reached the server is kept |
-| `src/contexts/TimeTrackingContext.saveSafety.test.tsx` | A failed load saves nothing and is retried on request or once online, a failed open-day save reported by `forceSyncToDatabase` and shown once, the device copy, a recovered day shown (and marked unsaved if it can't be uploaded), end time of a day posted after a reload |
+| `src/contexts/TimeTrackingContext.saveSafety.test.tsx` | A failed load saves nothing and is retried on request or once online, a failed open-day save reported by `forceSyncToDatabase` and shown once, the device copy, a recovered day shown (and marked unsaved if it can't be uploaded), `hasUnsavedChanges` only while something isn't saved, a task from another device shown on return, end time of a day posted after a reload |
 | `src/components/LoadFailed.test.tsx`, `DiscardDayButton.test.tsx` | Failed-load page and its Try again; Discard Day says what is lost and asks, unless there are no tasks |
 | `src/contexts/TimeTrackingContext.rename.test.tsx` | A renamed project or client on its past, open, and board tasks, revenue and invoices unchanged, projects saved before timed tasks, projects that share a name kept apart |
 | `src/services/dataService.test.ts` | `LocalStorageService` save/load round-trips |
-| `src/services/supabaseService.test.ts` | Upsert-only bulk saves and single-row deletes, `saveCurrentDay` refusing tasks already archived (`CurrentDayArchivedError`), migration dropping a stale local day instead of re-uploading it, `recoverLocalCurrentDay` (no calls without a larger crash copy, uploads a larger one, clears an archived one), archived projects saved and read back with a fallback for a missing column, (`saveProjects`, `deleteProject`, `saveCategories`, `deleteCategory`, `saveTodos`), plus `getCurrentDay`/`saveCurrentDay`, `getArchivedDays` task pagination past the 1000-row PostgREST cap, `checkNewSchema` schema detection, and `migrateFromLocalStorage` (no-op/no-existing-data/client-name-reconcile/error-swallow paths) |
+| `src/services/supabaseService.test.ts` | Upsert-only bulk saves and single-row deletes, `saveCurrentDay` refusing tasks already archived (`CurrentDayArchivedError`), migration dropping a stale local day instead of re-uploading it, `recoverLocalCurrentDay` (no calls without a larger crash copy, uploads a larger one, clears an archived one), archived projects saved and read back with a fallback for a missing column, (`saveProjects`, `deleteProject`, `saveCategories`, `deleteCategory`, `saveTodos`), plus `getCurrentDay`/`saveCurrentDay`, `getArchivedDays` task pagination past the 1000-row PostgREST cap, `checkNewSchema` schema detection, sending only changed rows (after a load, a failed save, Undo, `updateArchivedDay`, and for the open day with a task from another device), and `migrateFromLocalStorage` (no-op/no-existing-data/client-name-reconcile/error-swallow paths) |
 | `src/services/localStorageService/recovery.test.ts` | Listing/summarizing/restoring localStorage schema-mismatch backups and full-snapshot disk backups |
 | `src/services/localStorageService/utils.test.ts` | Versioned read/write helpers, stale-key backup, write-failure notification |
 | `src/hooks/useReportStorage.test.ts` | Reports from earlier versions still open, save/replace/remove, out-of-room fallback, no saves after a sign-out, written kinds per week, which report a week opens on, old custom-date reports moved to their new key, notes per week |
@@ -329,8 +329,16 @@ export const MyComponent = () => {
 - `loadedServiceRef` is the service whose data is in memory. Until it matches the current service (loading, or `loadFailed`), nothing may be saved: memory holds an empty day, and saving it deletes the account's tasks. Pages aren't shown then; `App.tsx` renders `LoadFailed` instead.
 - `saveCurrentDay` deletes server tasks missing from the list it gets, so whatever a load uploads from the device must also be shown (`showDay`).
 
+## Sending Only What Changed
+
+- `SupabaseService` keeps a `SavedRows` per table (`src/services/savedRows.ts`) of the row objects it loaded or stored, and list saves send only the others. Rows are compared by identity: never change state in place, and never copy a loaded row without changing it, or it counts as edited and can overwrite newer work. The localStorage and SQL backends still replace whole lists, so always pass the full list.
+- `updateArchivedDay(id, updates, updatedDay)`: `updatedDay` must be the object the context keeps.
+- The open day is compared with `savedCurrentDay`. Only changed or missing tasks are sent, and a server task this device never had is left alone. Archiving or deleting a day resets it, so everything is sent again.
+- `hasUnsavedChanges` is the open day's flag (set by `saveDay`) or everything else's (`setHasUnsavedChanges`). Save single rows with `saveInBackground`, which sets the latter on failure.
+
 ## Cross-Device Current Day
 
+- When the server has the same day and nothing here is unsaved, `reconcileCurrentDay` shows the server's version, so tasks added on another device appear.
 - Task ids survive archiving: `saveArchivedDays` upserts the same `tasks` rows with `is_current = false`. So `SupabaseService.saveCurrentDay` first reads its rows with `.or(is_current.eq.true,id.in.(...))` (replacing the old current-ids read, so no extra call) and throws `CurrentDayArchivedError` before writing anything if any incoming task is archived. Never bypass this: re-saving an archived task as current is how a later Discard used to delete archived work.
 - `reconcileCurrentDay` (signed-in only) compares the local open day with the server's by `dayStartTime`. On a mismatch it adopts the server's day only if the local day has no tasks or its tasks are archived; otherwise it keeps the local day. It runs before the Unfinished Work Day prompt opens (`isDayStale` waits for it), on returning to the app with a day open (throttled to 30s), before `discardDay`, and when a save hits `CurrentDayArchivedError`.
 - `postDay`, `discardDay`, and adopted server days overwrite the signed-in localStorage crash copy, since signed-in loads upload that copy when it has more tasks than the server.

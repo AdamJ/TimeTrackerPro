@@ -24,7 +24,8 @@ export interface DataService {
 	// Archived days operations
 	saveArchivedDays: (days: DayRecord[]) => Promise<void>;
 	getArchivedDays: () => Promise<DayRecord[]>;
-	updateArchivedDay: (id: string, updates: Partial<DayRecord>) => Promise<void>;
+	/** `updatedDay` is the same object the app keeps afterwards, so later saves know it's stored. */
+	updateArchivedDay: (id: string, updates: Partial<DayRecord>, updatedDay?: DayRecord) => Promise<void>;
 	deleteArchivedDay: (id: string) => Promise<void>;
 
 	// Projects operations
