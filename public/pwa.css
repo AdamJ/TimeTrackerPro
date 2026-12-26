@@ -8,8 +8,11 @@
   --safe-area-inset-left: env(safe-area-inset-left);
 }
 
-/* Ensure body accounts for safe areas */
-body {
+/* Ensure body accounts for safe areas. An open menu or dialog locks scrolling with
+   its own `body[data-scroll-locked]` padding (0), so the second selector has to
+   outrank that one, or the page would slide under a dock on the side. */
+body,
+html body[data-scroll-locked] {
   padding-top: var(--safe-area-inset-top);
   padding-left: var(--safe-area-inset-left);
   padding-right: var(--safe-area-inset-right);

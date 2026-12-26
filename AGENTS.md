@@ -31,7 +31,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 - When fixing a bug, add a regression test as part of the same change.
 - Verify version alignment between related dev tools (e.g., vitest + @vitest/coverage) when test errors appear.
 
-### Test File Inventory (~985 JS/TS tests across 91 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
+### Test File Inventory (~989 JS/TS tests across 92 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
 
 | File | Coverage |
 |---|---|
@@ -66,6 +66,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 | `src/hooks/useElectronMenuActions.test.ts` | `menu:action` listener dispatch (event bridged from the Rust menu, not IPC; hook keeps its historical `Electron` name) |
 | `src/hooks/useKeyboardShortcuts.test.ts` | Global keyboard shortcut handling (new task, save, command palette, help) |
 | `src/hooks/useUndoableDelete.test.ts` | Undo-delete toast/timeout hook |
+| `src/hooks/useSafeAreaPadding.test.ts` | Menu padding: default gap, covered edges added to the gap, following a turn of the device |
 | `src/hooks/useVisualViewport.test.ts` | Visible-area box follows `visualViewport` resize/scroll (keyboard open/close), null when disabled or unsupported, cleans up listeners |
 | `src/components/ui/dialog.test.tsx` | `DialogContent` full screen on mobile by default (`fullScreenOnMobile={false}` opts out), centered modal classes from `md` up, sized to the visual viewport; `DialogFooter` pins to the bottom only inside a full-screen panel |
 | `src/components/ui/full-screen-panel.test.tsx` | Focused field scrolls clear of the pinned footer when the keyboard shrinks the panel or focus moves, buttons and wide screens left alone, no height transition, footer buttons in one row |
@@ -115,7 +116,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 | `src/contexts/AuthContext.test.tsx` | `signOut` runs the `setBeforeSignOut` handler before `supabase.auth.signOut()`, passes the keep/remove choice, still signs out if the handler throws or exceeds `BEFORE_SIGN_OUT_TIMEOUT_MS`, and calls the `setOnSignOutFailed` handler only when Supabase fails to sign out; `signIn` returns a clear error without calling Supabase when `isSupabaseConfigured` is false; saved reports are cleared on `SIGNED_OUT` only |
 | `src/services/localStorageService/clearLocalData.test.ts` | Clearing the device at sign-out (data keys, backups, reports removed; UI prefs kept), clearing only reports and notes, legacy service-worker cache deletion, and `eraseThisDevice` surviving the save on `beforeunload` |
 | `server/app.test.ts` | SQL API bearer-token enforcement, open `/api/health`, CORS origin allowlist, `parseAllowedOrigins` (`// @vitest-environment node`) |
-| `src/lib/pwaCss.test.ts` | Every 44px touch-target rule in `public/pwa.css` sits under `(pointer: coarse)` (not a max-width query), and `tailwind-merge` replaces `w-full` with the later `w-(--var)` shorthand |
+| `src/lib/pwaCss.test.ts` | Every 44px touch-target rule in `public/pwa.css` sits under `(pointer: coarse)` (not a max-width query), safe-area padding kept while scrolling is locked, and `tailwind-merge` replaces `w-full` with the later `w-(--var)` shorthand |
 | `src/lib/checkDesignTokens.test.ts` | `check:design-tokens` rejects numbered Radix and Tailwind palette classes, accepts theme tokens |
 | `src/lib/supabase.test.ts` | Per-user data cache keying (projects/categories/clients) |
 | `src/lib/supabase.unconfigured.test.ts` | Regression: importing `@/lib/supabase` with no `VITE_SUPABASE_*` vars must not throw (it used to blank the app) and reports `isSupabaseConfigured` correctly |
@@ -210,6 +211,7 @@ export const MyComponent = () => {
 - **Touch targets key off the input device.** Use `@media (pointer: coarse)` (CSS) or the `pointer-coarse:` variant (Tailwind), never a viewport max-width, for 44px minimums. `public/pwa.css` is unlayered and beats Tailwind utilities, so size textareas with `rows`, not `min-h-*`.
 - **Icon-only on small screens still needs a name.** Use `<span className="sr-only sm:not-sr-only">Label</span>`, never `hidden sm:block`.
 - **Safe areas and the bottom nav.** Fixed or overlay UI pads with `env(safe-area-inset-*)` and sits above `MobileNav` with `bottom-[calc(var(--mobile-nav-clearance)+env(safe-area-inset-bottom,0px))]`, which grows when the running task shows.
+- **Menus and safe areas.** The shared menu, popover, and select content use `useSafeAreaPadding` for `collisionPadding`, since Radix ignores safe areas. Pass `collisionPadding` to change the gap; the covered edge is added to it. Safari can't identify a device such as the iPhone Duo, so always use the insets.
 - **Class merging.** `cn()` depends on tailwind-merge v3; with v2 a later `w-(--var)` silently failed to replace an earlier width.
 
 ---

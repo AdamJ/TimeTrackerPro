@@ -97,7 +97,7 @@ export const MobileNav = memo(function MobileNav({ onOpenSearch }: MobileNavProp
           sideOffset={0}
           avoidCollisions={false}
           onCloseAutoFocus={handleMoreClosed}
-          className="z-[60] block max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) overflow-y-auto rounded-t-[20px] rounded-b-none border-t-2 bg-background px-0 py-3 text-foreground shadow-none ring-0 motion-reduce:animate-none md:hidden"
+          className="z-[60] block max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) overflow-y-auto rounded-t-[20px] rounded-b-none border-t-2 bg-background py-3 pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] text-foreground shadow-none ring-0 motion-reduce:animate-none md:hidden"
         >
           <ul data-slot="nav-list">
             {isAuthenticated && <NavLinkRow item={reportNavItem} />}
