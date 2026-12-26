@@ -21,12 +21,13 @@
     list-style: decimal;
   }
 
-  /* A checklist has its boxes instead of bullets. */
+  /* A checklist has its boxes instead of bullets. A list that mixes both keeps
+     its indent, or its bullets would hang outside the text. */
   [data-slot="markdown"] .task-list-item {
     list-style: none;
   }
 
-  [data-slot="markdown"] > .contains-task-list {
+  [data-slot="markdown"] > .contains-task-list:not(:has(> li:not(.task-list-item))) {
     padding-left: 0;
   }
 

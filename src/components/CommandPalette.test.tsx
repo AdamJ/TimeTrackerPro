@@ -29,6 +29,11 @@ describe("CommandPalette", () => {
     expect(screen.getByText("Projects")).toBeInTheDocument();
   });
 
+  it("is a named dialog", () => {
+    render(<CommandPalette open onOpenChange={vi.fn()} onSave={vi.fn()} onOpenShortcutsHelp={vi.fn()} />);
+    expect(screen.getByRole("dialog", { name: "Search" })).toHaveAccessibleDescription();
+  });
+
   it("only shows the Weekly Report item when authenticated", () => {
     const { rerender } = render(<CommandPalette open onOpenChange={vi.fn()} onSave={vi.fn()} onOpenShortcutsHelp={vi.fn()} />);
     expect(screen.queryByText("Weekly Report")).not.toBeInTheDocument();

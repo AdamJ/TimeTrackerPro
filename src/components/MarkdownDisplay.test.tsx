@@ -38,4 +38,12 @@ describe("MarkdownDisplay", () => {
       style.remove();
     }
   });
+
+  it("names the boxes of a checklist", () => {
+    const { getAllByRole } = render(<MarkdownDisplay content={"- [ ] Open\n- [x] Sent"} />);
+    const boxes = getAllByRole("checkbox", { name: "Done" });
+    expect(boxes).toHaveLength(2);
+    expect(boxes[0]).not.toBeChecked();
+    expect(boxes[1]).toBeChecked();
+  });
 });
