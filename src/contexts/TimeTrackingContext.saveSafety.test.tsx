@@ -172,6 +172,28 @@ describe("protecting the open day", () => {
     expect(localCopyTasks()).toHaveLength(1);
   });
 
+  it("isn't unsaved after a change that saved", async () => {
+    const result = await load();
+    await act(async () => result.current.deleteTask("t1"));
+    expect(mockDataService.saveCurrentDay).toHaveBeenCalledOnce();
+    expect(result.current.hasUnsavedChanges).toBe(false);
+  });
+
+  it("marks a board task that couldn't be saved", async () => {
+    const result = await load();
+    mockDataService.upsertPlannedTask.mockRejectedValue(new Error("down"));
+    await act(async () => result.current.addPlannedTask({ title: "Draft copy" }));
+    expect(result.current.hasUnsavedChanges).toBe(true);
+  });
+
+  it("shows a task another device added to the same day when returning to the app", async () => {
+    const result = await load();
+    serverDay = { ...serverDay, tasks: [...serverDay.tasks, makeTask("t3", serverDay.dayStartTime!)] };
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    await waitFor(() => expect(result.current.tasks).toHaveLength(3));
+    expect(mockDataService.saveCurrentDay).not.toHaveBeenCalled();
+  });
+
   it("shows a bigger day recovered from this device, so the next save doesn't delete it", async () => {
     const recovered = { ...serverDay, tasks: [...serverDay.tasks, makeTask("t3", serverDay.dayStartTime!)] };
     localStorage.setItem(COPY_KEY, JSON.stringify({ ...recovered, _v: 1 }));

@@ -33,6 +33,8 @@ const mockDataService = {
 	getPlannedTasks: vi.fn().mockResolvedValue([]),
 	upsertPlannedTask: vi.fn().mockResolvedValue(undefined),
 	deletePlannedTask: vi.fn().mockResolvedValue(undefined),
+	saveInitiatives: vi.fn().mockResolvedValue(undefined),
+	getInitiatives: vi.fn().mockResolvedValue([]),
 	migrateFromLocalStorage: vi.fn().mockResolvedValue(false),
 	recoverLocalCurrentDay: vi.fn().mockResolvedValue(true),
 	migrateToLocalStorage: vi.fn().mockResolvedValue(undefined),
