@@ -8,7 +8,7 @@ interface TextFieldProps<T extends FieldValues>
   extends Omit<React.ComponentProps<typeof Input>, "name" | "prefix" | "value" | "onChange" | "onBlur" | "ref"> {
   control: Control<T>;
   name: FieldPath<T>;
-  label: string;
+  label: React.ReactNode;
   /** Beside the label, such as a way back to a list. */
   labelAction?: React.ReactNode;
   /** Drawn inside the field. Decorative: the label or hint has to say it too. */

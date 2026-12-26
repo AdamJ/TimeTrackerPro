@@ -1,0 +1,132 @@
+/* The Dashboard's to-do panel. Change the tokens at the top first. Parts are
+   selected by `data-slot`. The lines between rows come from `tasks.css`. */
+
+@layer components {
+  [data-slot="todo-sheet"] {
+    --todo-gutter: 1.25rem;
+    --todo-right: max(0.375rem, env(safe-area-inset-right));
+    --todo-bar: 3.625rem;
+    --todo-edge: 2px solid var(--border);
+
+    border-color: var(--border);
+  }
+
+  @media (width < 48rem) {
+    [data-slot="todo-sheet"] {
+      --todo-gutter: max(1rem, env(safe-area-inset-left));
+    }
+  }
+
+  [data-slot="todo-header"] {
+    flex: none;
+    box-sizing: content-box;
+    height: var(--todo-bar);
+    padding: env(safe-area-inset-top, 0px) 4rem 0 var(--todo-gutter);
+    border-bottom: 1px solid var(--border);
+    background: var(--muted);
+  }
+
+  [data-slot="todo-panel"] {
+    flex: 1;
+    min-height: 0;
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    outline: none;
+  }
+
+  [data-slot="todo-add"] {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.75rem;
+    padding: 0.875rem calc(var(--todo-right) + 0.625rem) 1rem var(--todo-gutter);
+  }
+
+  [data-slot="todo-add"] > div {
+    flex: 1;
+    min-width: 0;
+  }
+
+  [data-slot="todo-add"] label {
+    display: block;
+    margin-bottom: 0.375rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  [data-slot="todo-panel"] > section,
+  [data-slot="todo-empty"] {
+    border-top: var(--todo-edge);
+  }
+
+  [data-slot="todo-empty"] {
+    padding: 1rem var(--todo-gutter);
+    color: var(--muted-foreground);
+  }
+
+  [data-slot="todo-heading"] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 44px;
+    padding: 0.375rem calc(var(--todo-right) + 0.625rem) 0 var(--todo-gutter);
+  }
+
+  [data-slot="todo-heading"] > h3 {
+    min-width: 0;
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  [data-slot="todo-heading"] > button {
+    flex: none;
+  }
+
+  [data-slot="todo-panel"] [data-slot="ruled-row"] {
+    --rule-left: var(--todo-gutter);
+    --rule-right: calc(var(--todo-right) + 0.625rem);
+
+    padding: 0.0625rem var(--todo-right) 0.0625rem 0;
+  }
+
+  /* The whole line checks it off, not just the box. */
+  [data-slot="todo-label"] {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+    min-height: 46px;
+    padding: 0.5rem 0.5rem 0.5rem var(--todo-gutter);
+    line-height: 1.35;
+    cursor: pointer;
+  }
+
+  [data-slot="todo-label"] > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  [data-slot="todo-label"][data-checked] > span {
+    color: var(--muted-foreground);
+    text-decoration: line-through;
+  }
+}
+
+/* The sheet's own Close button. Outside the layer, so it beats the utilities on it. */
+[data-slot="todo-sheet"] > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  top: calc(env(safe-area-inset-top, 0px) + (var(--todo-bar) - 44px) / 2);
+  right: var(--todo-right);
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: transparent;
+  opacity: 1;
+}

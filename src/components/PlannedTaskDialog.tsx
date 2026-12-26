@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from "react";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ResponsiveSelect } from "@/components/ui/responsive-select";
 import { PlannedTask, PlannedTaskStatus } from "@/contexts/TimeTrackingContext";
@@ -22,7 +21,7 @@ interface PlannedTaskDialogProps {
   defaultInitiativeId?: string;
 }
 
-/** Create or edit a planned task (a card on the Task board). Same shell and fields as "Start New Task". */
+/** Create or edit a planned task (a card on the Task board). Same shell and fields as Edit task. */
 export const PlannedTaskDialog: React.FC<PlannedTaskDialogProps> = ({
   task,
   isOpen,
@@ -40,7 +39,6 @@ export const PlannedTaskDialog: React.FC<PlannedTaskDialogProps> = ({
   const [category, setCategory] = useState(NO_SELECTION);
   const [initiative, setInitiative] = useState(NO_SELECTION);
   const [initiativeNotice, setInitiativeNotice] = useState("");
-  const [hasChanges, setHasChanges] = useState(false);
 
   const isEditMode = !!task;
   const { reset: resetTitle } = titleField;
@@ -97,27 +95,10 @@ export const PlannedTaskDialog: React.FC<PlannedTaskDialogProps> = ({
         setInitiative(presetInitiative?.id ?? NO_SELECTION);
       }
       setInitiativeNotice("");
-      setHasChanges(false);
     }
-    // originalInitiativeOf only reads `initiatives`, already a dependency.
+    // Only when it opens, so a sync from another device doesn't replace what is being typed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, task, projects, initiatives, defaultStatus, defaultProjectId, defaultInitiativeId, resetTitle]);
-
-  useEffect(() => {
-    if (!isOpen || !task) return;
-    const originalProject =
-      projects.find((p) => p.name === task.project)?.id ?? NO_SELECTION;
-    const changed =
-      titleField.title !== task.title ||
-      description !== (task.description ?? "") ||
-      status !== task.status ||
-      project !== originalProject ||
-      category !== (task.category ?? NO_SELECTION) ||
-      initiative !== originalInitiativeOf(task);
-    setHasChanges(changed);
-    // originalInitiativeOf only reads `initiatives`, already a dependency.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [titleField.title, description, status, project, category, initiative, task, projects, initiatives, isOpen]);
+  }, [isOpen, task?.id]);
 
   const handleSave = () => {
     if (!titleField.validate()) return;
@@ -141,7 +122,7 @@ export const PlannedTaskDialog: React.FC<PlannedTaskDialogProps> = ({
     if (isEditMode && task) {
       updatePlannedTask(task.id, { ...data, status });
     } else {
-      addPlannedTask({ ...data, status: defaultStatus });
+      addPlannedTask({ ...data, status });
     }
     onClose();
   };
@@ -150,10 +131,10 @@ export const PlannedTaskDialog: React.FC<PlannedTaskDialogProps> = ({
     <FormDialog
       open={isOpen}
       onClose={onClose}
-      title={isEditMode ? "Edit Task" : "New Task"}
+      title={isEditMode ? "Edit task" : "New task"}
       description={isEditMode ? "Update this task." : "Add a task to your board to work on later."}
-      submitLabel={isEditMode ? "Save Changes" : "Add Task"}
-      submitDisabled={isEditMode && !hasChanges}
+      submitLabel={isEditMode ? "Save task" : "Add task"}
+      titleBar
       onSubmit={handleSave}
     >
       <TaskFormFields
@@ -167,8 +148,8 @@ export const PlannedTaskDialog: React.FC<PlannedTaskDialogProps> = ({
         onCategoryChange={setCategory}
         project={project}
         onProjectChange={handleProjectChange}
-        afterProject={
-          <div className="space-y-1">
+        besideProject={
+          <div data-slot="entity-field" className="space-y-1.5">
             <Label htmlFor="planned-initiative">Initiative</Label>
             <ResponsiveSelect
               id="planned-initiative"
@@ -182,45 +163,37 @@ export const PlannedTaskDialog: React.FC<PlannedTaskDialogProps> = ({
               disabled={project === NO_SELECTION}
               aria-describedby="planned-initiative-help"
             />
-            <p id="planned-initiative-help" className="text-xs text-muted-foreground" aria-live="polite">
+            <p id="planned-initiative-help" className="text-sm text-muted-foreground" aria-live="polite">
               {initiativeNotice ||
                 (project === NO_SELECTION
                   ? "Choose a project to link this task to one of its initiatives."
                   : initiativeOptions.length === 1
-                    ? "This project has no open initiatives yet. Add one from its Planning page."
+                    ? "This project has no open initiatives yet. Add one on the Initiatives page."
                     : "Time on this task counts toward the initiative's progress.")}
             </p>
           </div>
         }
-      >
-        {isEditMode && task && (
-          <>
-            <div className="space-y-1">
-              <Label htmlFor="planned-status">Status</Label>
-              <ResponsiveSelect
-                id="planned-status"
-                className="w-full"
-                value={status}
-                onValueChange={(v) => setStatus(v as PlannedTaskStatus)}
-                options={(Object.keys(PLANNED_TASK_STATUS_LABELS) as PlannedTaskStatus[]).map((s) => ({
-                  value: s,
-                  label: PLANNED_TASK_STATUS_LABELS[s],
-                }))}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="planned-time-spent">Time Spent</Label>
-              <Input
-                id="planned-time-spent"
-                name="planned-time-spent"
-                readOnly
-                aria-readonly="true"
-                value={formatDuration(task.timeSpent)}
-              />
-            </div>
-          </>
-        )}
-      </TaskFormFields>
+        besideCategory={
+          <div data-slot="entity-field" className="space-y-1.5">
+            <Label htmlFor="planned-status">Status</Label>
+            <ResponsiveSelect
+              id="planned-status"
+              className="w-full"
+              value={status}
+              onValueChange={(v) => setStatus(v as PlannedTaskStatus)}
+              options={(Object.keys(PLANNED_TASK_STATUS_LABELS) as PlannedTaskStatus[]).map((s) => ({
+                value: s,
+                label: PLANNED_TASK_STATUS_LABELS[s],
+              }))}
+            />
+          </div>
+        }
+      />
+      {task && task.timeSpent > 0 && (
+        <p className="text-sm text-muted-foreground">
+          <strong className="text-foreground tabular-nums">{formatDuration(task.timeSpent)}</strong> spent so far
+        </p>
+      )}
     </FormDialog>
   );
 };

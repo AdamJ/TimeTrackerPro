@@ -84,7 +84,7 @@ const endsOnLaterDate = (start: Date, end: Date): boolean =>
  * so the saved times are rounded first to find their dates. The end only falls
  * on the next date when it already did, such as for work past midnight.
  */
-const resolveSpan = (savedStart: Date, savedEnd: Date, start: string, end: string) => {
+export const resolveSpan = (savedStart: Date, savedEnd: Date, start: string, end: string) => {
   const from = roundToNearest15Minutes(savedStart);
   const startTime = at(from, start);
   let endTime = at(from, end);

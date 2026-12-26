@@ -70,7 +70,7 @@ describe("PlannedTaskDialog initiative field", () => {
     expect(optionLabels(select)).toEqual(["No initiative", "Launch site"]);
 
     await user.selectOptions(select, "i1");
-    await user.click(screen.getByRole("button", { name: "Add Task" }));
+    await user.click(screen.getByRole("button", { name: "Add task" }));
     expect(addPlannedTask).toHaveBeenCalledWith(
       expect.objectContaining({ project: "Website", initiativeId: "i1" })
     );
@@ -91,19 +91,14 @@ describe("PlannedTaskDialog initiative field", () => {
     expect(screen.getByLabelText("Initiative")).toHaveValue("none");
     expect(screen.getByText(/"Launch site" belongs to another project/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    await user.click(screen.getByRole("button", { name: "Save task" }));
     expect(updatePlannedTask).toHaveBeenCalledWith("t1", expect.objectContaining({ initiativeId: undefined }));
   });
 
-  it("keeps a done initiative visible when it is the current link, and enables Save only on change", async () => {
-    const user = userEvent.setup();
+  it("keeps a done initiative visible when it is the current link", () => {
     render(<PlannedTaskDialog isOpen onClose={vi.fn()} task={makeTask({ initiativeId: "i2" })} />);
     const select = screen.getByLabelText("Initiative");
     expect(optionLabels(select)).toEqual(["No initiative", "Launch site", "Old launch (Done)"]);
-    expect(screen.getByRole("button", { name: "Save Changes" })).toBeDisabled();
-
-    await user.selectOptions(select, "i1");
-    expect(screen.getByRole("button", { name: "Save Changes" })).toBeEnabled();
   });
 
   it("reads a link to a deleted initiative as no initiative", () => {

@@ -78,7 +78,7 @@ If a day was never ended, the app asks when you stopped the next time you open i
    - **Description** (optional) — detailed notes with markdown support
    - **Project** (optional) — assign to a client/project
    - **Category** (optional) — categorize the work type
-3. Task duration calculates automatically. Durations are never negative: ending a day snaps its end time to the nearest 15 minutes but never earlier than the running task's start, and editing a task so it ends before it starts collapses it to zero length.
+3. Task duration calculates automatically. Durations are never negative: ending a day snaps its end time to the nearest 15 minutes but never earlier than the running task's start, and a task can't be saved ending before it starts.
 4. Create new tasks as you switch between work items.
 
 **Evening:**
@@ -156,7 +156,7 @@ Projects enable automatic revenue calculation, per-client invoice exports, and a
 **Initiatives** (in the navigation, or the command palette) is where you plan outcomes for your projects and see the work on your Task board add up toward them. The initiatives link on a project in Settings opens this page filtered to that project.
 
 1. Click **New initiative** and choose a **Project** (pre-filled when the page is filtered to one), then enter a name, an optional goal, an optional start date, and a deadline: either a specific date or a calendar quarter (shown on the timeline as that quarter's last day). The deadline pickers open pre-filled with today's date (specific date) or the current year (quarter), and the start date is left blank. The deadline can't fall before the start date. Leaving the start date blank uses the date the initiative was created; setting one lets you log past or future-dated work.
-2. Status (Not started / In progress / On hold / Blocked / Done / Cancelled) is set manually; new initiatives start as Not started and the status field is editable once an initiative exists. **On hold** is a deliberate pause and **Blocked** means waiting on something else. **Cancelled** is for dropped work: like Done, it no longer counts as active, is never flagged at risk, and isn't offered when linking new tasks, but its history stays.
+2. Status (Not started / In progress / On hold / Blocked / Done / Cancelled) is set manually; a new initiative is Not started unless you pick another. **On hold** is a deliberate pause and **Blocked** means waiting on something else. **Cancelled** is for dropped work: like Done, it no longer counts as active, is never flagged at risk, and isn't offered when linking new tasks, but its history stays.
 3. Initiatives belong to one project, which can't be changed after creation because their linked tasks belong to that project. Deleting a project deletes its initiatives too, and unlinks their tasks.
 
 The page has a **Table** and a **Timeline** view, and filters for a range (this week, this month, this quarter, or all time) and a project. The project and view are part of the page address, so you can bookmark a project's timeline.
@@ -166,7 +166,7 @@ The page has a **Table** and a **Timeline** view, and filters for a range (this 
 - **Timeline** shows every project's initiatives against the same months, with a "Today" line. Each bar runs from start to deadline and fills to the share of tasks done; a bar that runs past the months shown is left open on that side. A **timeframe** control picks the window: this quarter, 6 months (last month through four ahead, the default), this year, or all dates (fitted to every initiative). Initiatives entirely outside the window are left off, with a count and a **Show all dates** link. Each bar spans from the initiative's start date (or its creation date) to its deadline, and each row shows how many linked tasks are done.
 - **Unplanned time** lists tracked time not linked to any initiative, grouped by project.
 
-Select an initiative's name (or its timeline row) to open its details: goal, deadline, risk, task progress, hours, and the Task board tasks linked to it, grouped by status. From there you can unlink a task, **Add task** (a new board task already linked), link existing open tasks from the same project (tasks you worked on during the initiative's dates are marked "Suggested" and listed first), or **Edit initiative**, where you can also delete it (undoable, like other deletes in the app). **Hours by week** lists the time tracked on linked tasks per week (weeks start Sunday, newest first; the last eight, with a link to show all).
+Select an initiative's name (or its timeline row) to open its details: goal, deadline, risk, task progress, hours, and the Task board tasks linked to it, open ones first. From there you can unlink a task, **Add task** (a new board task already linked), **Link** open tasks from the same project (tasks you worked on during the initiative's dates are suggested and listed first), or **Edit** it, where you can also delete it (undoable, like other deletes in the app). The panel shows the time tracked on linked tasks for all time, this week, and last week (weeks start Sunday).
 
 #### Linking tasks to initiatives
 
@@ -491,7 +491,7 @@ src/
 │   ├── archive/                  # The Archive page's days, filters, and day editor
 │   ├── settings/                 # The Settings page's tabs, download, and import
 │   ├── AuthDialog.tsx
-│   ├── BackdatedEntryDialog.tsx
+│   ├── BackdatedEntryDialog.tsx  # Add past day
 │   ├── CategoryDialog.tsx
 │   ├── ClientDialog.tsx
 │   ├── CommandPalette.tsx        # Cmd/Ctrl+K "jump to" navigation + actions (built on ui/command)

@@ -18,7 +18,8 @@ interface InitiativeListProps {
   onOpen: (id: string) => void;
 }
 
-const TaskCounts: React.FC<{ row: InitiativeProgress }> = ({ row }) =>
+/** "5 of 8 done, 1 blocked". */
+export const TaskCounts: React.FC<{ row: InitiativeProgress }> = ({ row }) =>
   row.totalCount === 0 ? (
     <p data-slot="initiative-counts">No tasks linked yet</p>
   ) : (

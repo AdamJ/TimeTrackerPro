@@ -49,17 +49,20 @@ const renderDialog = (props: Partial<React.ComponentProps<typeof InitiativeDetai
   );
 
 describe("InitiativeDetailDialog", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // The week after the tracked time.
+    vi.setSystemTime(new Date(2026, 11, 15, 12));
+  });
 
-  it("shows the goal, progress, and linked tasks grouped by status", () => {
+  it("shows the goal, progress, and linked tasks, open ones first", () => {
     renderDialog();
     const dialog = screen.getByRole("dialog", { name: "Launch site" });
-    expect(dialog).toHaveAccessibleDescription(/Website · In progress · Mar 31, 2027/);
+    expect(dialog).toHaveAccessibleDescription("Website, in progress, due Mar 31, 2027, 106 days left");
     expect(within(dialog).getByText("Ship the new marketing site")).toBeInTheDocument();
-    expect(within(dialog).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "50");
-    expect(within(dialog).getByText("2h tracked")).toBeInTheDocument();
-    expect(within(dialog).getByText("In Progress (1)")).toBeInTheDocument();
-    expect(within(dialog).getByText("Done (1)")).toBeInTheDocument();
+    expect(within(dialog).getByText(/1 of 2/)).toHaveTextContent("1 of 2 tasks done");
+    const linked = within(within(dialog).getByRole("list", { name: "Linked tasks" })).getAllByRole("listitem");
+    expect(linked.map((li) => li.textContent)).toEqual(["Footer, in progress", "Hero, done2h"]);
   });
 
   // Regression: an unprefixed overflow class lost to the panel's md:overflow-visible,
@@ -68,7 +71,9 @@ describe("InitiativeDetailDialog", () => {
   it("scrolls within the viewport as a centered modal", () => {
     renderDialog();
     const dialog = screen.getByRole("dialog", { name: "Launch site" });
-    expect(dialog).toHaveClass("md:overflow-y-auto", "md:max-h-[85dvh]");
+    expect(dialog).toHaveClass("md:overflow-hidden", "md:max-h-[calc(100dvh-1.5rem)]");
+    // `initiatives.css` scrolls this part.
+    expect(dialog.querySelector("[data-slot='initiative-detail']")).toBeInTheDocument();
   });
 
   it("unlinks a task", async () => {
@@ -82,9 +87,11 @@ describe("InitiativeDetailDialog", () => {
   it("offers unlinked open tasks from the project, suggested ones first, and links them", async () => {
     const user = userEvent.setup();
     renderDialog();
+    expect(screen.queryByRole("region", { name: "Link existing tasks" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Link existing tasks" }));
     const section = screen.getByRole("region", { name: "Link existing tasks" });
     const items = within(section).getAllByRole("listitem").map((li) => li.textContent);
-    expect(items[0]).toMatch(/Pricing page.*Suggested/);
+    expect(items[0]).toMatch(/Pricing page.*suggested/);
     expect(items[1]).toMatch(/Old idea/);
     expect(items.join()).not.toMatch(/Shipped elsewhere/);
 
@@ -108,13 +115,26 @@ describe("InitiativeDetailDialog", () => {
     const user = userEvent.setup();
     renderDialog();
     await user.click(screen.getByRole("button", { name: "Add task" }));
-    expect(await screen.findByRole("dialog", { name: "New Task" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "New task" })).toBeInTheDocument();
   });
 
-  it("shows hours by week for linked tasks only", () => {
+  it("shows the hours of linked tasks for all time, this week, and last week", () => {
     renderDialog();
-    const weeks = screen.getByRole("region", { name: "Hours by week" });
-    const rows = within(weeks).getAllByRole("row").slice(1);
-    expect(rows.map((r) => r.textContent)).toEqual(["Dec 6, 20262h"]);
+    const figures = [...screen.getByRole("dialog").querySelectorAll("dl > div")].map((div) => div.textContent);
+    expect(figures).toEqual(["All time2h", "This week0m", "Last week2h"]);
+  });
+
+  it("folds done tasks past the first three, and moves focus to the next one when they show", async () => {
+    const user = userEvent.setup();
+    const extra = ["f", "g", "h", "i"].map((id) => pt({ id, title: `Done ${id}`, status: "done", initiativeId: "i1" }));
+    plannedTasks.push(...extra);
+    try {
+      renderDialog();
+      expect(screen.queryByText(/^Done h/)).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Show 2 more done tasks" }));
+      expect(screen.getByRole("button", { name: "Unlink Done h" })).toHaveFocus();
+    } finally {
+      plannedTasks.splice(-extra.length);
+    }
   });
 });

@@ -266,28 +266,3 @@
     vector-effect: non-scaling-stroke;
   }
 }
-
-/* The title reads as a heading you write on a line. Outside the layer so it
-   beats the utilities on the shared Input. */
-[data-cover] [data-slot="task-title-field"] > input {
-  height: 3.25rem;
-  padding-inline: 0.25rem;
-  border: 0;
-  border-bottom: 2px solid var(--border);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  font-family: var(--font-serif);
-  font-size: 1.375rem;
-  font-weight: 600;
-  font-variant-numeric: lining-nums;
-}
-
-[data-cover] [data-slot="task-title-field"] > input:focus-visible {
-  border-bottom: 3px solid var(--primary);
-  background: color-mix(in srgb, var(--muted) 60%, transparent);
-}
-
-[data-cover] [data-slot="task-title-field"] > input[aria-invalid="true"] {
-  border-bottom-color: var(--destructive);
-}

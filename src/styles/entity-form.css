@@ -69,6 +69,12 @@
     align-items: start;
   }
 
+  @media (width < 48rem) {
+    [data-slot="entity-pair"][data-stack] {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
   @media (width >= 48rem) {
     [data-slot="entity-columns"] {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -109,10 +115,31 @@
     font-size: 0.875rem;
     font-weight: 600;
     line-height: 1.2;
+    text-align: right;
     color: var(--primary);
     text-decoration: underline;
     text-underline-offset: 3px;
     cursor: pointer;
+  }
+
+  /* ---------- Markdown ---------- */
+
+  [data-slot="markdown-preview"] {
+    max-height: 16rem;
+    padding: 0.625rem 0.75rem;
+    overflow-y: auto;
+    border: 1px solid var(--input);
+    border-radius: 10px;
+    overflow-wrap: anywhere;
+  }
+
+  [data-slot="project-option"] > [data-part="client"] {
+    margin-left: 0.375rem;
+    color: var(--muted-foreground);
+  }
+
+  [role="combobox"] [data-slot="project-option"] > [data-part="client"] {
+    display: none;
   }
 
   [data-slot="entity-input"] {
@@ -169,6 +196,75 @@
     font-variant-numeric: lining-nums tabular-nums;
   }
 
+  [data-slot="task-times"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) 6.875rem;
+    gap: 1rem;
+    align-items: start;
+  }
+
+  [data-slot="task-times"] + [data-slot="field-error"] {
+    margin-top: 0.375rem;
+  }
+
+  [data-slot="task-running"] {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: var(--field-height);
+    padding-inline: 0.75rem;
+    border-radius: var(--field-radius);
+    background: var(--muted);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  [data-slot="task-running"] > [data-slot="status-sign"] {
+    width: 18px;
+    height: 18px;
+  }
+
+  @media (width < 48rem) {
+    [data-slot="task-times"] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+  }
+
+  /* ---------- An initiative's dates ---------- */
+
+  [data-slot="initiative-dates"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 1rem;
+    align-items: start;
+  }
+
+  @media (width < 48rem) {
+    [data-slot="initiative-dates"] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--field-gap) 0.75rem;
+    }
+
+    [data-slot="initiative-dates"] > :last-child {
+      grid-column: 1 / -1;
+    }
+  }
+
+  [data-slot="initiative-dates"] [data-slot="entity-pair"] {
+    gap: 0.5rem;
+  }
+
+  /* Only one of the two shows at a time, so it gets the room of both. */
+  [data-slot="initiative-dates"] [data-slot="entity-pair"] [data-slot="field-error"] {
+    width: calc(200% + 0.5rem);
+  }
+
+  [data-slot="initiative-dates"] [data-slot="entity-pair"] > :last-child > [data-slot="field-error"] {
+    margin-left: calc(-100% - 0.5rem);
+  }
+
   /* ---------- Name ---------- */
 
   [data-slot="entity-name"] {
@@ -191,6 +287,13 @@
   [data-slot="entity-name"] > [data-slot="project-trail"] {
     width: 44px;
     height: 26px;
+  }
+
+  [data-slot="entity-name"] > [data-slot="initiative-mark"] {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    color: var(--trail-moss-deep);
   }
 
   [data-slot="entity-name"] > [data-slot="category-mark"] {
@@ -305,6 +408,19 @@
     outline-offset: 2px;
   }
 
+  /* A phone on its side: a little less air, so more of the form shows. */
+  @media (width >= 48rem) and (height < 38rem) {
+    [data-title-bar] {
+      --bar-height: 3.25rem;
+      --field-gap: 0.75rem;
+      --edge-bottom: 1rem;
+    }
+
+    [data-slot="form-fields"] {
+      padding-block: 0.625rem 0.75rem;
+    }
+  }
+
   /* With the keyboard open the bar gives its room to the field in use. */
   @container entity-panel (height < 26rem) {
     [data-title-bar] > :is([data-slot="dialog-header"], [data-slot="alert-dialog-header"]) {
@@ -346,6 +462,28 @@
   font-weight: 500;
 }
 
+:is([data-title-bar], [data-cover]) [data-slot="entity-field"] [role="combobox"] {
+  text-align: left;
+}
+
+:is([data-title-bar], [data-cover]) [data-slot="entity-field"] [role="combobox"] > span {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is([data-title-bar], [data-cover]) [data-slot="entity-field"] [role="combobox"] > svg {
+  flex: none;
+}
+
+[data-title-bar] [data-slot="entity-field"] textarea {
+  border-radius: var(--field-radius);
+  font-size: 1rem;
+  resize: vertical;
+}
+
 [data-title-bar] [data-slot="entity-input"][data-prefix] > input {
   padding-left: 1.625rem;
 }
@@ -359,7 +497,7 @@
   border: 2px solid var(--destructive);
 }
 
-[data-title-bar] [data-slot="entity-name"] > input {
+:is([data-title-bar], [data-cover]) [data-slot="entity-name"] > input {
   height: 2.875rem;
   padding: 0;
   border: 0;
@@ -383,7 +521,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  top: calc((3.625rem - 44px) / 2);
+  top: calc((var(--bar-height) - 44px) / 2);
   right: 0.5rem;
   width: 44px;
   height: 44px;
@@ -396,7 +534,7 @@
 }
 
 @media (width >= 48rem) {
-  [data-title-bar] [data-slot="entity-name"] > input {
+  :is([data-title-bar], [data-cover]) [data-slot="entity-name"] > input {
     font-size: 1.5rem;
   }
 

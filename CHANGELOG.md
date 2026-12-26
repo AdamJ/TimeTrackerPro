@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **New look for the rest of the forms.** **Edit task** is one form instead of two tabs, with the times and the length they make below the details. **Add past day** is laid out like the Archive's day editor: every task's fields are live at once, a bar at the bottom adds up the day, and missing fields are marked where they are. **New task** on the board also picks a status, and **New initiative** too. An initiative's panel shows its trail, its hours for all time, this week, and last week (instead of every week), and its linked tasks on ruled lines, with **Link** to add more. The **To-do** panel has larger targets, puts new to-dos in with Enter, and names the task each checklist comes from. No Supabase or schema changes
+  — `src/components/{TaskEditDialog,BackdatedEntryDialog,PlannedTaskDialog,TaskFormFields,InitiativeDialog,InitiativeDetailDialog,TaskTrackingPanel}.tsx`, `src/components/archive/ArchiveDayFields.tsx` (new), `src/utils/pastDayDraft.ts` (new), `src/hooks/useNextFocus.ts` (new), `src/styles/todo.css` (new), `src/styles/{entity-form,initiatives,archive,tasks}.css`
+- **Preview on every field that takes Markdown.** Task descriptions and day notes all have the same **Preview** link, now also in Edit task, Add past day, and the Archive's day editor
+  — `src/components/MarkdownField.tsx` (new)
 - **New look for the start and end of the day.** Before a day starts, the Dashboard shows today's date, this week's hours, and one card: **Start day** starts at the time shown, **Change time** picks another, and up to four open board tasks can start the day and their timer in one press. The last archived day is linked below. The six count cards are gone. **Day complete** is the same card with the day's total and its tasks, which you can still edit or delete before **Post to Archive**. **Unfinished work day** asks when you stopped instead of filling in 11:59 PM, shows the total that makes, and doesn't accept a time before work already recorded. No Supabase or schema changes
   — `src/pages/Index.tsx`, `src/components/today/{StartDayCard,BoardTasks,DayDoneCover}.tsx` (new, replace `src/components/{DaySummary,PlannedTaskPicker}.tsx`), `src/components/today/{TodayCard,TrailMap}.tsx`, `src/components/{StartDayDialog,StaleDayDialog,DiscardDayButton}.tsx`, `src/styles/{today,entity-form}.css`, `src/utils/trailMap.ts`
 - **Choose what goes in the printed Weekly Report.** **Print or PDF** now asks first: pick the details under the title (client, project, period, author, role) and the report's sections, such as Time by project. The client is off to start with, also in the PDF's file name. Choices are remembered on the device and used by the browser's print shortcut too. The saved report doesn't change
@@ -190,6 +194,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Changing a task's details and its times in Edit task at once now saves both. The times used to be saved over the new details
+  — `src/contexts/TimeTrackingContext.tsx` (`adjustTaskTime`), `src/components/TaskEditDialog.tsx`
+- Editing a task no longer removes its project when that project has since been deleted
+  — `src/components/TaskEditDialog.tsx`
 - An archived day always ends when its last task ends. The end used to be kept from when **End day** was pressed, so it missed changes made to the tasks afterwards
   — `src/contexts/TimeTrackingContext.tsx` (`postDay`)
 - **Smaller fixes from the December review.** Desktop backups include initiatives, and restoring an older backup leaves the ones you have alone. The app's fonts work offline and are less than half the size. The app no longer downloads about 7 MB of store screenshots and large icons for offline use. The starting categories and projects use the app's own colors (saved ones keep theirs), and the installed app loses its blue and purple line and blue title bar

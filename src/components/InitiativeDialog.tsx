@@ -2,21 +2,18 @@ import React, { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { Target } from "lucide-react";
+import * as RadioGroup from "@radix-ui/react-radio-group";
+import { FieldError } from "@/components/entity-form/FieldError";
+import { NameField } from "@/components/entity-form/NameField";
+import { TextField } from "@/components/entity-form/TextField";
 import { FormDialog } from "@/components/FormDialog";
-import {
-  Form,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormControl,
-  FormDescription,
-  FormMessage,
-} from "@/components/ui/form";
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ResponsiveSelect } from "@/components/ui/responsive-select";
-import { Initiative, InitiativeStatus, InitiativeDeadlineType } from "@/contexts/TimeTrackingContext";
+import { Initiative, InitiativeStatus } from "@/contexts/TimeTrackingContext";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
 import { useUndoableDelete } from "@/hooks/useUndoableDelete";
 import {
@@ -56,6 +53,7 @@ export const InitiativeDialog: React.FC<InitiativeDialogProps> = ({
 }) => {
   const { projects, addInitiative, updateInitiative, deleteInitiative, restoreDeletedInitiative } =
     useTimeTracking();
+  const isMobile = useIsMobile();
   const { confirmDelete } = useUndoableDelete<Initiative>();
 
   const [isSaving, setIsSaving] = React.useState(false);
@@ -82,18 +80,18 @@ export const InitiativeDialog: React.FC<InitiativeDialogProps> = ({
           });
         }
       } else {
-        if (!values.deadlineQuarter || !values.deadlineYear) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: "Choose a quarter and a year.",
-            path: ["deadlineQuarter"],
-          });
-        }
+        // One at a time: they share the room under the two fields.
         if (values.deadlineYear && !/^\d{4}$/.test(values.deadlineYear)) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             message: "Enter a 4-digit year.",
             path: ["deadlineYear"],
+          });
+        } else if (!values.deadlineQuarter || !values.deadlineYear) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "Choose a quarter and a year.",
+            path: ["deadlineQuarter"],
           });
         }
       }
@@ -217,6 +215,7 @@ export const InitiativeDialog: React.FC<InitiativeDialogProps> = ({
           projectId: values.projectId,
           name: values.name,
           goal: values.goal,
+          status: values.status,
           startDate: values.startDate || undefined,
           ...deadlineFields,
         });
@@ -235,18 +234,31 @@ export const InitiativeDialog: React.FC<InitiativeDialogProps> = ({
     }
   };
 
+  const startField = (
+    <TextField
+      control={form.control}
+      name="startDate"
+      label={
+        <>
+          Start date <span className="font-normal text-muted-foreground">(optional)</span>
+        </>
+      }
+      type="date"
+    />
+  );
+
   return (
     <Form {...form}>
       <FormDialog
         open={open}
         onClose={() => onOpenChange(false)}
-        title={mode === "add" ? "Add Initiative" : "Edit Initiative"}
+        title={mode === "add" ? "New initiative" : "Edit initiative"}
         description={
           mode === "add"
             ? "Plan an outcome for a project, with a goal and a deadline."
             : "Update this initiative."
         }
-        submitLabel={mode === "add" ? "Add Initiative" : "Save Changes"}
+        submitLabel={mode === "add" ? "Add initiative" : "Save initiative"}
         isSubmitting={isSaving}
         onSubmit={form.handleSubmit(onSubmit)}
         titleBar
@@ -264,15 +276,21 @@ export const InitiativeDialog: React.FC<InitiativeDialogProps> = ({
           ) : undefined
         }
       >
-        <div className="space-y-5">
+        <NameField
+          control={form.control}
+          name="name"
+          label="Initiative name"
+          placeholder="Redesign onboarding"
+          mark={<Target aria-hidden="true" data-slot="initiative-mark" />}
+        />
+
+        <div data-slot="entity-pair">
           <FormField
             control={form.control}
             name="projectId"
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  Project <span className="text-destructive" aria-hidden="true">*</span>
-                </FormLabel>
+              <FormItem data-slot="entity-field">
+                <FormLabel>Project</FormLabel>
                 <FormControl>
                   <ResponsiveSelect
                     value={field.value}
@@ -282,150 +300,93 @@ export const InitiativeDialog: React.FC<InitiativeDialogProps> = ({
                     disabled={mode === "edit"}
                   />
                 </FormControl>
-                {mode === "edit" && (
-                  <FormDescription>
-                    An initiative stays with its project, since its linked tasks belong to that project.
-                  </FormDescription>
-                )}
-                <FormMessage />
+                {mode === "edit" && <FormDescription>Stays the same, since its linked tasks do too.</FormDescription>}
+                <FieldError />
               </FormItem>
             )}
           />
-
-          <FormField
-            control={form.control}
-            name="name"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  Name <span className="text-destructive" aria-hidden="true">*</span>
-                </FormLabel>
-                <FormControl>
-                  <Input placeholder="Redesign onboarding" required {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="goal"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Goal</FormLabel>
-                <FormControl>
-                  <Textarea placeholder="What outcome does this initiative commit to?" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
           <FormField
             control={form.control}
             name="status"
             render={({ field }) => (
-              <FormItem>
+              <FormItem data-slot="entity-field">
                 <FormLabel>Status</FormLabel>
                 <FormControl>
-                  <ResponsiveSelect
-                    value={field.value}
-                    onValueChange={field.onChange}
-                    options={STATUS_OPTIONS}
-                    disabled={mode === "add"}
-                  />
+                  <ResponsiveSelect value={field.value} onValueChange={field.onChange} options={STATUS_OPTIONS} />
                 </FormControl>
-                <FormMessage />
               </FormItem>
             )}
           />
+        </div>
 
+        <FormField
+          control={form.control}
+          name="goal"
+          render={({ field }) => (
+            <FormItem data-slot="entity-field">
+              <FormLabel>Goal</FormLabel>
+              <FormControl>
+                <Textarea
+                  className="min-h-0"
+                  rows={2}
+                  placeholder="What outcome does this initiative commit to?"
+                  {...field}
+                />
+              </FormControl>
+            </FormItem>
+          )}
+        />
+
+        <div data-slot="initiative-dates">
+          {/* On phones it goes last, so the deadline fits beside its switch. */}
+          {!isMobile && startField}
           <FormField
             control={form.control}
-            name="startDate"
+            name="deadlineType"
             render={({ field }) => (
-              <FormItem>
-                <FormLabel>Start date</FormLabel>
-                <FormControl>
-                  <Input type="date" {...field} />
-                </FormControl>
-                <FormDescription>
-                  Optional. Defaults to the date the initiative was created.
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+              <div data-slot="entity-field">
+                <span id="initiative-due-by" data-slot="entity-group-label">
+                  Due by
+                </span>
+                <RadioGroup.Root
+                  data-slot="billing-switch"
+                  aria-labelledby="initiative-due-by"
+                  orientation="horizontal"
+                  value={field.value}
+                  onValueChange={field.onChange}
+                >
+                  <RadioGroup.Item value="date">A date</RadioGroup.Item>
+                  <RadioGroup.Item value="quarter">A quarter</RadioGroup.Item>
+                </RadioGroup.Root>
+              </div>
             )}
           />
-
-          <div role="group" aria-label="Deadline type" className="flex gap-2">
-            <Button
-              type="button"
-              variant={deadlineType === "date" ? "default" : "outline"}
-              aria-pressed={deadlineType === "date"}
-              onClick={() => form.setValue("deadlineType", "date" as InitiativeDeadlineType)}
-            >
-              Specific date
-            </Button>
-            <Button
-              type="button"
-              variant={deadlineType === "quarter" ? "default" : "outline"}
-              aria-pressed={deadlineType === "quarter"}
-              onClick={() => form.setValue("deadlineType", "quarter" as InitiativeDeadlineType)}
-            >
-              Quarter
-            </Button>
-          </div>
-
           {deadlineType === "date" ? (
-            <FormField
-              control={form.control}
-              name="deadlineDate"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Deadline date</FormLabel>
-                  <FormControl>
-                    <Input type="date" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            <TextField control={form.control} name="deadlineDate" label="Deadline" type="date" />
           ) : (
-            <div className="grid grid-cols-2 gap-3">
+            <div data-slot="entity-pair">
               <FormField
                 control={form.control}
                 name="deadlineQuarter"
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Deadline quarter</FormLabel>
+                  <FormItem data-slot="entity-field">
+                    <FormLabel>Quarter</FormLabel>
                     <FormControl>
                       <ResponsiveSelect
                         value={field.value}
                         onValueChange={field.onChange}
                         options={QUARTER_OPTIONS}
-                        placeholder="Quarter"
+                        placeholder="Pick"
                       />
                     </FormControl>
-                    <FormMessage />
+                    <FieldError />
                   </FormItem>
                 )}
               />
-              <FormField
-                control={form.control}
-                name="deadlineYear"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Deadline year</FormLabel>
-                    <FormControl>
-                      <Input type="number" placeholder="2027" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <TextField control={form.control} name="deadlineYear" label="Year" inputMode="numeric" />
             </div>
           )}
+          {isMobile && startField}
         </div>
       </FormDialog>
     </Form>

@@ -1628,6 +1628,31 @@ describe("TimeTrackingContext", () => {
     });
   });
 
+  describe("adjustTaskTime with other changes", () => {
+    // Regression: the edit form called updateTask and then adjustTaskTime, and the second undid the first.
+    it("saves new details and new times together", async () => {
+      const { result } = renderHook(() => useTimeTracking(), { wrapper });
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      await act(async () => {
+        result.current.startDay(new Date("2024-12-03T09:00:00Z"));
+        result.current.startNewTask("Old title");
+      });
+      const taskId = result.current.currentTask!.id;
+
+      await act(async () => {
+        result.current.adjustTaskTime(
+          taskId,
+          new Date("2024-12-03T09:00:00Z"),
+          new Date("2024-12-03T09:45:00Z"),
+          { title: "New title", description: "Details" }
+        );
+      });
+
+      const task = result.current.tasks.find((t) => t.id === taskId);
+      expect(task).toMatchObject({ title: "New title", description: "Details", duration: 45 * 60_000 });
+    });
+  });
+
   describe("adjustTaskTime with an end before the start", () => {
     it("collapses to a zero-length task instead of a negative duration", async () => {
       const { result } = renderHook(() => useTimeTracking(), { wrapper });
