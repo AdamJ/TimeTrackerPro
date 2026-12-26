@@ -273,6 +273,173 @@
     display: none;
   }
 
+  /* ---------- Before the day starts, and once it is done ---------- */
+
+  [data-slot="today-cover-actions"] {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  [data-slot="today-cover-actions"] > [data-variant="outline"] {
+    --button-shadow-color: var(--cover-line);
+    box-shadow: var(--button-shadow) var(--button-shadow) 0 0 var(--button-shadow-color);
+    background: var(--cover-ink);
+    color: var(--foreground);
+  }
+
+  .dark [data-slot="today-cover-actions"] > [data-variant="outline"] {
+    color: var(--background);
+  }
+
+  [data-slot="today-cover"][data-state="ahead"] [data-slot="today-cover-duration"] {
+    margin-top: 0.25rem;
+    font-size: 3.5rem;
+  }
+
+  [data-slot="today-cover"][data-state="ahead"] [data-slot="today-cover-duration"] > span {
+    margin-left: -0.05em;
+    font-size: 0.42em;
+    letter-spacing: 0;
+  }
+
+  [data-slot="today-cover"][data-state="done"] [data-slot="today-cover-body"] {
+    justify-content: center;
+  }
+
+  [data-slot="today-cover"][data-state="done"] [data-slot="today-cover-since"] {
+    margin-top: 0.75rem;
+  }
+
+  [data-slot="trail-flag"] {
+    stroke: var(--cover-line);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  [data-slot="trail-flag"] > [data-part="pole"] {
+    stroke-width: 3.5;
+  }
+
+  [data-slot="trail-flag"] > [data-part="flag"] {
+    fill: var(--cover-ink);
+    stroke-width: 2.5;
+  }
+
+  [data-slot="trail-flag"][data-reached] > [data-part="flag"] {
+    fill: var(--cover-marker);
+  }
+
+  [data-slot="board-tasks"] {
+    padding-bottom: 0.25rem;
+  }
+
+  [data-slot="board-tasks"] > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 3.25rem;
+    padding: 0.125rem var(--today-gutter) 0;
+  }
+
+  [data-slot="board-tasks"] > header > h2 {
+    font-family: var(--font-serif);
+    font-size: 1.3125rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  [data-slot="board-tasks"] > header > a {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    min-height: 44px;
+    gap: 0.25em;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  [data-slot="board-tasks-empty"] {
+    padding: 0 var(--today-gutter) 1.25rem;
+    color: var(--muted-foreground);
+  }
+
+  [data-slot="start-task"] {
+    display: grid;
+    grid-template-areas: "sign title action" "sign meta action";
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 0.875rem;
+    align-items: center;
+    padding: 0.5rem var(--today-gutter);
+  }
+
+  [data-slot="start-task"] > [data-slot="status-sign"] {
+    grid-area: sign;
+    align-self: start;
+    margin-top: 0.25rem;
+  }
+
+  [data-slot="start-task"] > [data-slot="task-title"] {
+    grid-area: title;
+    align-self: end;
+    font-size: 1.25rem;
+  }
+
+  [data-slot="start-task"] > [data-slot="task-meta"] {
+    grid-area: meta;
+    align-self: start;
+    margin-top: 0.125rem;
+  }
+
+  [data-slot="start-task"] > button {
+    grid-area: action;
+  }
+
+  [data-slot="board-tasks"] [data-slot="log-entry-rule"] {
+    width: calc(100% - 2 * var(--today-gutter));
+    margin-inline: var(--today-gutter);
+  }
+
+  [data-slot="board-tasks"] li:last-child [data-slot="log-entry-rule"] {
+    display: none;
+  }
+
+  [data-slot="last-day"] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-height: 3rem;
+    padding: 0.5rem var(--today-gutter);
+    border-top: var(--today-border);
+    font-size: 0.9375rem;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  [data-slot="last-day"]:hover {
+    background: var(--muted);
+  }
+
+  [data-slot="last-day"]:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -4px;
+  }
+
+  [data-slot="last-day"] strong {
+    font-weight: 600;
+  }
+
+  [data-slot="last-day"] > svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+  }
+
   /* ---------- Narrow card: phones, and tablets with the sidebar open ---------- */
 
   @container today (width < 52rem) {
@@ -356,6 +523,42 @@
 
     [data-slot="log-entry"] [data-slot="task-actions"] {
       margin: -0.625rem 0.25rem 0;
+    }
+  }
+
+  @container today (width < 52rem) {
+    [data-slot="board-tasks"],
+    [data-slot="last-day"] {
+      --today-gutter: 1rem;
+    }
+
+    [data-slot="today-cover"][data-state="ahead"] [data-slot="today-cover-duration"] {
+      font-size: 3rem;
+    }
+
+    [data-slot="board-tasks"] [data-part="wide"] {
+      display: none;
+    }
+
+    [data-slot="board-tasks"] > header > h2 {
+      font-size: 1.1875rem;
+    }
+
+    [data-slot="start-task"] > [data-slot="task-title"] {
+      font-size: 1.125rem;
+    }
+  }
+
+  /* On phones the details get their own line, under the title and the button. */
+  @container today (width < 30rem) {
+    [data-slot="start-task"] {
+      grid-template-areas: "sign title action" ". meta meta";
+    }
+
+    [data-slot="start-task"] > [data-slot="status-sign"],
+    [data-slot="start-task"] > [data-slot="task-title"] {
+      align-self: center;
+      margin-top: 0;
     }
   }
 

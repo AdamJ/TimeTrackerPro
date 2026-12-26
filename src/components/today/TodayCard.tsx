@@ -11,13 +11,15 @@ interface TodayCardProps {
   currentTask: Task | null;
   now: Date;
   onDelete: (taskId: string) => void;
+  /** Shown on top when nothing is running, such as the finished day's total. */
+  cover?: React.ReactNode;
 }
 
 /**
  * The open day as one card: the running task's map on top, then earlier tasks,
  * newest first. All of its styling is in `src/styles/today.css`.
  */
-export const TodayCard: React.FC<TodayCardProps> = ({ tasks, currentTask, now, onDelete }) => {
+export const TodayCard: React.FC<TodayCardProps> = ({ tasks, currentTask, now, onDelete, cover }) => {
   const { categories } = useTimeTracking();
   const reduceMotion = useReducedMotion();
 
@@ -33,7 +35,7 @@ export const TodayCard: React.FC<TodayCardProps> = ({ tasks, currentTask, now, o
 
   return (
     <div data-slot="today-card">
-      {running && (
+      {running ? (
         <RunningTaskCover
           key={running.id}
           task={running}
@@ -43,6 +45,8 @@ export const TodayCard: React.FC<TodayCardProps> = ({ tasks, currentTask, now, o
           now={now}
           onDelete={onDelete}
         />
+      ) : (
+        cover
       )}
       <ol data-slot="today-log" aria-label={running ? "Earlier today" : "Today"}>
         <AnimatePresence initial={false}>

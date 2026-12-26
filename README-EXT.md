@@ -50,9 +50,11 @@ For the main overview, see [README.md](README.md).
 
 **Evening:**
 
-1. Click "End Day" on the Tasks page (or the Dashboard) when finished.
-2. Review your day summary (total time, revenue, task breakdown).
-3. Click "Post Time to Archive" to save permanently.
+1. Click "End day" on the Dashboard when finished.
+2. Check the day's total and tasks. You can still edit or delete a task here.
+3. Click "Post to Archive" to save permanently.
+
+If a day was never ended, the app asks when you stopped the next time you open it.
 
 **Ongoing:**
 
@@ -65,7 +67,8 @@ For the main overview, see [README.md](README.md).
 
 **Morning:**
 
-1. Click "Start Day" on the dashboard to begin tracking. The app navigates to the **Tasks** page automatically.
+1. Click "Start day" on the Dashboard to start at the time shown, or "Change time" to pick another.
+2. Or press Start or Resume on a task from your board, which starts the day and the task's timer together.
 
 **Throughout the Day:**
 
@@ -80,9 +83,11 @@ For the main overview, see [README.md](README.md).
 
 **Evening:**
 
-1. Click "End Day" on the Tasks page (or the Dashboard) when finished.
-2. Review your day summary (total time, revenue, task breakdown).
-3. Click "Post Time to Archive" to save permanently.
+1. Click "End day" on the Dashboard when finished.
+2. Check the day's total and tasks. You can still edit or delete a task here.
+3. Click "Post to Archive" to save permanently.
+
+If a day was never ended, the app asks when you stopped the next time you open it.
 
 **Ongoing:**
 
@@ -490,7 +495,6 @@ src/
 │   ├── CategoryDialog.tsx
 │   ├── ClientDialog.tsx
 │   ├── CommandPalette.tsx        # Cmd/Ctrl+K "jump to" navigation + actions (built on ui/command)
-│   ├── DaySummary.tsx
 │   ├── DeleteConfirmationDialog.tsx
 │   ├── FormDialog.tsx             # Shared shell for every create/edit form (modal, noValidate form, pinned footer)
 │   ├── InitiativeDialog.tsx       # Add/edit/delete dialog for a project's planning Initiatives
@@ -510,7 +514,6 @@ src/
 │   ├── PageLayout.tsx             # Delegates title/badge/description/actions to PageTitleContext
 │   ├── PlannedTaskCard.tsx
 │   ├── PlannedTaskDialog.tsx
-│   ├── PlannedTaskPicker.tsx
 │   ├── ProjectManagement.tsx
 │   ├── ProjectDialog.tsx
 │   ├── PwaUpdatePrompt.tsx
@@ -519,7 +522,7 @@ src/
 │   ├── SyncStatus.tsx
 │   ├── TaskFormFields.tsx         # Title, description, category, project fields shared by both task forms
 │   ├── TaskEditDialog.tsx
-│   ├── today/               # Dashboard day card (map cover and log)
+│   ├── today/               # Dashboard: start of the day, day card (map cover and log), day complete
 │   ├── TaskTrackingPanel.tsx
 │   └── UserMenu.tsx
 ├── config/

@@ -1,21 +1,18 @@
 import { useTimeTracking } from "@/hooks/useTimeTracking";
-import { DaySummary } from "@/components/DaySummary";
+import { DiscardDayButton } from "@/components/DiscardDayButton";
 import { StartDayDialog } from "@/components/StartDayDialog";
 import { StaleDayDialog } from "@/components/StaleDayDialog";
+import { BoardTasks } from "@/components/today/BoardTasks";
+import { DayDoneCover } from "@/components/today/DayDoneCover";
+import { StartDayCard } from "@/components/today/StartDayCard";
 import { TodayCard } from "@/components/today/TodayCard";
 import { NewTaskForm } from "@/components/NewTaskForm";
-import { PlannedTaskPicker } from "@/components/PlannedTaskPicker";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  CirclePlay,
-  CircleStop,
-  Plus,
-  Info,
-  FileCheck,
-} from "lucide-react";
-import { getDayStats, getTotalDayDuration } from "@/utils/calculationUtils";
+import { Archive, CircleStop, ListChecks, Plus } from "lucide-react";
+import { getTotalDayDuration } from "@/utils/calculationUtils";
+import { getWeekStart } from "@/utils/reportUtils";
 import { formatDuration, splitClockTime } from "@/utils/timeUtil";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useCurrentTime } from "@/hooks/useCurrentTime";
 import { PageLayout } from "@/components/PageLayout";
 import { TaskTrackingPanel } from "@/components/TaskTrackingPanel";
@@ -29,7 +26,6 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { Popover, PopoverContent, PopoverHeader, PopoverTrigger, PopoverTitle } from "@/components/ui/popover";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -40,12 +36,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import type { Task } from "@/contexts/TimeTrackingContext";
-
-// Stable epoch constant — avoids creating new Date(0) on every render
-const EPOCH = new Date(0);
+import type { DayRecord, Task } from "@/contexts/TimeTrackingContext";
 
 const DAY_HEADING = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" });
+const DAY_HEADING_SHORT = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric" });
 
 const TimeTrackerContent = () => {
   const {
@@ -62,9 +56,10 @@ const TimeTrackerContent = () => {
     deleteTask,
     reopenTask,
     startNewTask,
-    getTotalHoursForPeriod,
+    todoItems,
   } = useTimeTracking();
   const now = useCurrentTime();
+  const isMobile = useIsMobile();
 
   const [showStartDayDialog, setShowStartDayDialog] = useState(false);
   const [showAddTaskForm, setShowAddTaskForm] = useState(false);
@@ -76,26 +71,6 @@ const TimeTrackerContent = () => {
     }
     return addMenuActionListener("new-task", () => setShowAddTaskForm(true));
   }, []);
-
-  const handleStartDay = () => {
-    setShowStartDayDialog(true);
-  };
-
-  const handleStartDayWithDateTime = (startDateTime: Date) => {
-    startDay(startDateTime);
-  };
-
-  const handleEndDay = () => {
-    endDay();
-  };
-
-  const handlePostDay = () => {
-    postDay();
-  };
-
-  const handleDiscardDay = () => {
-    discardDay();
-  };
 
   const handleDeleteTask = (taskId: string) => {
     const wasActive = currentTask?.id === taskId;
@@ -117,53 +92,21 @@ const TimeTrackerContent = () => {
     setShowAddTaskForm(false);
   };
 
-  const totalHours = useMemo(
-    () =>
-      archivedDays.length > 0 ? getTotalHoursForPeriod(EPOCH, new Date()) : 0,
-    [archivedDays, getTotalHoursForPeriod],
-  );
-
-  const { todoItems, projects, categories, clients } = useTimeTracking();
-
-  const projectMap = useMemo(
-    () => new Map(projects.map(p => [p.name, p])),
-    [projects],
-  );
-  const categoryMap = useMemo(
-    () => new Map(categories.map(c => [c.id, c])),
-    [categories],
-  );
-
-  const { billableHours, nonBillableHours } = useMemo(() => {
-    let billable = 0;
-    let nonBillable = 0;
-    archivedDays.forEach(day => {
-      const stats = getDayStats(day, projectMap, categoryMap);
-      billable += stats.billableHours;
-      nonBillable += stats.nonBillableHours;
-    });
-    return { billableHours: billable, nonBillableHours: nonBillable };
-  }, [archivedDays, projectMap, categoryMap]);
-
-  const sortedDays = useMemo(
-    () =>
-      [...archivedDays].sort(
-        (a, b) =>
-          new Date(b.startTime).getTime() - new Date(a.startTime).getTime(),
-      ),
+  const lastDay = useMemo(
+    () => archivedDays.reduce<DayRecord | undefined>((last, day) => (last && last.startTime >= day.startTime ? last : day), undefined),
     [archivedDays],
   );
-
-  const activeTodos = todoItems.filter((item) => !item.completed);
-  const completedTodos = todoItems.filter((item) => item.completed);
-  const archivedClients = clients.filter((client) => client.archived);
+  const activeTodoCount = todoItems.filter((item) => !item.completed).length;
 
   const pageActions = useMemo(
     () => (
       <Sheet>
         <SheetTrigger asChild>
-          <Button variant="ghost" size="sm" aria-label="To-do list">
-            <FileCheck aria-hidden="true" className="w-4 h-4" />
+          <Button variant="outline" className="h-11 border px-3.5">
+            <ListChecks aria-hidden="true" />
+            {isMobile || activeTodoCount === 0
+              ? "To-do"
+              : `${activeTodoCount} ${activeTodoCount === 1 ? "to-do" : "to-dos"}`}
           </Button>
         </SheetTrigger>
         <SheetContent>
@@ -175,20 +118,68 @@ const TimeTrackerContent = () => {
         </SheetContent>
       </Sheet>
     ),
-    []
+    [isMobile, activeTodoCount]
   );
 
-  // Show day summary if day has ended but not yet posted
+  // Kept the same between renders, like `pageActions`: the header re-renders this page whenever they change.
+  const dayActions = useMemo(
+    () => (
+      <div className="flex gap-3 *:h-12 max-md:pr-1 max-md:*:last:flex-1">
+        <DiscardDayButton
+          taskCount={tasks.length}
+          trackedMs={getTotalDayDuration(tasks, null, new Date())}
+          onDiscard={discardDay}
+        />
+        <Button size="lg" onClick={() => void postDay()}>
+          <Archive aria-hidden="true" />
+          Post to Archive
+        </Button>
+      </div>
+    ),
+    [tasks, discardDay, postDay]
+  );
+
+  const heading = (date: Date) => (isMobile ? DAY_HEADING_SHORT : DAY_HEADING).format(date);
+
   if (!isDayStarted && dayStartTime && tasks.length > 0) {
     return (
-      <PageLayout title="Day complete">
-        <div className="max-w-4xl mx-auto px-4 py-4 md:p-6 space-y-6">
-          <DaySummary
+      <PageLayout
+        title="Day complete"
+        description={DAY_HEADING.format(dayStartTime)}
+        actions={isMobile ? undefined : dayActions}
+      >
+        <div className="max-w-6xl mx-auto pt-2 pb-6 px-4 md:px-6 space-y-3">
+          {isMobile && dayActions}
+          <TodayCard
             tasks={tasks}
-            totalDuration={getTotalDayDuration(tasks, currentTask, now)}
-            dayStartTime={dayStartTime}
-            onPostDay={handlePostDay}
-            onDiscardDay={handleDiscardDay}
+            currentTask={null}
+            now={now}
+            onDelete={deleteTask}
+            cover={<DayDoneCover tasks={tasks} dayStartTime={dayStartTime} />}
+          />
+        </div>
+      </PageLayout>
+    );
+  }
+
+  if (!isDayStarted) {
+    const weekStart = getWeekStart(now);
+    const weekMs = archivedDays
+      .filter((day) => day.startTime >= weekStart)
+      .reduce((total, day) => total + Math.max(0, day.totalDuration), 0);
+    return (
+      <PageLayout title={heading(now)} description={`${formatDuration(weekMs)} this week`} actions={pageActions}>
+        <div className="max-w-6xl mx-auto pt-2 pb-6 px-4 md:px-6">
+          <StartDayCard
+            now={now}
+            lastDay={lastDay}
+            onStart={startDay}
+            onChangeTime={() => setShowStartDayDialog(true)}
+          />
+          <StartDayDialog
+            isOpen={showStartDayDialog}
+            onClose={() => setShowStartDayDialog(false)}
+            onStartDay={startDay}
           />
         </div>
       </PageLayout>
@@ -198,209 +189,53 @@ const TimeTrackerContent = () => {
   const startedAt = splitClockTime(dayStartTime ?? now);
 
   return (
-    <PageLayout
-      title={isDayStarted && dayStartTime ? DAY_HEADING.format(dayStartTime) : "Dashboard"}
-      actions={pageActions}
-    >
+    <PageLayout title={heading(dayStartTime ?? now)} actions={pageActions}>
       <div className="max-w-6xl mx-auto pt-2 pb-6 px-4 md:px-6 print:p-4 space-y-6">
-        <StartDayDialog
-          isOpen={showStartDayDialog && !isDayStale}
-          onClose={() => setShowStartDayDialog(false)}
-          onStartDay={handleStartDayWithDateTime}
-        />
         <StaleDayDialog />
-        
-        {/* Stats */}
-        {!isDayStarted && (
-          <div className="hidden md:grid grid-cols-1 md:grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-4 print:hidden">
-            <Card>
-              <CardHeader>
-                <CardDescription>Days Tracked</CardDescription>
-                <CardTitle className="text-3xl font-semibold tabular-nums">
-                  {sortedDays.length}
-                </CardTitle>
-              </CardHeader>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardDescription>Total Hours</CardDescription>
-                <CardTitle className="text-3xl font-semibold tabular-nums">
-                  {totalHours}h
-                </CardTitle>
-                <CardAction>
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <Button variant="ghost" aria-label="Billable and non-billable hours">
-                        <Info size={16} aria-hidden="true" />
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent align="start">
-                      <PopoverHeader>
-                        <PopoverTitle>Total Hours</PopoverTitle>
-                      </PopoverHeader>
-                      <div className="px-4 pb-4 space-y-2 text-sm">
-                        <div className="flex justify-between gap-8">
-                          <span className="text-muted-foreground">Billable</span>
-                          <span className="font-medium tabular-nums">{billableHours}h</span>
-                        </div>
-                        <div className="flex justify-between gap-8">
-                          <span className="text-muted-foreground">Non-billable</span>
-                          <span className="font-medium tabular-nums">{nonBillableHours}h</span>
-                        </div>
-                      </div>
-                    </PopoverContent>
-                  </Popover>
-                </CardAction>
-              </CardHeader>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardDescription>Projects</CardDescription>
-                <CardTitle className="text-3xl font-semibold tabular-nums">
-                  {projects.length}
-                </CardTitle>
-              </CardHeader>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardDescription>
-                  Clients
-                </CardDescription>
-                <CardTitle className="text-3xl font-semibold tabular-nums">
-                  {clients.length}
-                </CardTitle>
-                <CardAction>
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <Button variant="ghost" aria-label="Archived clients">
-                        <Info size={16} aria-hidden="true" />
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent align="start">
-                      <PopoverHeader>
-                        <PopoverTitle>Stats</PopoverTitle>
-                      </PopoverHeader>
-                      <div className="px-4 pb-4 space-y-2 text-sm">
-                        <div className="flex justify-between gap-8">
-                          <span className="text-muted-foreground">Archived</span>
-                          <span className="font-medium tabular-nums">{archivedClients.length}</span>
-                        </div>
-                      </div>
-                    </PopoverContent>
-                  </Popover>
-                </CardAction>
-              </CardHeader>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardDescription>Categories</CardDescription>
-                <CardTitle className="text-3xl font-semibold tabular-nums">
-                  {categories.length}
-                </CardTitle>
-              </CardHeader>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardDescription>To-Dos</CardDescription>
-                <CardTitle className="text-3xl font-semibold tabular-nums">
-                  {activeTodos.length}
-                </CardTitle>
-                <CardAction>
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <Button variant="ghost" aria-label="Completed to-dos">
-                        <Info size={16} aria-hidden="true" />
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent align="start">
-                      <PopoverHeader>
-                        <PopoverTitle>To-Dos</PopoverTitle>
-                      </PopoverHeader>
-                      <div className="px-4 pb-4 space-y-2 text-sm">
-                        <div className="flex justify-between gap-8">
-                          <span className="text-muted-foreground">Total</span>
-                          <span className="font-medium tabular-nums">{todoItems.length}</span>
-                        </div>
-                        <div className="flex justify-between gap-8">
-                          <span className="text-muted-foreground">Completed</span>
-                          <span className="font-medium tabular-nums">{completedTodos.length}</span>
-                        </div>
-                      </div>
-                    </PopoverContent>
-                  </Popover>
-                </CardAction>
-              </CardHeader>
-            </Card>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          {dayStartTime && (
+            <div>
+              <h2 className="sr-only">Today</h2>
+              <p className="text-muted-foreground tabular-nums">
+                <strong className="font-bold">
+                  {formatDuration(getTotalDayDuration(tasks, currentTask, now))}
+                </strong>{" "}
+                today, started at {startedAt.time} {startedAt.period}
+              </p>
+            </div>
+          )}
+          <div className="flex w-full gap-3 print:hidden *:flex-1 *:px-4 sm:w-auto sm:*:flex-none sm:*:px-8">
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={() => endDay()}
+            >
+              <CircleStop className="w-4 h-4" />
+              End day
+            </Button>
+            <Button size="lg" onClick={() => setShowAddTaskForm(true)} disabled={showAddTaskForm}>
+              <Plus className="w-4 h-4" />
+              Add task
+            </Button>
+          </div>
+        </div>
+
+        {showAddTaskForm && (
+          <NewTaskForm
+            onSubmit={handleNewTask}
+            onCancel={() => setShowAddTaskForm(false)}
+            onPlannedTaskStarted={() => setShowAddTaskForm(false)}
+            defaultOpen={true}
+          />
+        )}
+
+        {tasks.length === 0 && !showAddTaskForm && (
+          <div data-slot="today-card">
+            <BoardTasks />
           </div>
         )}
 
-        {/* Two-column layout: main content + tracking panel */}
-        <div>
-          <div className="space-y-6">
-            {!isDayStarted ? (
-              <Card>
-                <CardContent className="flex flex-col gap-2 items-center">
-                  <p className="md:text-2xl font-semibold tabular-nums">Start Your Work Day</p>
-                  <p className="hidden md:block py-4 text-foreground">
-                    Click the button below to start tracking your work time for today.
-                  </p>
-                  <Button
-                    onClick={handleStartDay}
-                    variant="default"
-                    className="md:w-1/2"
-                    size="default"
-                  >
-                    <CirclePlay className="w-4 h-4" />
-                    <span>Start Day</span>
-                  </Button>
-                </CardContent>
-              </Card>
-            ) : (
-              <>
-                <div className="flex flex-wrap items-end justify-between gap-4">
-                  {dayStartTime && (
-                    <div>
-                      <h2 className="sr-only">Today</h2>
-                      <p className="text-muted-foreground tabular-nums">
-                        <strong className="font-bold">
-                          {formatDuration(getTotalDayDuration(tasks, currentTask, now))}
-                        </strong>{" "}
-                        today, started at {startedAt.time} {startedAt.period}
-                      </p>
-                    </div>
-                  )}
-                  <div className="flex w-full gap-3 print:hidden *:flex-1 *:px-4 sm:w-auto sm:*:flex-none sm:*:px-8">
-                    <Button
-                      variant="outline"
-                      size="lg"
-                      onClick={handleEndDay}
-                    >
-                      <CircleStop className="w-4 h-4" />
-                      End Day
-                    </Button>
-                    <Button size="lg" onClick={() => setShowAddTaskForm(true)} disabled={showAddTaskForm}>
-                      <Plus className="w-4 h-4" />
-                      Add Task
-                    </Button>
-                  </div>
-                </div>
-
-                {showAddTaskForm && (
-                  <NewTaskForm
-                    onSubmit={handleNewTask}
-                    onCancel={() => setShowAddTaskForm(false)}
-                    onPlannedTaskStarted={() => setShowAddTaskForm(false)}
-                    defaultOpen={true}
-                  />
-                )}
-
-                {tasks.length === 0 && !showAddTaskForm && <PlannedTaskPicker />}
-
-                <TodayCard tasks={tasks} currentTask={currentTask} now={now} onDelete={handleDeleteTask} />
-              </>
-            )}
-          </div>
-        </div>
+        <TodayCard tasks={tasks} currentTask={currentTask} now={now} onDelete={handleDeleteTask} />
       </div>
 
       <AlertDialog open={resumeCandidate !== null} onOpenChange={(open) => !open && setResumeCandidate(null)}>

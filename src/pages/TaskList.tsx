@@ -26,7 +26,7 @@ const TaskList = () => {
         {canStartDay && (
           <Button onClick={handleStartDay} variant="outline">
             <CirclePlay aria-hidden="true" />
-            Start Day
+            Start day
           </Button>
         )}
         <Button onClick={openNewTaskSheet}>

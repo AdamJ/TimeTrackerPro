@@ -422,7 +422,6 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
   const [hasOtherUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isDayUnsaved, setIsDayUnsaved] = useState(false);
   const hasUnsavedChanges = hasOtherUnsavedChanges || isDayUnsaved;
-  const [dayEndTime, setDayEndTime] = useState<Date | null>(null);
   const [plannedTasks, setPlannedTasks] = useState<PlannedTask[]>([]);
   const [initiatives, setInitiatives] = useState<Initiative[]>([]);
 
@@ -548,7 +547,6 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
         const defaultProjects = convertDefaultProjects(DEFAULT_PROJECTS);
         setIsDayStarted(false);
         setDayStartTime(null);
-        setDayEndTime(null);
         setTasks([]);
         setCurrentTask(null);
         setArchivedDays([]);
@@ -1008,7 +1006,6 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
   const applyCurrentDay = useCallback((day: CurrentDayData) => {
     setIsDayStarted(day.isDayStarted);
     setDayStartTime(day.dayStartTime);
-    setDayEndTime(null);
     setTasks(day.tasks);
     setCurrentTask(day.currentTask);
     latestStateRef.current = {
@@ -1248,7 +1245,6 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
       setCurrentTask(null);
       accumulatePlannedTaskTime(currentTask.id, duration);
     }
-    setDayEndTime(effectiveEndTime);
     setIsDayStarted(false);
     // Save with freshly computed state to avoid reading from stale latestStateRef
     void saveDay({ isDayStarted: false, dayStartTime, currentTask: null, tasks: finalTasks });
@@ -1270,7 +1266,6 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     }
     setIsDayStarted(false);
     setDayStartTime(null);
-    setDayEndTime(null);
     setCurrentTask(null);
     setTasks([]);
     latestStateRef.current = { ...EMPTY_CURRENT_DAY };
@@ -1399,7 +1394,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
       tasks: tasks,
       totalDuration: calcTotalDayDuration(tasks, currentTask, new Date()),
       startTime: dayStartTime,
-      endTime: dayEndTime ?? (lastEnd > 0 ? new Date(lastEnd) : new Date()),
+      endTime: lastEnd > 0 ? new Date(lastEnd) : new Date(),
       notes
     };
 
@@ -1417,7 +1412,6 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
 
     // Clear current day data
     setDayStartTime(null);
-    setDayEndTime(null);
     setCurrentTask(null);
     setTasks([]);
     setIsDayStarted(false);
@@ -1508,7 +1502,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
         });
       }
     }
-  }, [dayStartTime, tasks, currentTask, dayEndTime, archivedDays, todoItems, categories, dataService, writeBackupDebounced]);
+  }, [dayStartTime, tasks, currentTask, archivedDays, todoItems, categories, dataService, writeBackupDebounced]);
 
   // Project management functions - NO AUTOMATIC SAVING
   // projectsRef is updated synchronously so forceSyncToDatabase() always reads
