@@ -38,7 +38,8 @@ const SUMMARY_LABELS: Record<keyof BackupSummary, string> = {
   categories: "Categories",
   todos: "To-dos",
   plannedTasks: "Planned tasks",
-  clients: "Clients"
+  clients: "Clients",
+  initiatives: "Initiatives"
 };
 
 const SUMMARY_ORDER: (keyof BackupSummary)[] = [
@@ -48,7 +49,8 @@ const SUMMARY_ORDER: (keyof BackupSummary)[] = [
   "categories",
   "todos",
   "plannedTasks",
-  "clients"
+  "clients",
+  "initiatives"
 ];
 
 export const DataRecoveryDialog: React.FC<DataRecoveryDialogProps> = ({ isOpen, onClose }) => {

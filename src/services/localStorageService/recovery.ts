@@ -16,6 +16,7 @@ export interface BackupSummary {
 	todos?: number;
 	plannedTasks?: number;
 	clients?: number;
+	initiatives?: number;
 }
 
 export interface FullSnapshot {
@@ -26,6 +27,8 @@ export interface FullSnapshot {
 	todoItems?: unknown[];
 	plannedTasks?: unknown[];
 	clients?: unknown[];
+	/** Missing from backups made before 2026-12-26. */
+	initiatives?: unknown[];
 }
 
 // Matches the sibling keys written by backupStaleKey, e.g.
@@ -39,7 +42,8 @@ const SUMMARY_FIELD_BY_KEY: Record<string, keyof BackupSummary> = {
 	[STORAGE_KEYS.CATEGORIES]: "categories",
 	[STORAGE_KEYS.TODOS]: "todos",
 	[STORAGE_KEYS.PLANNED_TASKS]: "plannedTasks",
-	[STORAGE_KEYS.CLIENTS]: "clients"
+	[STORAGE_KEYS.CLIENTS]: "clients",
+	[STORAGE_KEYS.INITIATIVES]: "initiatives"
 };
 
 export function listLocalStorageBackups(): LocalStorageBackupInfo[] {
@@ -118,7 +122,9 @@ export function summarizeFullSnapshot(snapshot: FullSnapshot): BackupSummary {
 		categories: snapshot.categories?.length ?? 0,
 		todos: snapshot.todoItems?.length ?? 0,
 		plannedTasks: snapshot.plannedTasks?.length ?? 0,
-		clients: snapshot.clients?.length ?? 0
+		clients: snapshot.clients?.length ?? 0,
+		// Unknown, not zero, for an older backup: restoring it leaves initiatives alone.
+		...(snapshot.initiatives && { initiatives: snapshot.initiatives.length })
 	};
 }
 
@@ -140,6 +146,9 @@ export function restoreFullSnapshot(snapshot: FullSnapshot): void {
 		JSON.stringify({ data: snapshot.plannedTasks ?? [], _v: SCHEMA_VERSION })
 	);
 	localStorage.setItem(STORAGE_KEYS.CLIENTS, JSON.stringify({ data: snapshot.clients ?? [], _v: SCHEMA_VERSION }));
+	if (snapshot.initiatives) {
+		localStorage.setItem(STORAGE_KEYS.INITIATIVES, JSON.stringify({ data: snapshot.initiatives, _v: SCHEMA_VERSION }));
+	}
 	clearGuestMigrationMarker();
 }
 
@@ -162,6 +171,7 @@ export function summarizeCurrentLocalStorageState(): BackupSummary {
 		categories: countLiveKey(STORAGE_KEYS.CATEGORIES),
 		todos: countLiveKey(STORAGE_KEYS.TODOS),
 		plannedTasks: countLiveKey(STORAGE_KEYS.PLANNED_TASKS),
-		clients: countLiveKey(STORAGE_KEYS.CLIENTS)
+		clients: countLiveKey(STORAGE_KEYS.CLIENTS),
+		initiatives: countLiveKey(STORAGE_KEYS.INITIATIVES)
 	};
 }
