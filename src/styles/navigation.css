@@ -295,6 +295,29 @@
     }
   }
 
+  /* On a short window, such as a phone on its side, the card covered the links above it. */
+  @media (height < 46rem) {
+    [data-slot="running-task"][data-placement="sidebar"] {
+      height: 64px;
+      padding: 0.5rem 0.875rem;
+
+      [data-slot="running-task-title"] {
+        -webkit-line-clamp: 1;
+        font-size: 0.9375rem;
+      }
+
+      [data-slot="running-task-time"] {
+        font-size: 1.125rem;
+      }
+    }
+  }
+
+  @media (height < 40rem) {
+    [data-slot="running-task"][data-placement="sidebar"] {
+      display: none;
+    }
+  }
+
   [data-slot="running-task"][data-placement="bar"] {
     height: var(--running-bar-height);
     padding: 0.5rem 8.5rem 0.625rem max(1rem, env(safe-area-inset-left));
