@@ -23,6 +23,17 @@ function mediaBlocks(source: string): { query: string; body: string }[] {
   return blocks;
 }
 
+describe("public/pwa.css safe areas", () => {
+  // react-remove-scroll sets `body[data-scroll-locked]` padding to 0 while a menu is
+  // open, which let the page widen under the side dock on an iPhone Duo.
+  it("keeps the page clear of covered edges while scrolling is locked", () => {
+    const rule = css.match(/html body\[data-scroll-locked\]\s*\{([^}]*)\}/)?.[1] ?? "";
+    for (const side of ["top", "left", "right"]) {
+      expect(rule).toContain(`padding-${side}: var(--safe-area-inset-${side})`);
+    }
+  });
+});
+
 describe("public/pwa.css touch targets", () => {
   const targetBlocks = mediaBlocks(css).filter((b) => /min-height:\s*44px/.test(b.body));
 

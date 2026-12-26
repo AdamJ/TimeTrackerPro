@@ -188,6 +188,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Menus stay clear of a dock on the side of the screen**, as on an iPhone Duo. Opening a menu no longer widens the page under the dock, and menus, popovers, and lists keep 8px from the edge of the screen or whatever covers it. The phone More panel and its account menu also stop short of the dock
+  — `src/hooks/useSafeAreaPadding.ts` (new), `src/components/ui/{dropdown-menu,context-menu,popover,select}.tsx`, `src/components/MobileNav.tsx`, `public/pwa.css`
 - **Bullets and numbers show in task descriptions and day notes.** Lists had no markers, and in the Archive, on the board, and in previews an empty line sat between every item. Lists, nested lists, and checklists now look right everywhere, archived days are much shorter, checklist boxes in notes are no longer oversized on phones, and links are underlined
   — `src/styles/markdown.css` (new), `src/components/MarkdownDisplay.tsx`, `src/styles/{today,archive}.css`
 - **Printed Weekly Reports have their bullets back, without the wide gaps.** Lists printed with no bullets or numbers, and an empty line sat between every item. Lists, nested lists, and paragraphs now print evenly spaced, so a typical report fits on one page instead of two
