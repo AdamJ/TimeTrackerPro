@@ -127,8 +127,8 @@ describe("Initiatives page", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Launch site" })[0]);
     const dialog = await screen.findByRole("dialog", { name: "Launch site" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Edit initiative" }));
-    const form = await screen.findByRole("dialog", { name: "Edit Initiative" });
-    expect(within(form).getByLabelText(/^Name/)).toHaveValue("Launch site");
+    const form = await screen.findByRole("dialog", { name: "Edit initiative" });
+    expect(within(form).getByLabelText(/Initiative name/)).toHaveValue("Launch site");
     expect(within(form).getByRole("combobox", { name: /^Project/ })).toBeDisabled();
   });
 
@@ -136,10 +136,10 @@ describe("Initiatives page", () => {
     renderPage("/initiatives?project=p1");
     render(<>{headerActions}</>);
     fireEvent.click(screen.getByRole("button", { name: "New initiative" }));
-    const form = await screen.findByRole("dialog", { name: "Add Initiative" });
+    const form = await screen.findByRole("dialog", { name: "New initiative" });
     expect(within(form).getByRole("combobox", { name: /^Project/ })).toHaveTextContent("Website");
-    fireEvent.change(within(form).getByLabelText(/^Name/), { target: { value: "Beta" } });
-    fireEvent.click(within(form).getByRole("button", { name: "Add Initiative" }));
+    fireEvent.change(within(form).getByLabelText(/Initiative name/), { target: { value: "Beta" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Add initiative" }));
     await vi.waitFor(() =>
       expect(state.addInitiative).toHaveBeenCalledWith(expect.objectContaining({ projectId: "p1", name: "Beta" }))
     );
@@ -149,9 +149,9 @@ describe("Initiatives page", () => {
     state = { ...state, initiatives: [] };
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "New initiative" }));
-    const form = await screen.findByRole("dialog", { name: "Add Initiative" });
-    fireEvent.change(within(form).getByLabelText(/^Name/), { target: { value: "Beta" } });
-    fireEvent.click(within(form).getByRole("button", { name: "Add Initiative" }));
+    const form = await screen.findByRole("dialog", { name: "New initiative" });
+    fireEvent.change(within(form).getByLabelText(/Initiative name/), { target: { value: "Beta" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Add initiative" }));
     expect(await within(form).findByText("Choose a project.")).toBeInTheDocument();
     expect(state.addInitiative).not.toHaveBeenCalled();
   });

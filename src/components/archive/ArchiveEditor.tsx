@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronRight, Loader2, Plus, RotateCcw, Undo2 } from "lucide-react";
+import { ArchiveDayFields } from "@/components/archive/ArchiveDayFields";
 import { ArchiveTaskFields } from "@/components/archive/ArchiveTaskFields";
 import { ReturnFocus } from "@/components/ReturnFocus";
 import {
@@ -14,10 +15,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { TimePicker } from "@/components/ui/scroll-time-picker";
-import { Textarea } from "@/components/ui/textarea";
 import type { DayRecord } from "@/contexts/TimeTrackingContext";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
@@ -32,7 +29,6 @@ import {
   getTaskChanges,
   hasErrors,
   type DayDraft,
-  type DayFields,
   type TaskDraft,
 } from "@/utils/archiveDraft";
 import { countChanges, formatClock, formatDayShort } from "@/utils/archiveUtils";
@@ -182,10 +178,6 @@ export const ArchiveEditor: React.FC<ArchiveEditorProps> = ({ day: initialDay, t
             ? "Changes discarded"
             : "No changes yet";
 
-  const dayField = (field: keyof DayFields) => ({
-    "data-field": field,
-    "data-changed": dayChanges.some((change) => change.field === field) ? "" : undefined,
-  });
   const showDayFields = !isMobile || dayOpen;
 
   return (
@@ -228,65 +220,12 @@ export const ArchiveEditor: React.FC<ArchiveEditorProps> = ({ day: initialDay, t
               </button>
             )}
             {showDayFields && (
-              <div data-slot="archive-edit-day">
-                <div {...dayField("date")}>
-                  <Label htmlFor="archive-day-date">Date</Label>
-                  <Input
-                    id="archive-day-date"
-                    type="date"
-                    value={draft.date}
-                    onChange={(e) => edit({ ...draft, date: e.target.value })}
-                    aria-invalid={!!errors.date}
-                    aria-describedby={errors.date ? "archive-day-date-error" : undefined}
-                  />
-                </div>
-                <div {...dayField("start")}>
-                  <Label htmlFor="archive-day-start">Day started</Label>
-                  <TimePicker
-                    id="archive-day-start"
-                    value={draft.start}
-                    onValueChange={(start) => edit({ ...draft, start })}
-                  />
-                </div>
-                <div {...dayField("end")}>
-                  <Label htmlFor="archive-day-end">Day ended</Label>
-                  <TimePicker
-                    id="archive-day-end"
-                    value={draft.end}
-                    onValueChange={(end) => edit({ ...draft, end })}
-                    aria-invalid={!!errors.end}
-                    aria-describedby={errors.end ? "archive-day-end-error" : undefined}
-                  />
-                </div>
-                <div {...dayField("notes")}>
-                  <Label htmlFor="archive-day-notes">Notes</Label>
-                  <Textarea
-                    id="archive-day-notes"
-                    // As tall as the notes, where the browser can do that. Two lines elsewhere.
-                    className="max-h-40 min-h-11 field-sizing-content"
-                    rows={2}
-                    value={draft.notes}
-                    onChange={(e) => edit({ ...draft, notes: e.target.value })}
-                  />
-                </div>
-                {(errors.date || errors.end || dayChanges.length > 0) && (
-                  <div data-field="messages">
-                    {errors.date && (
-                      <p id="archive-day-date-error" role="alert" data-slot="archive-field-error">
-                        {errors.date}
-                      </p>
-                    )}
-                    {errors.end && (
-                      <p id="archive-day-end-error" role="alert" data-slot="archive-field-error">
-                        {errors.end}
-                      </p>
-                    )}
-                    {dayChanges.length > 0 && (
-                      <p data-slot="archive-changes">{dayChanges.map((change) => change.text).join(". ")}</p>
-                    )}
-                  </div>
-                )}
-              </div>
+              <ArchiveDayFields
+                fields={draft}
+                errors={errors}
+                changes={dayChanges}
+                onChange={(changes) => edit({ ...draft, ...changes })}
+              />
             )}
 
             <div data-slot="archive-edit-tasks">

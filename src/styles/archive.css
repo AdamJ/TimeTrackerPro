@@ -556,6 +556,14 @@
     line-height: 1.25;
   }
 
+  [data-slot="archive-editor"] [data-slot="entity-field-label"] {
+    margin-bottom: 0.25rem;
+  }
+
+  [data-slot="archive-editor"] [data-slot="entity-field-label"] > label {
+    margin-bottom: 0;
+  }
+
   [data-slot="archive-editor"] :is(input, select, button[role="combobox"]) {
     height: 2.75rem;
   }
@@ -760,6 +768,48 @@
     }
   }
 
+  /* ---------- Add past day: the editor under a title bar, with Copy beside Remove ---------- */
+
+  [data-editor="archive"][data-title-bar] {
+    --editor-gutter: 1rem;
+    --editor-columns: minmax(0, 1.3fr) 7.5rem 7.5rem 4.75rem 10.5rem 10.5rem minmax(0, 0.8fr) 5.75rem;
+    --editor-last: 5.75rem;
+    --bar-ground: var(--muted);
+    --edge-left: var(--editor-gutter);
+  }
+
+  [data-editor="archive"][data-title-bar][data-full-screen] {
+    --editor-gutter: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
+  }
+
+  @media (width >= 48rem) {
+    [data-editor="archive"][data-title-bar] {
+      --editor-gutter: 1.25rem;
+    }
+  }
+
+  [data-title-bar] [data-slot="archive-save-bar"] {
+    --bar-ground: var(--foreground);
+  }
+
+  [data-title-bar] [data-slot="archive-save-bar"][data-failed] {
+    --bar-ground: var(--destructive);
+  }
+
+  [data-title-bar] > [data-slot="archive-editor"] {
+    /* Holds the hidden labels, which would otherwise let the whole panel scroll. */
+    position: relative;
+    min-height: 0;
+    padding: 0 var(--editor-gutter) var(--editor-gutter);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-bottom: 5rem;
+  }
+
+  [data-title-bar] [data-field="remove"] {
+    display: flex;
+  }
+
   @container archive-editor (width >= 70rem) {
     [data-slot="archive-edit-columns"] > :nth-child(4),
     [data-slot="archive-edit-fields"] > [data-field="time"] {
@@ -771,7 +821,7 @@
   @container archive-editor (36rem <= width < 70rem) {
     [data-slot="archive-edit-columns"],
     [data-slot="archive-edit-fields"] {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 7.5rem 7.5rem 4.25rem;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 7.5rem 7.5rem var(--editor-last, 4.25rem);
     }
 
     [data-slot="archive-edit-columns"] > :first-child,
@@ -818,11 +868,21 @@
     }
 
     [data-slot="archive-edit-day"] {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      padding-block: 0.25rem 0.75rem;
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr);
+      gap: 0.5rem;
+      padding-block: 0.625rem 0.75rem;
     }
 
-    [data-slot="archive-edit-day"] > :is([data-field="date"], [data-field="notes"]) {
+    [data-slot="archive-edit-day"] input {
+      padding-inline: 0.5rem;
+    }
+
+    /* The picker's icon has no room, and the whole field opens it on a phone. */
+    [data-slot="archive-edit-day"] input::-webkit-calendar-picker-indicator {
+      display: none;
+    }
+
+    [data-slot="archive-edit-day"] > [data-field="notes"] {
       grid-column: 1 / -1;
     }
   }

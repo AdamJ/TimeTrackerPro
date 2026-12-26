@@ -16,7 +16,7 @@ A Progressive Web App (PWA) for time tracking built with React, TypeScript, and 
 
 - **Daily Time Tracking** — start/stop your workday with clear daily boundaries
 - **Today at a glance** — the running task on a contour map of your day, with earlier tasks logged below, newest first
-- **Task Management** — create, edit, and delete tasks with real-time duration tracking; tracked time is never negative, and an end time earlier than its start is rejected in the archive editors
+- **Task Management** — create, edit, and delete tasks with real-time duration tracking; tracked time is never negative, and an end time earlier than its start is rejected in every form
 - **Projects & Clients** — organize work by project with per-project hourly rates; projects and clients can be archived and restored
 - **Client Management** — maintain a managed client list with address and contact details; add, edit, and archive clients (blocked while they still have active projects); pick clients from a dropdown when creating projects
 - **Revenue Tracking** — automatic earnings calculation based on hourly rates
@@ -148,7 +148,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the full history of changes.
 - **Keyboard shortcuts** — global `N`/`Cmd/Ctrl+S`/`Cmd/Ctrl+K` shortcuts and a `?` help dialog in the web/PWA build, plus native `Cmd/Ctrl+N`/`Cmd/Ctrl+S`/`Cmd/Ctrl+K` menu accelerators in the Tauri desktop build
 - **Guest-mode data durability** — schema-mismatch backups, write-failure toasts, undo for hard deletes, Tauri desktop disk-based backup snapshots (independent of `localStorage`, including a final flush on app quit), and an in-app "Restore a backup" UI in Settings to preview and restore those backups
 - **Self-hosted SQL backend** — opt-in PostgreSQL/MySQL support via a small REST API (`server/`), alongside the existing Supabase and local storage modes
-- **Backdated entry creation** — "Add past day" button on Archive page opens a multi-step dialog to log tasks for any past date
+- **Backdated entry creation** — "Add past day" button on Archive page opens the day editor's layout to log a whole past day at once
 - **Kanban planning board** — drag-and-drop task planning view (`KanbanBoard`, `KanbanColumn`, `PlannedTaskCard`); start the day (and a task) straight from the board with each card's one-click Start/Resume button, or pick one on the Dashboard before the day starts (`today/BoardTasks`); sort and filter controls (by date or title, and by project/client/category) apply across all columns and persist to `localStorage`; on phones the board shows one column at a time with swipeable tabs; a **Table** view (`TaskTable`) lists every task with multi-select and bulk edit of project, client, status, and category
 - Persistent report summaries saved to localStorage; markdown preview/export in the report output panel
 - `AppSidebar` collapsible sidebar (a tab bar on phones) with the running task on every page but the Dashboard; `PageTitleContext` decouples page header state from layout

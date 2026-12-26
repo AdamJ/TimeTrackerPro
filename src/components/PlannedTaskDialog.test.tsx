@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PlannedTaskDialog } from "@/components/PlannedTaskDialog";
 import type { PlannedTask } from "@/contexts/TimeTrackingContext";
@@ -38,7 +38,7 @@ describe("PlannedTaskDialog (client)", () => {
     const user = userEvent.setup();
     render(<PlannedTaskDialog task={makeTask({ client: "New Client" })} isOpen onClose={vi.fn()} />);
     await user.type(screen.getByLabelText(/task title/i), "!");
-    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    await user.click(screen.getByRole("button", { name: "Save task" }));
     expect(updatePlannedTask).toHaveBeenCalledWith(
       "t1",
       expect.objectContaining({ title: "Existing task!", project: "Project A", client: "New Client" }),
@@ -51,20 +51,20 @@ describe("PlannedTaskDialog (create)", () => {
 
   it("is the same kind of dialog as Start New Task: modal, titled, described, with a real form", () => {
     render(<PlannedTaskDialog isOpen onClose={vi.fn()} />);
-    const dialog = screen.getByRole("dialog", { name: "New Task" });
+    const dialog = screen.getByRole("dialog", { name: "New task" });
     expect(dialog).toHaveAccessibleDescription(/work on later/i);
     expect(screen.getByLabelText(/task title/i)).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: /description/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/^category$/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/^project$/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add Task" })).toHaveAttribute("type", "submit");
+    expect(screen.getByRole("button", { name: "Add task" })).toHaveAttribute("type", "submit");
   });
 
   it("shows an error instead of disabling the button when the title is empty, and focuses the field", async () => {
     const user = userEvent.setup();
     render(<PlannedTaskDialog isOpen onClose={vi.fn()} />);
 
-    const add = screen.getByRole("button", { name: "Add Task" });
+    const add = screen.getByRole("button", { name: "Add task" });
     expect(add).toBeEnabled();
     await user.click(add);
 
@@ -73,13 +73,24 @@ describe("PlannedTaskDialog (create)", () => {
     expect(addPlannedTask).not.toHaveBeenCalled();
   });
 
+  it("can start in another column", async () => {
+    const user = userEvent.setup();
+    render(<PlannedTaskDialog isOpen onClose={vi.fn()} defaultStatus="blocked" />);
+    expect(screen.getByLabelText("Status")).toHaveTextContent("Blocked");
+
+    fireEvent.click(screen.getByLabelText("Status"));
+    fireEvent.click(await screen.findByRole("option", { name: "In Progress" }));
+    await user.type(screen.getByLabelText(/task title/i), "Call the printer{Enter}");
+    expect(addPlannedTask).toHaveBeenCalledWith(expect.objectContaining({ status: "in_progress" }));
+  });
+
   it("creates the task in the column it was added from", async () => {
     const onClose = vi.fn();
     const user = userEvent.setup();
     render(<PlannedTaskDialog isOpen onClose={onClose} defaultStatus="blocked" />);
 
     await user.type(screen.getByLabelText(/task title/i), "Waiting on legal");
-    await user.click(screen.getByRole("button", { name: "Add Task" }));
+    await user.click(screen.getByRole("button", { name: "Add task" }));
 
     expect(addPlannedTask).toHaveBeenCalledWith(
       expect.objectContaining({ title: "Waiting on legal", status: "blocked" }),
@@ -114,23 +125,21 @@ describe("PlannedTaskDialog (edit)", () => {
 
   it("fills the form from the task and shows status and time spent", () => {
     render(<PlannedTaskDialog task={makeTask()} isOpen onClose={vi.fn()} />);
-    expect(screen.getByRole("dialog", { name: "Edit Task" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Edit task" })).toBeInTheDocument();
     expect(screen.getByLabelText(/task title/i)).toHaveValue("Existing task");
     expect(screen.getByRole("textbox", { name: /description/i })).toHaveValue("Some notes");
     expect(screen.getByLabelText("Status")).toBeInTheDocument();
-    expect(screen.getByLabelText("Time Spent")).toHaveValue("1h 30m");
+    expect(screen.getByText("1h 30m")).toBeInTheDocument();
   });
 
-  it("only enables Save Changes once something changed, then saves", async () => {
+  it("saves what changed", async () => {
     const onClose = vi.fn();
     const user = userEvent.setup();
     render(<PlannedTaskDialog task={makeTask()} isOpen onClose={onClose} />);
 
-    const save = screen.getByRole("button", { name: "Save Changes" });
-    expect(save).toBeDisabled();
+    const save = screen.getByRole("button", { name: "Save task" });
 
     await user.type(screen.getByLabelText(/task title/i), " v2");
-    expect(save).toBeEnabled();
     await user.click(save);
 
     expect(updatePlannedTask).toHaveBeenCalledWith(
@@ -145,7 +154,7 @@ describe("PlannedTaskDialog (edit)", () => {
     render(<PlannedTaskDialog task={makeTask()} isOpen onClose={vi.fn()} />);
 
     await user.clear(screen.getByLabelText(/task title/i));
-    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    await user.click(screen.getByRole("button", { name: "Save task" }));
 
     expect(screen.getByRole("alert")).toHaveTextContent(/task title is required/i);
     expect(updatePlannedTask).not.toHaveBeenCalled();

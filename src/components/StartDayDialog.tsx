@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { TriangleAlert } from "lucide-react";
+import { FieldMessage } from "@/components/entity-form/FieldError";
 import { FormDialog } from "@/components/FormDialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -69,12 +69,7 @@ export const StartDayDialog: React.FC<StartDayDialogProps> = ({ isOpen, onClose,
               aria-describedby={error ? "start-day-date-error" : undefined}
             />
           </div>
-          {error && (
-            <p id="start-day-date-error" data-slot="field-error" role="alert">
-              <TriangleAlert aria-hidden="true" />
-              {error}
-            </p>
-          )}
+          <FieldMessage id="start-day-date-error">{error}</FieldMessage>
         </div>
         <div data-slot="entity-field">
           <Label htmlFor="start-day-time">Start time</Label>

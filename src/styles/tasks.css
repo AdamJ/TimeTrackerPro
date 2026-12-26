@@ -6,8 +6,8 @@
    element still wins. The colored category blaze is drawn in `today.css`. */
 
 @layer components {
-  /* The Archive editor draws the same lines without the sheet. */
-  :is([data-slot="task-sheet"], [data-slot="archive-edit-tasks"]) {
+  /* The Archive editor and lists in dialogs draw the same lines without the sheet. */
+  :is([data-slot="task-sheet"], [data-slot="archive-edit-tasks"], [data-slot="ruled-list"]) {
     /* The hand-drawn line between tasks. Three of them, so a column doesn't repeat. */
     --sheet-rule-color: var(--border);
     --rule-1: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 10' preserveAspectRatio='none'%3E%3Cpath d='M0 5Q40 7.5 80 5.6T160 4.6T240 5.4T320 5' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3C/svg%3E");
@@ -295,7 +295,7 @@
 
   /* In the table the line is drawn cell by cell. Every piece starts and ends at
      the same height, so they join up. */
-  :is([data-slot="task-item"], [data-slot="task-row"], [data-slot="initiative-row"], [data-slot="archive-day"], [data-slot="archive-edit-task"], [data-slot="settings-line"], [data-slot="client-group"] [data-slot="settings-row"], #settings-archived > [data-slot="settings-row"]):not(:last-child)::after,
+  :is([data-slot="task-item"], [data-slot="task-row"], [data-slot="initiative-row"], [data-slot="archive-day"], [data-slot="archive-edit-task"], [data-slot="ruled-row"], [data-slot="settings-line"], [data-slot="client-group"] [data-slot="settings-row"], #settings-archived > [data-slot="settings-row"]):not(:last-child)::after,
   [data-slot="task-table"] tbody tr:not(:last-child) > td::after {
     content: "";
     position: absolute;
@@ -307,12 +307,18 @@
     pointer-events: none;
   }
 
-  :is([data-slot="task-item"], [data-slot="task-row"], [data-slot="initiative-row"], [data-slot="archive-day"], [data-slot="archive-edit-task"], [data-slot="settings-line"], [data-slot="client-group"] [data-slot="settings-row"], #settings-archived > [data-slot="settings-row"]):nth-child(3n + 2) {
+  :is([data-slot="task-item"], [data-slot="task-row"], [data-slot="initiative-row"], [data-slot="archive-day"], [data-slot="archive-edit-task"], [data-slot="ruled-row"], [data-slot="settings-line"], [data-slot="client-group"] [data-slot="settings-row"], #settings-archived > [data-slot="settings-row"]):nth-child(3n + 2) {
     --rule: var(--rule-2);
   }
 
-  :is([data-slot="task-item"], [data-slot="task-row"], [data-slot="initiative-row"], [data-slot="archive-day"], [data-slot="archive-edit-task"], [data-slot="settings-line"], [data-slot="client-group"] [data-slot="settings-row"], #settings-archived > [data-slot="settings-row"]):nth-child(3n) {
+  :is([data-slot="task-item"], [data-slot="task-row"], [data-slot="initiative-row"], [data-slot="archive-day"], [data-slot="archive-edit-task"], [data-slot="ruled-row"], [data-slot="settings-line"], [data-slot="client-group"] [data-slot="settings-row"], #settings-archived > [data-slot="settings-row"]):nth-child(3n) {
     --rule: var(--rule-3);
+  }
+
+  [data-slot="ruled-row"] {
+    position: relative;
+    display: flex;
+    align-items: center;
   }
 
   [data-slot="task-table"] td {

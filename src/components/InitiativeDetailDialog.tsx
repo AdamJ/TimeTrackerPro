@@ -1,62 +1,49 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link2, Link2Off, Pencil, Plus } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Progress as ProgressBar } from "@/components/ui/progress";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TaskCounts } from "@/components/InitiativeList";
+import { InitiativeTrail } from "@/components/InitiativeTrail";
 import { PlannedTaskDialog } from "@/components/PlannedTaskDialog";
 import { ReturnFocus } from "@/components/ReturnFocus";
+import { StatusSign } from "@/components/StatusSign";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { Initiative, PlannedTask, PlannedTaskStatus } from "@/contexts/TimeTrackingContext";
+import { getNeighborId, useNextFocus } from "@/hooks/useNextFocus";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
 import { INITIATIVE_STATUS_LABELS } from "@/utils/initiativeUtils";
-import { formatDuration } from "@/utils/timeUtil";
+import { PLANNED_TASK_STATUS_LABELS } from "@/utils/plannedTaskUtils";
 import {
   buildSessionIndex,
   formatDaysRemaining,
   formatDeadline,
   getInitiativeProgress,
   getLinkedTasks,
-  getWeeklyHours,
   getPlannedTaskSessions,
   getSuggestedInitiativeTasks,
+  getWeeklyHours,
   resolveTaskInitiative,
   RISK_LABELS,
 } from "@/utils/progressUtils";
+import { getWeekStart } from "@/utils/reportUtils";
+import { formatDuration } from "@/utils/timeUtil";
 
-const WEEKS_SHOWN = 8;
-
-const formatWeekOf = (date: Date) =>
-  date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-
+/** Done tasks listed before the rest fold behind a button. */
+const DONE_SHOWN = 3;
 const STATUS_ORDER: PlannedTaskStatus[] = ["in_progress", "todo", "blocked", "done"];
-const TASK_STATUS_LABELS: Record<PlannedTaskStatus, string> = {
-  todo: "To Do",
-  in_progress: "In Progress",
-  blocked: "Blocked",
-  done: "Done",
-};
 const ALL_TIME = { start: null, end: null };
 
 interface InitiativeDetailDialogProps {
   initiative: Initiative | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Shown as "Edit initiative" when given. */
+  /** Shows an Edit button when given. */
   onEdit?: (initiative: Initiative) => void;
 }
 
 /**
  * One place that defines what an initiative looks like: progress, hours, the
  * board tasks linked to it, and linking or unlinking tasks from its project.
- * Opened from the Initiatives page (table, cards, and timeline).
+ * Opened from the Initiatives page (list and timeline).
  */
 export const InitiativeDetailDialog: React.FC<InitiativeDetailDialogProps> = ({
   initiative,
@@ -67,8 +54,14 @@ export const InitiativeDetailDialog: React.FC<InitiativeDetailDialogProps> = ({
   const { plannedTasks, projects, initiatives, archivedDays, tasks, updatePlannedTask } = useTimeTracking();
   const [addOpen, setAddOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
-  const [showAllWeeks, setShowAllWeeks] = useState(false);
-  useEffect(() => setShowAllWeeks(false), [initiative?.id]);
+  const [isLinking, setIsLinking] = useState(false);
+  const [showAllDone, setShowAllDone] = useState(false);
+  const focusNext = useNextFocus();
+  useEffect(() => {
+    setIsLinking(false);
+    setShowAllDone(false);
+    setAnnouncement("");
+  }, [initiative?.id, open]);
 
   const index = useMemo(() => buildSessionIndex(archivedDays, tasks), [archivedDays, tasks]);
 
@@ -92,205 +85,191 @@ export const InitiativeDetailDialog: React.FC<InitiativeDetailDialogProps> = ({
 
   if (!initiative || !details) return null;
   const { row, suggested, otherUnlinked, weeks } = details;
-  const shownWeeks = showAllWeeks ? weeks : weeks.slice(0, WEEKS_SHOWN);
-  const maxWeekMs = Math.max(0, ...weeks.map((w) => w.ms));
+
+  const now = new Date();
+  const thisWeek = getWeekStart(now);
+  const lastWeek = getWeekStart(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7));
+  const hoursIn = (week: Date) => weeks.find((w) => w.weekStart.getTime() === week.getTime())?.ms ?? 0;
+  const figures = [
+    ["All time", row.msTotal],
+    ["This week", hoursIn(thisWeek)],
+    ["Last week", hoursIn(lastWeek)],
+  ] as const;
 
   const taskHours = (task: PlannedTask) =>
     getPlannedTaskSessions(task, index).reduce((sum, s) => sum + s.duration, 0);
 
-  const link = (task: PlannedTask) => {
+  const linked = STATUS_ORDER.flatMap((status) => row.tasks.filter((t) => t.status === status));
+  const hiddenDone = showAllDone ? 0 : Math.max(0, row.doneCount - DONE_SHOWN);
+  const shown = linked.slice(0, linked.length - hiddenDone);
+  const candidates = [...suggested, ...otherUnlinked];
+
+  const link = (task: PlannedTask, position: number) => {
     updatePlannedTask(task.id, { initiativeId: initiative.id });
     setAnnouncement(`Linked "${task.title}".`);
+    const neighbor = getNeighborId(candidates, position);
+    focusNext(neighbor ? `link-${neighbor}` : "initiative-link");
   };
-  const unlink = (task: PlannedTask) => {
+  const unlink = (task: PlannedTask, position: number) => {
     updatePlannedTask(task.id, { initiativeId: undefined });
     setAnnouncement(`Unlinked "${task.title}".`);
+    const neighbor = getNeighborId(shown, position);
+    focusNext(neighbor ? `unlink-${neighbor}` : "initiative-link");
   };
 
-  const daysLabel = formatDaysRemaining(row);
-  const linkCandidates = [
-    ...suggested.map((task) => ({ task, suggested: true })),
-    ...otherUnlinked.map((task) => ({ task, suggested: false })),
-  ];
+  const daysLeft = formatDaysRemaining(row);
 
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="md:max-h-[85dvh] md:max-w-2xl md:overflow-y-auto content-start">
+        <DialogContent
+          data-title-bar=""
+          className="gap-0 overflow-hidden p-0 md:flex md:max-h-[calc(100dvh-1.5rem)] md:max-w-[40rem] md:overflow-hidden md:p-0"
+        >
           <ReturnFocus />
-          <DialogHeader>
-            <DialogTitle>{initiative.name}</DialogTitle>
-            <DialogDescription>
-              {row.project?.name ?? "Unknown project"} · {INITIATIVE_STATUS_LABELS[initiative.status]} ·{" "}
-              {formatDeadline(row)}
-              {daysLabel && ` (${daysLabel})`}
-            </DialogDescription>
+          <DialogHeader data-part="initiative" className="flex-row items-center justify-between gap-3 space-y-0 text-left">
+            <div>
+              <DialogTitle className="text-2xl leading-[1.2] tracking-normal">{initiative.name}</DialogTitle>
+              <DialogDescription>
+                {row.project?.name ?? "Unknown project"}, {INITIATIVE_STATUS_LABELS[initiative.status].toLowerCase()},{" "}
+                {row.deadline ? `due ${formatDeadline(row)}` : "no deadline"}
+                {daysLeft && `, ${daysLeft.toLowerCase()}`}
+              </DialogDescription>
+            </div>
+            {onEdit && (
+              <Button variant="outline" className="h-11 border px-3.5" onClick={() => onEdit(initiative)}>
+                <Pencil aria-hidden="true" />
+                <span className="sr-only md:not-sr-only">
+                  Edit <span className="sr-only">initiative</span>
+                </span>
+              </Button>
+            )}
           </DialogHeader>
 
-          <div className="space-y-6 pb-4">
-            {row.risk && <Badge variant="destructive">At risk: {RISK_LABELS[row.risk]}</Badge>}
-            {initiative.goal && <p className="text-sm whitespace-pre-wrap">{initiative.goal}</p>}
-
-            <section aria-labelledby="initiative-progress-heading" className="space-y-2">
-              <h3 id="initiative-progress-heading" className="text-sm font-semibold">Progress</h3>
-              <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm tabular-nums">
-                <span>
-                  {row.doneCount} of {row.totalCount} tasks done
-                  {row.totalCount > 0 && <span className="text-muted-foreground"> ({row.percentDone}%)</span>}
-                </span>
-                <span>{formatDuration(row.msTotal)} tracked</span>
-              </div>
-              <ProgressBar
-                value={row.percentDone}
-                aria-label={`${initiative.name}: ${row.doneCount} of ${row.totalCount} tasks done`}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={row.percentDone}
-                aria-valuetext={`${row.percentDone}%`}
-                className="h-2"
-              />
-            </section>
-
-            <section aria-labelledby="initiative-weeks-heading" className="space-y-2">
-              <h3 id="initiative-weeks-heading" className="text-sm font-semibold">Hours by week</h3>
-              {weeks.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No time tracked on linked tasks yet.</p>
-              ) : (
-                <>
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead scope="col">Week of</TableHead>
-                        <TableHead scope="col" className="text-right">Hours</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {shownWeeks.map(({ weekStart, ms }) => (
-                        <TableRow key={weekStart.getTime()}>
-                          <TableCell className="py-1.5">{formatWeekOf(weekStart)}</TableCell>
-                          <TableCell className="py-1.5">
-                            <div className="flex items-center justify-end gap-2">
-                              <div className="hidden h-2 w-24 rounded-full bg-muted sm:block" aria-hidden="true">
-                                <div
-                                  className="h-2 rounded-full bg-primary"
-                                  style={{ width: `${maxWeekMs ? (ms / maxWeekMs) * 100 : 0}%` }}
-                                />
-                              </div>
-                              <span className="w-16 text-right tabular-nums">{formatDuration(ms)}</span>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                  {weeks.length > WEEKS_SHOWN && (
-                    <Button
-                      variant="link"
-                      size="sm"
-                      className="h-auto p-0"
-                      aria-expanded={showAllWeeks}
-                      onClick={() => setShowAllWeeks((v) => !v)}
-                    >
-                      {showAllWeeks ? "Show recent weeks only" : `Show all ${weeks.length} weeks`}
-                    </Button>
-                  )}
-                </>
+          <div data-slot="initiative-detail">
+            <div data-slot="initiative-progress">
+              {row.risk && (
+                <p data-slot="initiative-risk">
+                  <StatusSign status="blocked" />
+                  At risk: {RISK_LABELS[row.risk].toLowerCase()}
+                </p>
               )}
-            </section>
+              {initiative.goal && <p className="whitespace-pre-wrap">{initiative.goal}</p>}
+              <div>
+                <InitiativeTrail done={row.doneCount} blocked={row.blockedCount} total={row.totalCount} />
+                <TaskCounts row={row} />
+              </div>
+              <dl aria-label="Time tracked">
+                {figures.map(([label, ms]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{formatDuration(ms)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
 
-            <section aria-labelledby="initiative-tasks-heading" className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <h3 id="initiative-tasks-heading" className="text-sm font-semibold">Linked tasks</h3>
-                <Button size="sm" variant="outline" onClick={() => setAddOpen(true)}>
-                  <Plus className="w-4 h-4 mr-1" aria-hidden="true" />
+            <section aria-labelledby="initiative-tasks-heading">
+              <div data-slot="initiative-tasks-bar">
+                <h3 id="initiative-tasks-heading">Linked tasks</h3>
+                <Button
+                  id="initiative-link"
+                  variant="ghost"
+                  className="h-11 px-3"
+                  aria-expanded={isLinking}
+                  aria-controls="initiative-link-list"
+                  onClick={() => setIsLinking((linking) => !linking)}
+                >
+                  <Link2 aria-hidden="true" />
+                  <span>
+                    Link <span className="sr-only">existing tasks</span>
+                  </span>
+                </Button>
+                <Button variant="outline" className="h-11 border px-3.5" onClick={() => setAddOpen(true)}>
+                  <Plus aria-hidden="true" />
                   Add task
                 </Button>
               </div>
-              {row.tasks.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  No tasks linked yet. Add one, or link existing tasks below.
-                </p>
-              ) : (
-                STATUS_ORDER.map((status) => {
-                  const group = row.tasks.filter((t) => t.status === status);
-                  if (group.length === 0) return null;
-                  return (
-                    <div key={status} className="space-y-1">
-                      <h4 className="text-xs font-medium text-muted-foreground">
-                        {TASK_STATUS_LABELS[status]} ({group.length})
-                      </h4>
-                      <ul className="divide-y rounded-md border">
-                        {group.map((task) => (
-                          <li key={task.id} className="flex items-center justify-between gap-2 px-3 py-1.5">
-                            <span className="min-w-0 truncate text-sm">{task.title}</span>
-                            <span className="flex shrink-0 items-center gap-1">
-                              <span className="text-xs text-muted-foreground tabular-nums">
-                                {formatDuration(taskHours(task))}
-                              </span>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => unlink(task)}
-                                aria-label={`Unlink ${task.title}`}
-                              >
-                                <Link2Off className="w-4 h-4" aria-hidden="true" />
-                              </Button>
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  );
-                })
-              )}
-            </section>
 
-            <section aria-labelledby="initiative-link-heading" className="space-y-2">
-              <h3 id="initiative-link-heading" className="text-sm font-semibold">Link existing tasks</h3>
-              {linkCandidates.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  No unlinked open tasks in {row.project?.name ?? "this project"}.
-                </p>
+              {isLinking && (
+                <section id="initiative-link-list" aria-label="Link existing tasks" data-slot="initiative-link-list">
+                  {candidates.length === 0 ? (
+                    <p>No unlinked open tasks in {row.project?.name ?? "this project"}.</p>
+                  ) : (
+                    <ul data-slot="ruled-list">
+                      {candidates.map((task, i) => (
+                        <li key={task.id} data-slot="ruled-row">
+                          <StatusSign status={task.status} />
+                          <div data-part="task">
+                            <p data-part="title">{task.title}</p>
+                            <p data-part="note">
+                              {PLANNED_TASK_STATUS_LABELS[task.status]}
+                              {i < suggested.length && ", suggested because you worked on it during this initiative"}
+                            </p>
+                          </div>
+                          <Button
+                            id={`link-${task.id}`}
+                            variant="outline"
+                            className="h-11 border px-3.5"
+                            onClick={() => link(task, i)}
+                          >
+                            Link <span className="sr-only">{task.title}</span>
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              )}
+
+              {shown.length === 0 ? (
+                <p data-slot="initiative-empty">No tasks linked yet. Add one, or link one from your board.</p>
               ) : (
-                <ul className="divide-y rounded-md border">
-                  {linkCandidates.map(({ task, suggested: isSuggested }) => (
-                    <li key={task.id} className="flex items-center justify-between gap-2 px-3 py-1.5">
-                      <span className="min-w-0 text-sm">
-                        <span className="block truncate">{task.title}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {TASK_STATUS_LABELS[task.status]}
-                          {isSuggested && " · Suggested: worked on during this initiative"}
-                        </span>
-                      </span>
-                      <Button size="sm" variant="outline" onClick={() => link(task)} aria-label={`Link ${task.title}`}>
-                        <Link2 className="w-4 h-4 sm:mr-1" aria-hidden="true" />
-                        <span className="sr-only sm:not-sr-only">Link</span>
-                      </Button>
-                    </li>
-                  ))}
+                <ul data-slot="ruled-list" aria-label="Linked tasks">
+                  {shown.map((task, i) => {
+                    const ms = taskHours(task);
+                    return (
+                      <li key={task.id} data-slot="ruled-row">
+                        <StatusSign status={task.status} />
+                        <p data-part="title">
+                          {task.title}
+                          <span className="sr-only">, {PLANNED_TASK_STATUS_LABELS[task.status].toLowerCase()}</span>
+                        </p>
+                        {ms > 0 && <span data-part="hours">{formatDuration(ms)}</span>}
+                        <Button
+                          id={`unlink-${task.id}`}
+                          variant="ghost"
+                          size="icon"
+                          className="size-11"
+                          onClick={() => unlink(task, i)}
+                          aria-label={`Unlink ${task.title}`}
+                        >
+                          <Link2Off aria-hidden="true" />
+                        </Button>
+                      </li>
+                    );
+                  })}
                 </ul>
+              )}
+              {hiddenDone > 0 && (
+                <button
+                  type="button"
+                  data-slot="initiative-more"
+                  onClick={() => {
+                    setShowAllDone(true);
+                    focusNext(`unlink-${linked[shown.length].id}`);
+                  }}
+                >
+                  Show {hiddenDone} more done {hiddenDone === 1 ? "task" : "tasks"}
+                </button>
               )}
             </section>
             <p className="sr-only" aria-live="polite">{announcement}</p>
           </div>
-
-          <DialogFooter className="gap-2">
-            {onEdit && (
-              <Button variant="outline" onClick={() => onEdit(initiative)}>
-                <Pencil className="w-4 h-4 mr-1" aria-hidden="true" />
-                Edit initiative
-              </Button>
-            )}
-            <Button onClick={() => onOpenChange(false)}>Done</Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <PlannedTaskDialog
-        isOpen={addOpen}
-        onClose={() => setAddOpen(false)}
-        defaultInitiativeId={initiative.id}
-      />
+      <PlannedTaskDialog isOpen={addOpen} onClose={() => setAddOpen(false)} defaultInitiativeId={initiative.id} />
     </>
   );
 };

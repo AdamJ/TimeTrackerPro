@@ -112,6 +112,10 @@ export interface Initiative {
   updatedAt: string;
 }
 
+/** Not started unless it says otherwise. */
+export type NewInitiative = Omit<Initiative, "id" | "status" | "createdAt" | "updatedAt"> &
+  Partial<Pick<Initiative, "status">>;
+
 export interface TodoItem {
   id: string;
   text: string;
@@ -260,7 +264,7 @@ interface TimeTrackingContextType {
     startDate: Date,
     endDate: Date
   ) => InvoiceData;
-  adjustTaskTime: (taskId: string, startTime: Date, endTime?: Date) => void;
+  adjustTaskTime: (taskId: string, startTime: Date, endTime?: Date, updates?: Partial<Task>) => void;
 
   // Archive management
   updateArchivedDay: (dayId: string, updates: Partial<DayRecord>) => void;
@@ -294,7 +298,7 @@ interface TimeTrackingContextType {
 
   // Initiatives (planning view)
   initiatives: Initiative[];
-  addInitiative: (data: Omit<Initiative, "id" | "status" | "createdAt" | "updatedAt">) => Initiative;
+  addInitiative: (data: NewInitiative) => Initiative;
   updateInitiative: (id: string, updates: Partial<Initiative>) => Initiative | null;
   deleteInitiative: (id: string) => void;
   restoreDeletedInitiative: (initiative: Initiative) => void;
@@ -2061,7 +2065,9 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
   }, [changeCategories, saveInBackground]);
 
   // Time adjustment function (rounds to nearest 15 minutes)
-  const adjustTaskTime = useCallback((taskId: string, startTime: Date, endTime?: Date) => {
+  // `updates` are other changes made at the same time. They go in this one save:
+  // `updateTask` right before this would be undone, since both start from the same tasks.
+  const adjustTaskTime = useCallback((taskId: string, startTime: Date, endTime?: Date, updates?: Partial<Task>) => {
     const roundedStartTime = roundToNearest15Minutes(startTime);
     // An end time before the start (typed by the user, or produced by rounding)
     // collapses to a zero-length task rather than a negative one.
@@ -2073,6 +2079,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
       task.id === taskId
         ? {
             ...task,
+            ...updates,
             startTime: roundedStartTime,
             endTime: roundedEndTime,
             duration: roundedEndTime
@@ -2083,7 +2090,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     );
     // Update current task if it's the one being adjusted
     const updatedCurrentTask = currentTask?.id === taskId
-      ? { ...currentTask, startTime: roundedStartTime, endTime: roundedEndTime }
+      ? { ...currentTask, ...updates, startTime: roundedStartTime, endTime: roundedEndTime }
       : currentTask;
     // A day never starts after its own first task: moving a task earlier than
     // the day start pulls the day start with it. Moving it later leaves the
@@ -2238,12 +2245,12 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
 
   // === INITIATIVES (planning view) ===
 
-  const addInitiative = useCallback((data: Omit<Initiative, "id" | "status" | "createdAt" | "updatedAt">): Initiative => {
+  const addInitiative = useCallback((data: NewInitiative): Initiative => {
     const now = new Date().toISOString();
     const newInitiative: Initiative = {
+      status: "not_started",
       ...data,
       id: `initiative-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      status: "not_started",
       createdAt: now,
       updatedAt: now
     };

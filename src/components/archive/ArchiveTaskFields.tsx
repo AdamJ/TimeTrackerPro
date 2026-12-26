@@ -1,11 +1,11 @@
 import React, { useState } from "react";
-import { ChevronDown, ChevronRight, Trash2, Undo2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Copy, Trash2, Undo2 } from "lucide-react";
+import { MarkdownField } from "@/components/MarkdownField";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ResponsiveSelect, type ResponsiveSelectOption } from "@/components/ui/responsive-select";
 import { TimePicker } from "@/components/ui/scroll-time-picker";
-import { Textarea } from "@/components/ui/textarea";
 import type { Project, Task } from "@/contexts/TimeTrackingContext";
 import type { TaskCategory } from "@/config/categories";
 import { formatClock } from "@/utils/archiveUtils";
@@ -26,8 +26,11 @@ interface ArchiveTaskFieldsProps {
   isOpen?: boolean;
   onToggle: () => void;
   onChange: (changes: Partial<TaskDraft>) => void;
-  onRemove: () => void;
-  onPutBack: () => void;
+  /** Without it there is no Remove button. */
+  onRemove?: () => void;
+  onPutBack?: () => void;
+  /** Adds a Copy button. Only in Add past day, where every task is new, so none is marked as such. */
+  onCopy?: () => void;
 }
 
 const Blaze: React.FC<{ color?: string }> = ({ color }) =>
@@ -47,6 +50,7 @@ export const ArchiveTaskFields: React.FC<ArchiveTaskFieldsProps> = ({
   onChange,
   onRemove,
   onPutBack,
+  onCopy,
 }) => {
   const [showDescription, setShowDescription] = useState(false);
   const fieldId = (field: keyof TaskFields) => `archive-task-${draft.id}-${field}`;
@@ -75,7 +79,7 @@ export const ArchiveTaskFields: React.FC<ArchiveTaskFieldsProps> = ({
     );
   }
 
-  const state = !saved ? "New" : changes.length > 0 ? "Edited" : null;
+  const state = onCopy ? null : !saved ? "New" : changes.length > 0 ? "Edited" : null;
   const toggle = folds && (
     <button
       type="button"
@@ -216,29 +220,39 @@ export const ArchiveTaskFields: React.FC<ArchiveTaskFieldsProps> = ({
           )}
         </div>
         <div data-field="remove">
-          <Button
-            type="button"
-            id={`archive-remove-${draft.id}`}
-            variant="ghost"
-            className="h-11 min-w-11 px-3 text-destructive hover:text-destructive"
-            onClick={onRemove}
-          >
-            <Trash2 aria-hidden="true" />
-            <span data-part="label">
-              Remove <span className="sr-only">{name}</span>
-            </span>
-          </Button>
+          {onCopy && (
+            <Button type="button" variant="ghost" className="h-11 min-w-11 px-3" onClick={onCopy}>
+              <Copy aria-hidden="true" />
+              <span data-part="label">
+                Copy <span className="sr-only">{name}</span>
+              </span>
+            </Button>
+          )}
+          {onRemove && (
+            <Button
+              type="button"
+              id={`archive-remove-${draft.id}`}
+              variant="ghost"
+              className="h-11 min-w-11 px-3 text-destructive hover:text-destructive"
+              onClick={onRemove}
+            >
+              <Trash2 aria-hidden="true" />
+              <span data-part="label">
+                Remove <span className="sr-only">{name}</span>
+              </span>
+            </Button>
+          )}
         </div>
         {showDescription && (
           <div data-field="description" data-changed={isChanged("description")}>
-            <Label htmlFor={fieldId("description")}>Description</Label>
-            <Textarea
+            <MarkdownField
               id={fieldId("description")}
+              label="Description"
               rows={3}
               // Opened by the button above, so this is where the user is headed.
               autoFocus
               value={draft.description}
-              onChange={(e) => onChange({ description: e.target.value })}
+              onChange={(description) => onChange({ description })}
             />
           </div>
         )}

@@ -109,9 +109,18 @@ const TimeTrackerContent = () => {
               : `${activeTodoCount} ${activeTodoCount === 1 ? "to-do" : "to-dos"}`}
           </Button>
         </SheetTrigger>
-        <SheetContent>
-          <SheetHeader>
-            <SheetTitle>To-Do List</SheetTitle>
+        <SheetContent
+          data-slot="todo-sheet"
+          className="flex flex-col gap-0 overflow-hidden border-l-2 p-0 pt-0 pb-0 sm:max-w-[27.5rem]"
+          // Open without the keyboard on phones, so the whole list shows.
+          onOpenAutoFocus={(e) => {
+            if (!isMobile) return;
+            e.preventDefault();
+            document.getElementById("todo-panel")?.focus();
+          }}
+        >
+          <SheetHeader data-slot="todo-header" className="flex-row items-center space-y-0 text-left">
+            <SheetTitle className="text-2xl leading-[1.2] tracking-normal">To-do</SheetTitle>
             <SheetDescription className="sr-only">Things to do that aren't on your task board.</SheetDescription>
           </SheetHeader>
           <TaskTrackingPanel />

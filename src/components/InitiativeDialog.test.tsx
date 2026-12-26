@@ -29,17 +29,29 @@ const EXISTING_INITIATIVE = {
 describe("InitiativeDialog", () => {
   it("is a named, described modal dialog with a real form in add mode", () => {
     render(<InitiativeDialog open onOpenChange={() => {}} mode="add" projectId="proj-1" />);
-    const dialog = screen.getByRole("dialog", { name: "Add Initiative" });
+    const dialog = screen.getByRole("dialog", { name: "New initiative" });
     expect(dialog).toHaveAccessibleDescription(/goal and a deadline/i);
     expect(dialog.querySelector("form")).toHaveAttribute("novalidate");
-    expect(screen.getByLabelText(/^name/i)).toBeRequired();
-    expect(screen.getByRole("group", { name: "Deadline type" })).toBeInTheDocument();
+    expect(screen.getByLabelText(/initiative name/i)).toBeRequired();
+    expect(screen.getByRole("radiogroup", { name: "Due by" })).toBeInTheDocument();
   });
 
-  it("is titled Edit Initiative in edit mode", () => {
+  it("is titled Edit initiative in edit mode", () => {
     render(<InitiativeDialog open onOpenChange={() => {}} mode="edit" projectId="proj-1" initiative={EXISTING_INITIATIVE} />);
-    expect(screen.getByRole("dialog", { name: "Edit Initiative" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save Changes" })).toHaveAttribute("type", "submit");
+    expect(screen.getByRole("dialog", { name: "Edit initiative" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save initiative" })).toHaveAttribute("type", "submit");
+  });
+
+  it("saves the status chosen for a new initiative", async () => {
+    render(<InitiativeDialog open onOpenChange={() => {}} mode="add" projectId="proj-1" />);
+    fireEvent.change(screen.getByLabelText(/initiative name/i), { target: { value: "Under way" } });
+    fireEvent.click(screen.getByRole("combobox", { name: "Status" }));
+    fireEvent.click(await screen.findByRole("option", { name: "In progress" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add initiative" }));
+    await waitFor(() => {
+      expect(addInitiativeMock).toHaveBeenCalledWith(expect.objectContaining({ status: "in_progress" }));
+    });
+    addInitiativeMock.mockClear();
   });
 
   it("requires a name before submitting", async () => {
@@ -53,8 +65,8 @@ describe("InitiativeDialog", () => {
 
   it("rejects a date deadline before today when adding", async () => {
     render(<InitiativeDialog open onOpenChange={() => {}} mode="add" projectId="proj-1" />);
-    fireEvent.change(screen.getByLabelText(/^name/i), { target: { value: "Backdated" } });
-    fireEvent.change(screen.getByLabelText(/deadline date/i), { target: { value: "2000-01-01" } });
+    fireEvent.change(screen.getByLabelText(/initiative name/i), { target: { value: "Backdated" } });
+    fireEvent.change(screen.getByLabelText("Deadline"), { target: { value: "2000-01-01" } });
     fireEvent.click(screen.getByRole("button", { name: /add/i }));
     await waitFor(() => {
       expect(screen.getByText(/deadline must be on or after/i)).toBeInTheDocument();
@@ -64,8 +76,8 @@ describe("InitiativeDialog", () => {
 
   it("requires a deadline date when the deadline type is date", async () => {
     render(<InitiativeDialog open onOpenChange={() => {}} mode="add" projectId="proj-1" />);
-    fireEvent.change(screen.getByLabelText(/^name/i), { target: { value: "No deadline date" } });
-    fireEvent.change(screen.getByLabelText(/deadline date/i), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText(/initiative name/i), { target: { value: "No deadline date" } });
+    fireEvent.change(screen.getByLabelText("Deadline"), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: /add/i }));
     await waitFor(() => {
       expect(screen.getByText(/deadline date is required/i)).toBeInTheDocument();
@@ -75,9 +87,9 @@ describe("InitiativeDialog", () => {
 
   it("requires both a quarter and a year when the deadline type is quarter", async () => {
     render(<InitiativeDialog open onOpenChange={() => {}} mode="add" projectId="proj-1" />);
-    fireEvent.change(screen.getByLabelText(/^name/i), { target: { value: "Partial quarter" } });
-    fireEvent.click(screen.getByRole("button", { name: /^quarter$/i }));
-    fireEvent.change(screen.getByLabelText(/deadline year/i), { target: { value: "2027" } });
+    fireEvent.change(screen.getByLabelText(/initiative name/i), { target: { value: "Partial quarter" } });
+    fireEvent.click(screen.getByRole("radio", { name: "A quarter" }));
+    fireEvent.change(screen.getByLabelText("Year"), { target: { value: "2027" } });
     fireEvent.click(screen.getByRole("button", { name: /add/i }));
     await waitFor(() => {
       expect(screen.getByText(/choose a quarter and a year/i)).toBeInTheDocument();
@@ -87,9 +99,9 @@ describe("InitiativeDialog", () => {
 
   it("rejects a non-4-digit year for a quarter deadline", async () => {
     render(<InitiativeDialog open onOpenChange={() => {}} mode="add" projectId="proj-1" />);
-    fireEvent.change(screen.getByLabelText(/^name/i), { target: { value: "Two digit year" } });
-    fireEvent.click(screen.getByRole("button", { name: /^quarter$/i }));
-    fireEvent.change(screen.getByLabelText(/deadline year/i), { target: { value: "27" } });
+    fireEvent.change(screen.getByLabelText(/initiative name/i), { target: { value: "Two digit year" } });
+    fireEvent.click(screen.getByRole("radio", { name: "A quarter" }));
+    fireEvent.change(screen.getByLabelText("Year"), { target: { value: "27" } });
     fireEvent.click(screen.getByRole("button", { name: /add/i }));
     await waitFor(() => {
       expect(screen.getByText(/enter a 4-digit year/i)).toBeInTheDocument();
@@ -100,9 +112,9 @@ describe("InitiativeDialog", () => {
   it("submits a valid date-deadline initiative", async () => {
     const onOpenChange = vi.fn();
     render(<InitiativeDialog open onOpenChange={onOpenChange} mode="add" projectId="proj-1" />);
-    fireEvent.change(screen.getByLabelText(/^name/i), { target: { value: "Redesign onboarding" } });
+    fireEvent.change(screen.getByLabelText(/initiative name/i), { target: { value: "Redesign onboarding" } });
     fireEvent.change(screen.getByLabelText(/goal/i), { target: { value: "Cut drop-off" } });
-    fireEvent.change(screen.getByLabelText(/deadline date/i), { target: { value: "2099-12-15" } });
+    fireEvent.change(screen.getByLabelText("Deadline"), { target: { value: "2099-12-15" } });
     fireEvent.click(screen.getByRole("button", { name: /add/i }));
     await waitFor(() => {
       expect(addInitiativeMock).toHaveBeenCalledWith(expect.objectContaining({
@@ -114,14 +126,14 @@ describe("InitiativeDialog", () => {
 
   it("pre-fills the deadline date with today's local date in add mode", () => {
     render(<InitiativeDialog open onOpenChange={() => {}} mode="add" projectId="proj-1" />);
-    const input = screen.getByLabelText(/deadline date/i) as HTMLInputElement;
+    const input = screen.getByLabelText("Deadline") as HTMLInputElement;
     expect(input.value).toBe(toLocalDateString(new Date()));
   });
 
   it("pre-fills the quarter deadline year with the current year, leaving the quarter unset", () => {
     render(<InitiativeDialog open onOpenChange={() => {}} mode="add" projectId="proj-1" />);
-    fireEvent.click(screen.getByRole("button", { name: /^quarter$/i }));
-    const year = screen.getByLabelText(/deadline year/i) as HTMLInputElement;
+    fireEvent.click(screen.getByRole("radio", { name: "A quarter" }));
+    const year = screen.getByLabelText("Year") as HTMLInputElement;
     expect(year.value).toBe(String(new Date().getFullYear()));
   });
 
@@ -133,7 +145,7 @@ describe("InitiativeDialog", () => {
   it("submits with only a name when the pre-filled deadline date is accepted", async () => {
     addInitiativeMock.mockClear();
     render(<InitiativeDialog open onOpenChange={() => {}} mode="add" projectId="proj-1" />);
-    fireEvent.change(screen.getByLabelText(/^name/i), { target: { value: "Defaults only" } });
+    fireEvent.change(screen.getByLabelText(/initiative name/i), { target: { value: "Defaults only" } });
     fireEvent.click(screen.getByRole("button", { name: /add/i }));
     await waitFor(() => {
       expect(addInitiativeMock).toHaveBeenCalledWith(expect.objectContaining({
@@ -146,14 +158,14 @@ describe("InitiativeDialog", () => {
     render(
       <InitiativeDialog open onOpenChange={() => {}} mode="edit" projectId="proj-1" initiative={EXISTING_INITIATIVE} />
     );
-    expect((screen.getByLabelText(/deadline date/i) as HTMLInputElement).value).toBe("2099-01-01");
+    expect((screen.getByLabelText("Deadline") as HTMLInputElement).value).toBe("2099-01-01");
   });
 
   it("submits an optional start date alongside the deadline", async () => {
     render(<InitiativeDialog open onOpenChange={() => {}} mode="add" projectId="proj-1" />);
-    fireEvent.change(screen.getByLabelText(/^name/i), { target: { value: "With start" } });
+    fireEvent.change(screen.getByLabelText(/initiative name/i), { target: { value: "With start" } });
     fireEvent.change(screen.getByLabelText(/start date/i), { target: { value: "2099-11-01" } });
-    fireEvent.change(screen.getByLabelText(/deadline date/i), { target: { value: "2099-12-15" } });
+    fireEvent.change(screen.getByLabelText("Deadline"), { target: { value: "2099-12-15" } });
     fireEvent.click(screen.getByRole("button", { name: /add/i }));
     await waitFor(() => {
       expect(addInitiativeMock).toHaveBeenCalledWith(expect.objectContaining({
@@ -165,8 +177,8 @@ describe("InitiativeDialog", () => {
   it("leaves startDate undefined when the start date is left blank", async () => {
     addInitiativeMock.mockClear();
     render(<InitiativeDialog open onOpenChange={() => {}} mode="add" projectId="proj-1" />);
-    fireEvent.change(screen.getByLabelText(/^name/i), { target: { value: "No start" } });
-    fireEvent.change(screen.getByLabelText(/deadline date/i), { target: { value: "2099-12-15" } });
+    fireEvent.change(screen.getByLabelText(/initiative name/i), { target: { value: "No start" } });
+    fireEvent.change(screen.getByLabelText("Deadline"), { target: { value: "2099-12-15" } });
     fireEvent.click(screen.getByRole("button", { name: /add/i }));
     await waitFor(() => expect(addInitiativeMock).toHaveBeenCalled());
     expect(addInitiativeMock.mock.calls[0][0]).toEqual(expect.objectContaining({ startDate: undefined }));
@@ -175,9 +187,9 @@ describe("InitiativeDialog", () => {
   it("rejects a deadline before the start date", async () => {
     addInitiativeMock.mockClear();
     render(<InitiativeDialog open onOpenChange={() => {}} mode="add" projectId="proj-1" />);
-    fireEvent.change(screen.getByLabelText(/^name/i), { target: { value: "Inverted" } });
+    fireEvent.change(screen.getByLabelText(/initiative name/i), { target: { value: "Inverted" } });
     fireEvent.change(screen.getByLabelText(/start date/i), { target: { value: "2099-12-15" } });
-    fireEvent.change(screen.getByLabelText(/deadline date/i), { target: { value: "2099-11-01" } });
+    fireEvent.change(screen.getByLabelText("Deadline"), { target: { value: "2099-11-01" } });
     fireEvent.click(screen.getByRole("button", { name: /add/i }));
     await waitFor(() => {
       expect(screen.getByText(/deadline must be on or after the start date/i)).toBeInTheDocument();
@@ -188,9 +200,9 @@ describe("InitiativeDialog", () => {
   it("allows a backdated start and deadline, since an explicit start supersedes the creation floor", async () => {
     addInitiativeMock.mockClear();
     render(<InitiativeDialog open onOpenChange={() => {}} mode="add" projectId="proj-1" />);
-    fireEvent.change(screen.getByLabelText(/^name/i), { target: { value: "Past work" } });
+    fireEvent.change(screen.getByLabelText(/initiative name/i), { target: { value: "Past work" } });
     fireEvent.change(screen.getByLabelText(/start date/i), { target: { value: "2000-01-01" } });
-    fireEvent.change(screen.getByLabelText(/deadline date/i), { target: { value: "2000-02-01" } });
+    fireEvent.change(screen.getByLabelText("Deadline"), { target: { value: "2000-02-01" } });
     fireEvent.click(screen.getByRole("button", { name: /add/i }));
     await waitFor(() => {
       expect(addInitiativeMock).toHaveBeenCalledWith(expect.objectContaining({

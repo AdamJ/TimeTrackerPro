@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { TriangleAlert } from "lucide-react";
 import { DiscardDayButton } from "@/components/DiscardDayButton";
+import { FieldMessage } from "@/components/entity-form/FieldError";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -106,12 +106,7 @@ export const StaleDayDialog: React.FC = () => {
                     aria-describedby={error ? "stale-end-time-error" : undefined}
                   />
                 </div>
-                {error && (
-                  <p id="stale-end-time-error" data-slot="field-error" role="alert">
-                    <TriangleAlert aria-hidden="true" />
-                    {error}
-                  </p>
-                )}
+                <FieldMessage id="stale-end-time-error">{error}</FieldMessage>
               </div>
               <div data-slot="form-total" role="status">
                 <span>That makes</span>
