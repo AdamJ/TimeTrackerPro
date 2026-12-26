@@ -2,6 +2,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { LoadFailed } from "@/components/LoadFailed";
 import { PlanningRedirect } from "@/components/PlanningRedirect";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { OfflineProvider } from "@/contexts/OfflineContext";
@@ -38,7 +39,8 @@ const Initiatives = lazy(() => import("./pages/Initiatives"));
 
 // Loading fallback component
 const PageLoader = () => (
-  <div className="min-h-screen flex items-center justify-center">
+  <div role="status" className="min-h-screen flex items-center justify-center">
+    <span className="sr-only">Loading</span>
     <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-primary"></div>
   </div>
 )
@@ -53,7 +55,7 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
 
 const AppShell = () => {
   const { title, actions, badge, description } = usePageTitle();
-  const { forceSyncToDatabase } = useTimeTracking();
+  const { forceSyncToDatabase, loading, loadFailed } = useTimeTracking();
   const [showCommandPalette, setShowCommandPalette] = useState(false);
   const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
 
@@ -113,7 +115,8 @@ const AppShell = () => {
           </div>
         </header>
         <main id="main-content" tabIndex={-1}>
-          <Routes>
+          {/* Until the data is here, a page would show an empty day that can be started over the real one. */}
+          {loading ? <PageLoader /> : loadFailed ? <LoadFailed /> : <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/tasks" element={<TaskList />} />
             <Route path="/initiatives" element={<Initiatives />} />
@@ -133,7 +136,7 @@ const AppShell = () => {
             />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
-          </Routes>
+          </Routes>}
         </main>
       </SidebarInset>
       <MobileNav onOpenSearch={openCommandPalette} />

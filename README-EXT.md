@@ -276,7 +276,7 @@ Browser print shortcuts (Cmd/Ctrl+P) produce the same document, and the saved PD
 
 ### PWA Features
 
-**Offline Capability:** All features work without internet; data syncs automatically when the connection is restored.
+**Offline Capability:** Without an account, everything works without internet. Signed in, keep the app open if the connection drops, and your changes are saved when it returns. Opening the app signed in without a connection shows a message instead of your time, so nothing can be saved over it.
 
 **Mobile Optimized:** Bottom tab bar, 44×44 px minimum touch targets on touch devices (keyed to `pointer: coarse`, so tablets are included), safe-area support for notched devices, full-screen forms and dialogs that stay above the on-screen keyboard, a one-column Task Board with swipeable tabs, responsive layout, and a native OS picker (instead of an in-page popover) for dropdowns like category/project/client selection. See [Using Timetraked on a Phone](#using-timetraked-on-a-phone).
 

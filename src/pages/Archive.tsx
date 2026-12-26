@@ -51,6 +51,7 @@ const Archive: React.FC = () => {
     projects,
     categories,
     isDayStarted,
+    tasks,
     loading,
     restoreArchivedDay,
     deleteArchivedDay,
@@ -173,10 +174,10 @@ const Archive: React.FC = () => {
   );
   const requestReopen = useCallback(
     (day: DayRecord) => {
-      if (isDayStarted || day.notes) setConfirming({ action: "reopen", day });
+      if (isDayStarted || tasks.length > 0 || day.notes) setConfirming({ action: "reopen", day });
       else reopen(day);
     },
-    [isDayStarted, reopen]
+    [isDayStarted, tasks.length, reopen]
   );
   const requestDelete = useCallback((day: DayRecord) => setConfirming({ action: "delete", day }), []);
   const handleConfirm = () => {
@@ -353,7 +354,9 @@ const Archive: React.FC = () => {
                   ? `This removes ${countTasks(confirming.day.tasks.length)} and ${formatDuration(getDayStats(confirming.day, projectMap, categoryMap).totalMs)} of tracked time. You can undo it for a few seconds.`
                   : [
                     "The day moves back to the Dashboard so you can keep tracking.",
-                    isDayStarted && "It replaces the day you have open now, and that day's tasks are lost.",
+                    isDayStarted
+                      ? "It replaces the day you have open now, and that day's tasks are lost."
+                      : tasks.length > 0 && "It replaces the day you ended but haven't posted, and that day's tasks are lost.",
                     confirming.day.notes && "Its notes don't come along.",
                   ]
                     .filter(Boolean)

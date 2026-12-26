@@ -39,6 +39,8 @@ import {
 } from '@/services/localStorageService/guestMigration';
 import { useElectronBackup } from '@/hooks/useElectronBackup';
 import { isCurrentDayArchivedError } from '@/services/currentDayErrors';
+import { shouldRecoverLocalCurrentDay } from '@/services/currentDayRecovery';
+import { getCurrentDay as getLocalCurrentDay } from '@/services/localStorageService/currentDay';
 import type { CurrentDayData } from '@/services/dataService';
 
 export interface Task {
@@ -173,6 +175,9 @@ export interface InvoiceData {
 interface TimeTrackingContextType {
   // Loading state
   loading: boolean;
+  /** The data couldn't be read. What's in memory isn't the user's, so nothing is saved until a retry works. */
+  loadFailed: boolean;
+  retryLoad: () => void;
 
   // Current day state
   isDayStarted: boolean;
@@ -377,6 +382,15 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
   const [categories, setCategories] = useState<TaskCategory[]>([]);
   const [todoItems, setTodoItems] = useState<TodoItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const retryLoad = useCallback(() => setLoadAttempt(attempt => attempt + 1), []);
+  // The service whose data is in memory. While it isn't the current one (still
+  // loading, or the load failed), saving would replace real data with an empty day.
+  const loadedServiceRef = useRef<DataService | null>(null);
+  // The newest day handed to saveDay, and whether the last try to save it failed.
+  const lastDayRef = useRef<CurrentDayData>(EMPTY_CURRENT_DAY);
+  const isDayUnsavedRef = useRef(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [lastSyncTime, setLastSyncTime] = useState<Date | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
@@ -384,10 +398,6 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
   const [plannedTasks, setPlannedTasks] = useState<PlannedTask[]>([]);
   const [initiatives, setInitiatives] = useState<Initiative[]>([]);
 
-  // Debounce refs to manage timeouts
-  const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const currentTaskTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const lastSavedStateRef = useRef<string>(''); // Track last saved state to prevent duplicate saves
   const currentAuthStateRef = useRef<boolean>(false); // Track current auth state without triggering re-renders
 
   // Ref-based access to dataService for todo save effect (avoids adding dataService
@@ -496,7 +506,10 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
       todoLoadedRef.current = false;
       plannedLoadedRef.current = false;
       initiativesLoadedRef.current = false;
+      loadedServiceRef.current = null;
+      isDayUnsavedRef.current = false;
       setLoading(true);
+      setLoadFailed(false);
       const isRemovalReload = removalReloadServiceRef.current === dataService;
       if (isRemovalReload) {
         // Storage was just wiped. Drop everything the signed-out account left
@@ -522,13 +535,15 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
       }
       try {
         // Load current day
+        const showDay = (day: CurrentDayData | null) => {
+          if (!day) return;
+          setIsDayStarted(day.isDayStarted);
+          setDayStartTime(day.dayStartTime);
+          setTasks(day.tasks);
+          setCurrentTask(day.currentTask);
+        };
         const currentDay = await dataService.getCurrentDay();
-        if (currentDay) {
-          setIsDayStarted(currentDay.isDayStarted);
-          setDayStartTime(currentDay.dayStartTime);
-          setTasks(currentDay.tasks);
-          setCurrentTask(currentDay.currentTask);
-        }
+        showDay(currentDay);
 
         // Load archived days
         const archived = await dataService.getArchivedDays();
@@ -652,8 +667,14 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
         // the current-day crash copy, compared against the day read above.
         if (currentAuthStateRef.current && dataService) {
           const userId = userIdRef.current;
+          // A bigger day on this device is about to be uploaded. It has to be
+          // shown too: the next save deletes server tasks that aren't in memory.
+          const localDay = await getLocalCurrentDay();
+          const uploadsLocalDay = shouldRecoverLocalCurrentDay(localDay, currentDay);
+          let isUploaded: boolean;
           if (isGuestDataMigrated(userId)) {
             const recovered = await dataService.recoverLocalCurrentDay(currentDay);
+            isUploaded = recovered;
             if (!recovered) {
               toast({
                 title: "Data sync failed",
@@ -663,6 +684,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
             }
           } else {
             const migrated = await dataService.migrateFromLocalStorage();
+            isUploaded = migrated;
             if (migrated) {
               markGuestDataMigrated(userId);
             } else {
@@ -690,6 +712,15 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
               console.error('Error reloading initiatives after migration:', error);
             }
           }
+          if (uploadsLocalDay && isUploaded) {
+            showDay(await dataService.getCurrentDay());
+          } else if (uploadsLocalDay) {
+            // Still only on this device: show it as unsaved, so signing out
+            // tries again and asks before removing it.
+            showDay(localDay);
+            isDayUnsavedRef.current = true;
+            setHasUnsavedChanges(true);
+          }
         } else {
           // Guest mode: anything written now is new to the account, so the
           // next sign-in runs the full migration again.
@@ -700,11 +731,13 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
         todoLoadedRef.current = true;
         plannedLoadedRef.current = true;
         initiativesLoadedRef.current = true;
+        if (dataServiceRef.current === dataService) loadedServiceRef.current = dataService;
 
         // Only a clean guest-mode reload after "Remove" lets backups resume.
         if (isRemovalReload) resumeBackupsRef.current?.();
       } catch (error) {
         console.error('Error loading data:', error);
+        if (dataServiceRef.current === dataService) setLoadFailed(true);
         if (isRemovalReload) {
           // Backups stay paused (fail closed) until the app restarts.
           toast({
@@ -720,7 +753,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     };
 
     loadData();
-  }, [dataService]);
+  }, [dataService, loadAttempt]);
 
   // reconcileCurrentDay is defined further down; save paths above it reach it
   // through this ref.
@@ -744,42 +777,47 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     };
   }, [isDayStarted, dayStartTime, currentTask, tasks]);
 
-  // Save current day data when it changes (with stable reference)
-  const saveCurrentDay = useCallback(async () => {
-    if (!dataService) return;
+  // Every save of the open day goes through here. Resolves to false when it
+  // didn't reach storage, and never rejects. Signed in, a day that couldn't be
+  // saved is also written to this device, so closing the app doesn't lose it.
+  // `quiet` is for callers that report the failure themselves.
+  const saveDay = useCallback(async (day: CurrentDayData, { quiet = false } = {}): Promise<boolean> => {
+    const service = dataServiceRef.current;
+    if (!service || loadedServiceRef.current !== service) return false;
+    lastDayRef.current = day;
+    const updateLocalCopy = () => {
+      if (currentAuthStateRef.current && dataServiceRef.current === service) {
+        writeLocalCurrentDayCopy(lastDayRef.current);
+      }
+    };
 
     try {
-      setIsSyncing(true);
-      const state = latestStateRef.current;
-      await dataService.saveCurrentDay(state);
+      await service.saveCurrentDay(day);
       setLastSyncTime(new Date());
+      if (isDayUnsavedRef.current) {
+        isDayUnsavedRef.current = false;
+        updateLocalCopy();
+      }
+      return true;
     } catch (error) {
       if (isCurrentDayArchivedError(error)) {
-        void reconcileCurrentDayRef.current?.();
+        return (await reconcileCurrentDayRef.current?.()) === 'adopted-remote';
       }
       console.error('❌ Error saving current day:', error);
-    } finally {
-      setIsSyncing(false);
+      setHasUnsavedChanges(true);
+      updateLocalCopy();
+      if (!quiet && !isDayUnsavedRef.current) {
+        toast({
+          title: "Your day isn't saved yet",
+          description: "It couldn't be saved to your account. Keep the app open. Saving is tried again when you make a change or reconnect.",
+          variant: "destructive",
+          duration: 7000
+        });
+      }
+      isDayUnsavedRef.current = true;
+      return false;
     }
-  }, [dataService]);
-
-  // Create a stable save function that doesn't change reference frequently
-  const stableSaveCurrentDay = useCallback(async () => {
-    await saveCurrentDay();
-  }, [saveCurrentDay]);
-
-  // DISABLED: Automatic debounced saves for single-device usage
-  // Data will only be saved on:
-  // 1. Day end (postDay)
-  // 2. Manual sync (forceSyncToDatabase)
-  // 3. Window beforeunload (browser close)
-  // 4. Component unmount
-
-  // Manual save function for immediate saves (bypasses debouncing)
-  const saveImmediately = useCallback(async () => {
-    if (!dataService) return;
-    await stableSaveCurrentDay();
-  }, [dataService, stableSaveCurrentDay]);
+  }, []);
 
   // Electron-only disk backup, a separate failure domain from localStorage.
   // No-ops on web/PWA builds. Fires at the same critical-save points as the
@@ -835,6 +873,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
   }), [todoItems]);
 
   const handleQuitFlush = useCallback(async () => {
+    if (loadedServiceRef.current !== dataServiceRef.current) return;
     // Mirrors the existing beforeunload synchronous write, plus a final disk backup.
     try {
       localStorage.setItem(
@@ -856,7 +895,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
 
   // Manual sync function - saves ALL data types
   const forceSyncToDatabase = useCallback(async () => {
-    if (!dataService) {
+    if (!dataService || loadedServiceRef.current !== dataService) {
       return false;
     }
 
@@ -871,7 +910,11 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
       const afterProjects = (save: () => Promise<void>) => projectsSaved.then(save, save);
       const results = await Promise.allSettled([
         projectsSaved,
-        afterProjects(stableSaveCurrentDay),
+        afterProjects(async () => {
+          if (!(await saveDay(latestStateRef.current, { quiet: true }))) {
+            throw new Error("The open day wasn't saved");
+          }
+        }),
         afterProjects(() => dataService.saveArchivedDays(archivedDaysRef.current)),
         dataService.saveCategories(categoriesRef.current),
         dataService.saveTodos(todoItems),
@@ -898,7 +941,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     } finally {
       setIsSyncing(false);
     }
-  }, [dataService, stableSaveCurrentDay, todoItems, writeBackupDebounced, buildFullSnapshot]);
+  }, [dataService, saveDay, todoItems, writeBackupDebounced, buildFullSnapshot]);
 
   // Load current day data (for periodic sync)
   const loadCurrentDay = useCallback(async () => {
@@ -1019,7 +1062,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
   // after archiving, before React re-renders and re-registers this handler).
   useEffect(() => {
     const handleBeforeUnload = (_event: BeforeUnloadEvent) => {
-      if (!dataService) return;
+      if (!dataService || loadedServiceRef.current !== dataService) return;
       const state = latestStateRef.current;
       if (!state.isDayStarted && state.tasks.length === 0) return;
       // Async saves cannot be reliably awaited during beforeunload, so write the
@@ -1043,13 +1086,17 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
   // Sync to backend when coming back online
   useEffect(() => {
     const handleOnline = () => {
+      if (loadFailed) {
+        retryLoad();
+        return;
+      }
       if (!isAuthenticated) return;
       forceSyncToDatabase();
     };
 
     window.addEventListener('online', handleOnline);
     return () => window.removeEventListener('online', handleOnline);
-  }, [isAuthenticated, forceSyncToDatabase]);
+  }, [isAuthenticated, loadFailed, retryLoad, forceSyncToDatabase]);
 
   const looksStale =
     isDayStarted &&
@@ -1115,12 +1162,8 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     setDayStartTime(roundedTime);
     setHasUnsavedChanges(true);
 
-    if (dataService) {
-      dataService.saveCurrentDay({ isDayStarted: true, dayStartTime: roundedTime, currentTask: null, tasks })
-        .then(() => setLastSyncTime(new Date()))
-        .catch(error => console.error("❌ Error saving after starting day:", error));
-    }
-  }, [dataService, tasks]);
+    void saveDay({ isDayStarted: true, dayStartTime: roundedTime, currentTask: null, tasks });
+  }, [saveDay, tasks]);
 
   const endDay = useCallback((endDateTime?: Date) => {
     // Round the same way startDay rounds dayStartTime — otherwise the
@@ -1158,24 +1201,8 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     setIsDayStarted(false);
     setHasUnsavedChanges(true);
     // Save with freshly computed state to avoid reading from stale latestStateRef
-    if (dataService) {
-      dataService.saveCurrentDay({ isDayStarted: false, dayStartTime, currentTask: null, tasks: finalTasks })
-        .then(() => setLastSyncTime(new Date()))
-        .catch(error => {
-          if (isCurrentDayArchivedError(error)) {
-            void reconcileCurrentDay();
-            return;
-          }
-          console.error("❌ Error saving state after ending day:", error);
-          toast({
-            title: "Save Failed",
-            description: "Your day was ended but the data could not be saved. Please use Manual Sync to retry.",
-            variant: "destructive",
-            duration: 7000
-          });
-        });
-    }
-  }, [tasks, currentTask, dayStartTime, dataService, accumulatePlannedTaskTime, reconcileCurrentDay]);
+    void saveDay({ isDayStarted: false, dayStartTime, currentTask: null, tasks: finalTasks });
+  }, [tasks, currentTask, dayStartTime, saveDay, accumulatePlannedTaskTime]);
 
   // Discard only ever clears the open day on this device and, when the server
   // holds that same day, its current (un-archived) tasks. Archived tasks are
@@ -1199,16 +1226,8 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     latestStateRef.current = { ...EMPTY_CURRENT_DAY };
     writeLocalCurrentDayCopy(EMPTY_CURRENT_DAY);
     setHasUnsavedChanges(writeRemote);
-    const service = dataServiceRef.current;
-    if (service && writeRemote) {
-      try {
-        await service.saveCurrentDay({ ...EMPTY_CURRENT_DAY });
-        setHasUnsavedChanges(false);
-      } catch (error) {
-        console.error("❌ Error saving state after discarding day:", error);
-      }
-    }
-  }, [reconcileCurrentDay]);
+    if (writeRemote && (await saveDay({ ...EMPTY_CURRENT_DAY }))) setHasUnsavedChanges(false);
+  }, [reconcileCurrentDay, saveDay]);
 
   // `day` is passed explicitly (rather than read from state) so a caller can
   // start a day and its first task in the same tick without a stale closure
@@ -1257,13 +1276,9 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     setCurrentTask(newTask);
     setHasUnsavedChanges(true);
     // Save with freshly computed state to avoid reading from stale latestStateRef
-    if (dataService) {
-      dataService.saveCurrentDay({ isDayStarted: day.isDayStarted, dayStartTime: day.dayStartTime, currentTask: newTask, tasks: updatedTasks })
-        .then(() => setLastSyncTime(new Date()))
-        .catch(error => console.error("❌ Error saving after starting task:", error));
-    }
+    void saveDay({ isDayStarted: day.isDayStarted, dayStartTime: day.dayStartTime, currentTask: newTask, tasks: updatedTasks });
     return newTask.id;
-  }, [tasks, currentTask, dataService, accumulatePlannedTaskTime]);
+  }, [tasks, currentTask, saveDay, accumulatePlannedTaskTime]);
 
   const startNewTask = useCallback((
     title: string,
@@ -1283,12 +1298,8 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
       setCurrentTask(updatedCurrentTask ?? null);
     }
     setHasUnsavedChanges(true);
-    if (dataService) {
-      dataService.saveCurrentDay({ isDayStarted, dayStartTime, currentTask: updatedCurrentTask ?? null, tasks: updatedTasks })
-        .then(() => setLastSyncTime(new Date()))
-        .catch(error => console.error("❌ Error saving after updating task:", error));
-    }
-  }, [tasks, currentTask, dayStartTime, isDayStarted, dataService]);
+    void saveDay({ isDayStarted, dayStartTime, currentTask: updatedCurrentTask ?? null, tasks: updatedTasks });
+  }, [tasks, currentTask, dayStartTime, isDayStarted, saveDay]);
 
   const deleteTask = useCallback((taskId: string) => {
     const updatedTasks = tasks.filter(task => task.id !== taskId);
@@ -1298,12 +1309,8 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
       setCurrentTask(null);
     }
     setHasUnsavedChanges(true);
-    if (dataService) {
-      dataService.saveCurrentDay({ isDayStarted, dayStartTime, currentTask: updatedCurrentTask, tasks: updatedTasks })
-        .then(() => setLastSyncTime(new Date()))
-        .catch(error => console.error("❌ Error saving after deleting task:", error));
-    }
-  }, [tasks, currentTask, dayStartTime, isDayStarted, dataService]);
+    void saveDay({ isDayStarted, dayStartTime, currentTask: updatedCurrentTask, tasks: updatedTasks });
+  }, [tasks, currentTask, dayStartTime, isDayStarted, saveDay]);
 
   // Reopens a previously completed task as the current task (clears endTime/duration).
   // Used when the active task is deleted and the user chooses to resume the one before it.
@@ -1315,12 +1322,8 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     setTasks(updatedTasks);
     setCurrentTask(reopened);
     setHasUnsavedChanges(true);
-    if (dataService) {
-      dataService.saveCurrentDay({ isDayStarted, dayStartTime, currentTask: reopened, tasks: updatedTasks })
-        .then(() => setLastSyncTime(new Date()))
-        .catch(error => console.error("❌ Error saving after reopening task:", error));
-    }
-  }, [tasks, dayStartTime, isDayStarted, dataService]);
+    void saveDay({ isDayStarted, dayStartTime, currentTask: reopened, tasks: updatedTasks });
+  }, [tasks, dayStartTime, isDayStarted, saveDay]);
 
   const postDay = useCallback(async (notes?: string) => {
     if (!dayStartTime) return;
@@ -1340,13 +1343,17 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     );
     const carriedOverIds = new Set(carriedOverItems.map(item => item.id));
 
+    // The end time isn't stored with an ended day, so after a reload it comes from
+    // the last task. "Now" would be whenever the day happens to be posted.
+    const lastEnd = Math.max(...tasks.map(task => task.endTime?.getTime() ?? 0), 0);
+
     const dayRecord: DayRecord = {
       id: crypto.randomUUID(),
       date: dayStartTime.toDateString(),
       tasks: tasks,
       totalDuration: calcTotalDayDuration(tasks, currentTask, new Date()),
       startTime: dayStartTime,
-      endTime: dayEndTime ?? new Date(),
+      endTime: dayEndTime ?? (lastEnd > 0 ? new Date(lastEnd) : new Date()),
       notes
     };
 
@@ -1395,6 +1402,8 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
         // Drop the signed-in crash copy of the day just archived, so a later
         // load can't upload it again as an "unfinished day".
         writeLocalCurrentDayCopy(EMPTY_CURRENT_DAY);
+        lastDayRef.current = EMPTY_CURRENT_DAY;
+        isDayUnsavedRef.current = false;
 
         setHasUnsavedChanges(false);
 
@@ -1885,12 +1894,21 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
       tasks: dayToRestore.tasks
     };
     latestStateRef.current = restoredDay;
+    lastDayRef.current = restoredDay;
     writeLocalCurrentDayCopy(restoredDay);
+    const reportFailure = () =>
+      toast({
+        title: "Couldn't reopen the day",
+        description: "The change didn't reach your account, where the day is still archived. Reload the app to see it.",
+        variant: "destructive",
+        duration: 7000
+      });
     void (async () => {
       try {
         await service.deleteArchivedDay(dayId);
       } catch (error) {
         console.error('❌ Error removing the restored day from the archive:', error);
+        reportFailure();
         return;
       }
       try {
@@ -1900,6 +1918,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
         console.error('❌ Error saving the restored day:', error);
         try {
           await service.saveArchivedDays([dayToRestore]);
+          reportFailure();
         } catch (rollbackError) {
           console.error('❌ Error returning the day to the archive:', rollbackError);
         }
@@ -2043,16 +2062,12 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
       setDayStartTime(updatedDayStartTime);
     }
     setHasUnsavedChanges(true);
-    if (dataService) {
-      dataService.saveCurrentDay({ isDayStarted, dayStartTime: updatedDayStartTime, currentTask: updatedCurrentTask, tasks: updatedTasks })
-        .then(() => setLastSyncTime(new Date()))
-        .catch(error => console.error("❌ Error saving after adjusting task time:", error));
-    }
+    void saveDay({ isDayStarted, dayStartTime: updatedDayStartTime, currentTask: updatedCurrentTask, tasks: updatedTasks });
     if (roundedEndTime) {
       const updatedTask = updatedTasks.find(t => t.id === taskId);
       if (updatedTask) accumulatePlannedTaskTime(taskId, updatedTask.duration);
     }
-  }, [tasks, currentTask, dayStartTime, isDayStarted, dataService, accumulatePlannedTaskTime]);
+  }, [tasks, currentTask, dayStartTime, isDayStarted, saveDay, accumulatePlannedTaskTime]);
 
   const getTotalHoursForPeriod = useCallback((startDate: Date, endDate: Date): number =>
     calcTotalHoursForPeriod(archivedDays, startDate, endDate), [archivedDays]);
@@ -2268,16 +2283,14 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     setTasks(updatedTasks);
     setCurrentTask(null);
     setHasUnsavedChanges(true);
-    if (dataServiceRef.current) {
-      void dataServiceRef.current.saveCurrentDay({
-        isDayStarted: latestStateRef.current.isDayStarted,
-        dayStartTime: latestStateRef.current.dayStartTime,
-        currentTask: null,
-        tasks: updatedTasks
-      });
-    }
+    void saveDay({
+      isDayStarted: latestStateRef.current.isDayStarted,
+      dayStartTime: latestStateRef.current.dayStartTime,
+      currentTask: null,
+      tasks: updatedTasks
+    });
     accumulatePlannedTaskTime(activeTask.id, duration);
-  }, [accumulatePlannedTaskTime]);
+  }, [accumulatePlannedTaskTime, saveDay]);
 
   // Tasks the change would leave as they are are skipped, so they are neither
   // saved nor given a new updatedAt.
@@ -2434,6 +2447,8 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const contextValue = useMemo<TimeTrackingContextType>(() => ({
     loading,
+    loadFailed,
+    retryLoad,
     isDayStarted,
     isDayStale,
     dayStartTime,
@@ -2513,6 +2528,8 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     getNonBillableHoursForDay
   }), [
     loading,
+    loadFailed,
+    retryLoad,
     isDayStarted,
     isDayStale,
     dayStartTime,
