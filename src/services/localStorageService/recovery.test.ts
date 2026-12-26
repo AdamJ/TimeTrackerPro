@@ -249,6 +249,16 @@ describe("restoreFullSnapshot", () => {
 		});
 	});
 
+	it("brings back initiatives, and leaves them alone when an older backup has none", () => {
+		restoreFullSnapshot({ initiatives: [{ id: "i1" }] });
+		restoreFullSnapshot({ projects: [] });
+
+		expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.INITIATIVES)!).data).toEqual([{ id: "i1" }]);
+		expect(summarizeCurrentLocalStorageState().initiatives).toBe(1);
+		expect(summarizeFullSnapshot({ initiatives: [{}] }).initiatives).toBe(1);
+		expect(summarizeFullSnapshot({}).initiatives).toBeUndefined();
+	});
+
 	it("does not touch the current-day key when the snapshot has none", () => {
 		restoreFullSnapshot({ projects: [] });
 

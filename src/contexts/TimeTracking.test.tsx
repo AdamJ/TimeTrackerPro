@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { afterEach, describe, it, expect, beforeEach, vi } from "vitest";
 import { renderHook, act, waitFor } from "@testing-library/react";
 import { TimeTrackingProvider } from "./TimeTrackingContext";
 import type { Project, DayRecord, PlannedTask, Initiative } from "./TimeTrackingContext";
@@ -1531,6 +1531,38 @@ describe("TimeTrackingContext", () => {
         expect(restored?.name).toBe("Delete And Restore Me");
       });
     });
+  });
+
+  describe("Desktop backups", () => {
+    afterEach(() => {
+      delete (window as { electronAPI?: unknown }).electronAPI;
+    });
+
+    it("include initiatives, both on a save and after posting a day", async () => {
+      const writeBackup = vi.fn().mockResolvedValue({ ok: true });
+      window.electronAPI = { writeBackup, requestFlushBeforeQuit: vi.fn() } as unknown as Window["electronAPI"];
+      localStorage.setItem(
+        "timetracker_initiatives",
+        JSON.stringify({ data: [{ id: "i1", projectId: "p1", name: "Beta", status: "in_progress" }], _v: 1 }),
+      );
+      const { result } = renderHook(() => useTimeTracking(), { wrapper });
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      expect(result.current.initiatives).toHaveLength(1);
+      const lastBackup = () => JSON.parse(writeBackup.mock.lastCall![0]);
+
+      await act(() => result.current.forceSyncToDatabase());
+      await waitFor(() => expect(writeBackup).toHaveBeenCalled(), { timeout: 5000 });
+      expect(lastBackup().initiatives).toHaveLength(1);
+
+      writeBackup.mockClear();
+      act(() => result.current.startDay());
+      act(() => result.current.startNewTask("Work"));
+      act(() => result.current.endDay());
+      await act(async () => result.current.postDay());
+      await waitFor(() => expect(writeBackup).toHaveBeenCalled(), { timeout: 5000 });
+      expect(lastBackup().archivedDays).toHaveLength(1);
+      expect(lastBackup().initiatives).toHaveLength(1);
+    }, 15000);
   });
 
   describe("discardDay", () => {

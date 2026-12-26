@@ -25,6 +25,8 @@ export default defineConfig({
       manifest: false,
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg,webp,woff,woff2}"],
+        // Only browsers and app stores use these, never the app: about 7 MB.
+        globIgnores: ["screenshots/**", "icons/**", "icon.png"],
         cleanupOutdatedCaches: true
         // No runtimeCaching for Supabase: caching authenticated API responses
         // left account data on disk after sign-out. The app keeps its own

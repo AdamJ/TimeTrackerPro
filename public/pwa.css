@@ -58,21 +58,6 @@ button,
   }
 }
 
-/* Standalone mode specific styles (when app is installed) */
-@media (display-mode: standalone) {
-  /* Add subtle indication that app is installed */
-  body::before {
-    content: '';
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 2px;
-    background: linear-gradient(90deg, #3b82f6, #8b5cf6);
-    z-index: 9999;
-  }
-}
-
 /* Prevent pull-to-refresh on non-iOS browsers */
 body {
   overscroll-behavior-y: contain;

@@ -18,14 +18,14 @@ export const DEFAULT_PROJECTS: ProjectCategory[] = [
     name: 'Product and Design',
     client: 'CAS',
     hourlyRate: 100,
-    color: '#3B82F6',
+    color: '#02659c',
     isBillable: true
   },
   {
     name: 'Personal',
     client: 'AJ',
     hourlyRate: 100,
-    color: '#8B5CF6',
+    color: '#5a4fa3',
     isBillable: false
   }
 ];

@@ -907,7 +907,8 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     archivedDays: archivedDaysRef.current,
     todoItems,
     plannedTasks: plannedTasksRef.current,
-    clients: clientsRef.current
+    clients: clientsRef.current,
+    initiatives: initiativesRef.current
   }), [todoItems]);
 
   const handleQuitFlush = useCallback(async () => {
@@ -1460,7 +1461,8 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
           archivedDays: [...archivedDays, dayRecord],
           todoItems: updatedTodos,
           plannedTasks: plannedTasksRef.current,
-          clients: clientsRef.current
+          clients: clientsRef.current,
+          initiatives: initiativesRef.current
         });
 
         // Show success notification to user
