@@ -9,13 +9,13 @@ describe("DiscardDayButton", () => {
     const user = userEvent.setup();
     render(<DiscardDayButton taskCount={2} trackedMs={5_220_000} onDiscard={onDiscard} />);
 
-    await user.click(screen.getByRole("button", { name: "Discard Day" }));
+    await user.click(screen.getByRole("button", { name: "Discard day" }));
     expect(screen.getByRole("alertdialog")).toHaveTextContent("deletes 2 tasks and 1h 27m");
-    await user.click(screen.getByRole("button", { name: "Keep day" }));
+    await user.click(screen.getByRole("button", { name: "Keep the day" }));
     expect(onDiscard).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Discard Day" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Discard day" })).toHaveFocus();
 
-    await user.click(screen.getByRole("button", { name: "Discard Day" }));
+    await user.click(screen.getByRole("button", { name: "Discard day" }));
     await user.click(screen.getByRole("button", { name: "Discard day" }));
     expect(onDiscard).toHaveBeenCalledOnce();
   });
@@ -24,7 +24,7 @@ describe("DiscardDayButton", () => {
     const onDiscard = vi.fn();
     const user = userEvent.setup();
     render(<DiscardDayButton taskCount={0} trackedMs={0} onDiscard={onDiscard} />);
-    await user.click(screen.getByRole("button", { name: "Discard Day" }));
+    await user.click(screen.getByRole("button", { name: "Discard day" }));
     expect(onDiscard).toHaveBeenCalledOnce();
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });

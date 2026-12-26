@@ -1,5 +1,6 @@
 import React from "react";
 import {
+  DAY_PHONE_MAP,
   DESKTOP_MAP,
   FORM_MAP,
   FORM_PHONE_MAP,
@@ -39,13 +40,20 @@ interface TrailMapProps {
 interface MapDrawingProps extends TrailMapProps {
   map: TrailMapShape;
   size: "wide" | "narrow";
-  /** End the trail on a plus sign (the task about to start) instead of the running task's marker. */
-  next?: boolean;
+  /**
+   * Where the trail stands: `running` ends on the running task's marker, `next` on a plus sign
+   * for the task about to start, `ahead` waits at the trailhead with a flag at the peak, and
+   * `done` has reached the flag.
+   */
+  end?: TrailEnd;
 }
 
-const MapDrawing = ({ map, size, starts, now, next }: MapDrawingProps) => {
+type TrailEnd = "running" | "next" | "ahead" | "done";
+
+const MapDrawing = ({ map, size, starts, now, end = "running" }: MapDrawingProps) => {
   const stops = placeTrailStops(starts, now, map.route);
-  const marker = pointOnRoute(map.route, 1);
+  const peak = pointOnRoute(map.route, 1);
+  const marker = end === "ahead" ? pointOnRoute(map.route, 0) : peak;
   return (
     <svg
       data-slot="trail-map"
@@ -59,11 +67,19 @@ const MapDrawing = ({ map, size, starts, now, next }: MapDrawingProps) => {
       {stops.map((stop, i) => (
         <circle key={i} data-slot="trail-stop" cx={stop.x} cy={stop.y} r={6} />
       ))}
-      <circle data-slot="trail-marker" cx={marker.x} cy={marker.y} r={next ? 15 : 13} />
-      {next ? (
+      {(end === "ahead" || end === "done") && (
+        <g data-slot="trail-flag" data-reached={end === "done" ? "" : undefined}>
+          <path data-part="pole" d={`M${peak.x} ${peak.y + 4}v-34`} />
+          <path data-part="flag" d={`M${peak.x} ${peak.y - 31}h23l-6 8 6 8h-23z`} />
+        </g>
+      )}
+      {end !== "done" && (
+        <circle data-slot="trail-marker" cx={marker.x} cy={marker.y} r={end === "next" ? 15 : 13} />
+      )}
+      {end === "next" ? (
         <path data-slot="trail-marker-plus" d={`M${marker.x} ${marker.y - 6}v12M${marker.x - 6} ${marker.y}h12`} />
       ) : (
-        <circle data-slot="trail-marker-dot" cx={marker.x} cy={marker.y} r={6} />
+        end !== "done" && <circle data-slot="trail-marker-dot" cx={marker.x} cy={marker.y} r={6} />
       )}
     </svg>
   );
@@ -74,18 +90,18 @@ const MapDrawing = ({ map, size, starts, now, next }: MapDrawingProps) => {
  * Decorative, so it is hidden from screen readers. Both sizes are rendered and
  * `today.css` shows the one that fits the card, not the window.
  */
-export const TrailMap: React.FC<TrailMapProps> = (props) => (
+export const TrailMap: React.FC<TrailMapProps & { end?: TrailEnd }> = (props) => (
   <>
     <MapDrawing map={DESKTOP_MAP} size="wide" {...props} />
-    <MapDrawing map={PHONE_MAP} size="narrow" {...props} />
+    <MapDrawing map={props.end ? DAY_PHONE_MAP : PHONE_MAP} size="narrow" {...props} />
   </>
 );
 
 /** The same trail for the top of a form dialog, ending on the task about to start. Shown by width in `form-dialog.css`. */
 export const NextStopMap: React.FC<TrailMapProps> = (props) => (
   <>
-    <MapDrawing map={FORM_MAP} size="wide" next {...props} />
-    <MapDrawing map={FORM_PHONE_MAP} size="narrow" next {...props} />
+    <MapDrawing map={FORM_MAP} size="wide" end="next" {...props} />
+    <MapDrawing map={FORM_PHONE_MAP} size="narrow" end="next" {...props} />
   </>
 );
 

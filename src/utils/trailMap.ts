@@ -45,6 +45,12 @@ export const PHONE_MAP: TrailMapShape = {
   route: [p(334, 178), p(262, 190), p(330, 120), p(284, 86)],
 };
 
+/** The phone map with a shorter trail, for a day that hasn't started or is done: its trailhead has to show. */
+export const DAY_PHONE_MAP: TrailMapShape = {
+  ...PHONE_MAP,
+  route: [p(328, 150), p(262, 158), p(330, 112), p(284, 86)],
+};
+
 /** The same hills, cropped for the top of a form dialog. */
 export const FORM_MAP: TrailMapShape = {
   width: 596,

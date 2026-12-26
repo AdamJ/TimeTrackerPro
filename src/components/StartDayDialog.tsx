@@ -1,17 +1,11 @@
-import React, { useState, useEffect } from 'react';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { TimePicker } from '@/components/ui/scroll-time-picker';
-import { Calendar, Clock } from 'lucide-react';
+import React, { useEffect, useState } from "react";
+import { TriangleAlert } from "lucide-react";
+import { FormDialog } from "@/components/FormDialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { TimePicker } from "@/components/ui/scroll-time-picker";
+import { parseLocalDate, toLocalDateString } from "@/utils/initiativeUtils";
+import { formatTimeForInput, roundToNearest15Minutes } from "@/utils/timeUtil";
 
 interface StartDayDialogProps {
   isOpen: boolean;
@@ -19,98 +13,79 @@ interface StartDayDialogProps {
   onStartDay: (date: Date) => void;
 }
 
-// Helper functions
-function formatDateForInput(date: Date): string {
-  const year = date.getFullYear();
-  const month = (date.getMonth() + 1).toString().padStart(2, '0');
-  const day = date.getDate().toString().padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
+/** Starts the day at a time other than now. */
+export const StartDayDialog: React.FC<StartDayDialogProps> = ({ isOpen, onClose, onStartDay }) => {
+  const [date, setDate] = useState("");
+  const [time, setTime] = useState("");
+  const [error, setError] = useState("");
+  // Just before midnight, "now" rounds to tomorrow.
+  const latestDate = toLocalDateString(roundToNearest15Minutes(new Date()));
 
-function formatTimeForInput(date: Date): string {
-  const hours = date.getHours().toString().padStart(2, '0');
-  const minutes = date.getMinutes().toString().padStart(2, '0');
-  return `${hours}:${minutes}`;
-}
-
-export const StartDayDialog: React.FC<StartDayDialogProps> = ({
-  isOpen,
-  onClose,
-  onStartDay
-}) => {
-  const now = new Date();
-  const [selectedDate, setSelectedDate] = useState(formatDateForInput(now));
-  const [selectedTime, setSelectedTime] = useState(formatTimeForInput(now));
-
-  // Reset to current date/time when dialog opens
   useEffect(() => {
-    if (isOpen) {
-      const now = new Date();
-      setSelectedDate(formatDateForInput(now));
-      setSelectedTime(formatTimeForInput(now));
-    }
+    if (!isOpen) return;
+    const now = roundToNearest15Minutes(new Date());
+    setDate(toLocalDateString(now));
+    setTime(formatTimeForInput(now));
+    setError("");
   }, [isOpen]);
 
-  const handleStartDay = () => {
-    // Parse the selected date and time
-    const [year, month, day] = selectedDate.split('-').map(Number);
-    const [hours, minutes] = selectedTime.split(':').map(Number);
-
-    const startDateTime = new Date(year, month - 1, day, hours, minutes, 0, 0);
-    onStartDay(startDateTime);
+  const handleSubmit = () => {
+    if (!date || date > latestDate) {
+      setError(date ? "Pick today or an earlier day" : "Pick a day");
+      document.getElementById("start-day-date")?.focus();
+      return;
+    }
+    const [hours, minutes] = time.split(":").map(Number);
+    const start = parseLocalDate(date);
+    start.setHours(hours, minutes, 0, 0);
+    onStartDay(start);
     onClose();
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="md:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center space-x-2">
-            <Calendar aria-hidden="true" className="w-5 h-5 text-primary" />
-            <span>Start Your Work Day</span>
-          </DialogTitle>
-          <DialogDescription>
-            Choose the date and time when you started working today.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-4 py-4">
-          <div>
-            <Label htmlFor="start-day-date">Date</Label>
+    <FormDialog
+      open={isOpen}
+      onClose={onClose}
+      title="Start your day"
+      description="Pick the day and time you started working."
+      submitLabel="Start day"
+      titleBar
+      onSubmit={handleSubmit}
+    >
+      <div data-slot="entity-pair">
+        <div data-slot="entity-field">
+          <Label htmlFor="start-day-date">Day</Label>
+          <div data-slot="entity-input">
             <Input
               id="start-day-date"
               type="date"
-              value={selectedDate}
-              onChange={e => setSelectedDate(e.target.value)}
-              className="w-full"
-              autoFocus
+              max={latestDate}
+              value={date}
+              onChange={(e) => {
+                setDate(e.target.value);
+                setError("");
+              }}
+              aria-invalid={!!error}
+              aria-describedby={error ? "start-day-date-error" : undefined}
             />
           </div>
-
-          <div>
-            <Label htmlFor="start-time">Start Time</Label>
-            <TimePicker
-              id="start-time"
-              value={selectedTime}
-              onValueChange={setSelectedTime}
-              aria-label="Select start time for your work day"
-            />
+          {error && (
+            <p id="start-day-date-error" data-slot="field-error" role="alert">
+              <TriangleAlert aria-hidden="true" />
+              {error}
+            </p>
+          )}
+        </div>
+        <div data-slot="entity-field">
+          <Label htmlFor="start-day-time">Start time</Label>
+          <div data-slot="entity-input">
+            <TimePicker id="start-day-time" value={time} onValueChange={setTime} />
           </div>
         </div>
-
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            variant="default"
-            onClick={handleStartDay}
-          >
-            <Clock aria-hidden="true" className="w-4 h-4 mr-2" />
-            Start Day
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        Already been working? Pick when you began, then add what you did.
+      </p>
+    </FormDialog>
   );
 };

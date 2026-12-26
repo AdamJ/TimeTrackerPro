@@ -96,7 +96,7 @@ await saveDay(state); // Sync to backend; false when it didn't get there
 ### Time Tracking Flow
 
 ```md
-1. User starts day (via StartDayDialog)
+1. User starts day (one press on the Dashboard, or StartDayDialog for another time)
    ↓
 2. TimeTrackingContext updates state
    ↓

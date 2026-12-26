@@ -35,7 +35,7 @@ export const DiscardDayButton: React.FC<DiscardDayButtonProps> = ({
       onClick={taskCount === 0 ? onDiscard : undefined}
       className={cn("border-destructive text-destructive hover:bg-destructive/10 hover:text-destructive", className)}
     >
-      Discard Day
+      Discard day
     </Button>
   );
   if (taskCount === 0) return button;
@@ -51,7 +51,7 @@ export const DiscardDayButton: React.FC<DiscardDayButtonProps> = ({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Keep day</AlertDialogCancel>
+          <AlertDialogCancel>Keep the day</AlertDialogCancel>
           <AlertDialogAction variant="destructive" onClick={onDiscard}>
             Discard day
           </AlertDialogAction>
