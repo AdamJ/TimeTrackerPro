@@ -20,6 +20,8 @@ export const MarkdownDisplay: React.FC<MarkdownDisplayProps> = React.memo(({ con
               {children}
             </a>
           ),
+          // Checklist boxes. The item's text comes right after, so the name only says what a tick means.
+          input: ({ checked }) => <input type="checkbox" checked={!!checked} disabled readOnly aria-label="Done" />,
           code: ({ className, children }) => {
             // react-markdown 10 no longer passes an `inline` prop; fenced
             // blocks arrive with a `language-*` class, inline code without.

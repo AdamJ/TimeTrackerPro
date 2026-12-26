@@ -213,6 +213,10 @@ export const TaskTable: React.FC<TaskTableProps> = ({
                         {renderTitle(task, openEdit)}
                         {/* Stands in for the Category column when the table is narrow. */}
                         <div data-slot="task-category-inline">{renderCategory(task)}</div>
+                        {/* And for Project and client when it is narrower still. */}
+                        <div data-slot="task-project-inline">
+                          {[task.project, task.client && clientLabel(task)].filter(Boolean).join(", ")}
+                        </div>
                       </TableCell>
                       <TableCell>{renderStatus(task)}</TableCell>
                       <TableCell>

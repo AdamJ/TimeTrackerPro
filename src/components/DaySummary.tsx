@@ -26,13 +26,12 @@ export const DaySummary: React.FC<DaySummaryProps> = ({
         <CardHeader>
           <CardTitle className="flex items-center space-x-2">
             <Calendar aria-hidden="true" className="w-5 h-5 text-chart-2" />
-            <span>Day Complete!</span>
+            <span>{formatDate(dayStartTime)}</span>
           </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
             <div className="text-sm text-muted-foreground">
-              <p>{formatDate(dayStartTime)}</p>
               <p>Started at {formatTime(dayStartTime)}</p>
             </div>
 

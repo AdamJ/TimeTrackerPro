@@ -249,6 +249,7 @@ export const InitiativeDialog: React.FC<InitiativeDialogProps> = ({
         submitLabel={mode === "add" ? "Add Initiative" : "Save Changes"}
         isSubmitting={isSaving}
         onSubmit={form.handleSubmit(onSubmit)}
+        titleBar
         secondaryAction={
           mode === "edit" ? (
             <Button
