@@ -31,7 +31,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 - When fixing a bug, add a regression test as part of the same change.
 - Verify version alignment between related dev tools (e.g., vitest + @vitest/coverage) when test errors appear.
 
-### Test File Inventory (~976 JS/TS tests across 89 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
+### Test File Inventory (~980 JS/TS tests across 91 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
 
 | File | Coverage |
 |---|---|
@@ -96,6 +96,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 | `src/hooks/useTaskBoardView.test.ts` | Default sort, `doneRange` default/persist/invalid fallback, legacy `priority` sort migration, batched filter updates, persisted active status tab with invalid-value fallback, persisted `groupBy` (none/initiative), persisted `hiddenBadges` with unknown values dropped |
 | `src/components/BulkEditTasksDialog.test.tsx` | Bulk edit: active clients/projects only, nothing-chosen error, client-only change and field-level Undo, project brings its client and unlinks other projects' initiatives, picked client wins |
 | `src/components/KanbanColumn.test.tsx` | "Show N hidden tasks" button only when tasks are hidden, "Add task" in every column opens the new-task dialog with that column's status, labelled sections when `groups` is given |
+| `src/components/StaleDayDialog.test.tsx`, `src/pages/NotFound.test.tsx` | Unfinished Work Day has no Close button and ignores Escape; Page not found has one named heading |
 | `src/pages/Archive.test.tsx` | Archive page: latest month and its totals, days opening and closing, category filter, editing from a task, Saved status (and when the day moved out of view), delete and reopen confirmations, going to an added past day, printing every day in full, empty state |
 | `src/components/archive/FoldedText.test.tsx` | Short text shown whole, long text folding with Show more / Show less, opening when a link inside gets focus, measured again when the width changes |
 | `src/components/archive/ArchiveEditor.test.tsx` | Day editor: every edit saved in one call, change count, "changed from" text, Put back, missing title and end-before-start errors with focus on the field, failed save kept and retried, locked while saving, Discard with Undo, prompt before closing, folded tasks on phones |
@@ -206,6 +207,7 @@ export const MyComponent = () => {
 - **Dialogs are full screen on phones.** Every `DialogContent`/`AlertDialogContent` fills the screen below `md` and is a centered modal from `md` up (`ui/full-screen-panel.tsx`); put desktop sizing on `md:`-prefixed classes, and pass `fullScreenOnMobile={false}` only to opt out.
 - **Forms are dialogs, never Sheets.** Build create/edit forms on `FormDialog` (modal + `noValidate` `<form>` + pinned Cancel/submit + `isSubmitting` + optional `secondaryAction`). Do not write your own footer; for react-hook-form pass `onSubmit={form.handleSubmit(fn)}`. `ui/sheet.tsx` is only for the Dashboard's to-do list.
 - **Taps must not lose their target.** Never let an error message or other content appear between press and release of a submit button; `FormDialog` prevents `mousedown` on its buttons so blur validation cannot shift the layout. Keep the submit button enabled and show errors (do not disable it to block validation).
+- **One `<main>`.** `ui/sidebar`'s `SidebarInset` is the page's main landmark, so `#main-content` in `App.tsx` is a plain `div`. Give every page a `PageLayout` `title`: it is the page's only `<h1>`.
 - **Touch targets key off the input device.** Use `@media (pointer: coarse)` (CSS) or the `pointer-coarse:` variant (Tailwind), never a viewport max-width, for 44px minimums. `public/pwa.css` is unlayered and beats Tailwind utilities, so size textareas with `rows`, not `min-h-*`.
 - **Icon-only on small screens still needs a name.** Use `<span className="sr-only sm:not-sr-only">Label</span>`, never `hidden sm:block`.
 - **Safe areas and the bottom nav.** Fixed or overlay UI pads with `env(safe-area-inset-*)` and sits above `MobileNav` with `bottom-[calc(var(--mobile-nav-clearance)+env(safe-area-inset-bottom,0px))]`, which grows when the running task shows.

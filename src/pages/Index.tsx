@@ -162,15 +162,14 @@ const TimeTrackerContent = () => {
     () => (
       <Sheet>
         <SheetTrigger asChild>
-          <Button variant="ghost" size="sm">
-            <FileCheck className="w-4 h-4" />
-            {/* <span className="hidden md:block">To-Do List</span> */}
+          <Button variant="ghost" size="sm" aria-label="To-do list">
+            <FileCheck aria-hidden="true" className="w-4 h-4" />
           </Button>
         </SheetTrigger>
         <SheetContent>
           <SheetHeader>
             <SheetTitle>To-Do List</SheetTitle>
-            <SheetDescription></SheetDescription>
+            <SheetDescription className="sr-only">Things to do that aren't on your task board.</SheetDescription>
           </SheetHeader>
           <TaskTrackingPanel />
         </SheetContent>
@@ -182,7 +181,7 @@ const TimeTrackerContent = () => {
   // Show day summary if day has ended but not yet posted
   if (!isDayStarted && dayStartTime && tasks.length > 0) {
     return (
-      <PageLayout>
+      <PageLayout title="Day complete">
         <div className="max-w-4xl mx-auto px-4 py-4 md:p-6 space-y-6">
           <DaySummary
             tasks={tasks}
@@ -217,7 +216,7 @@ const TimeTrackerContent = () => {
             <Card>
               <CardHeader>
                 <CardDescription>Days Tracked</CardDescription>
-                <CardTitle className="text-3xl font-semibold tabular-numbs">
+                <CardTitle className="text-3xl font-semibold tabular-nums">
                   {sortedDays.length}
                 </CardTitle>
               </CardHeader>
@@ -225,14 +224,14 @@ const TimeTrackerContent = () => {
             <Card>
               <CardHeader>
                 <CardDescription>Total Hours</CardDescription>
-                <CardTitle className="text-3xl font-semibold tabular-numbs">
+                <CardTitle className="text-3xl font-semibold tabular-nums">
                   {totalHours}h
                 </CardTitle>
                 <CardAction>
                   <Popover>
                     <PopoverTrigger asChild>
-                      <Button variant="ghost">
-                        <Info size={16} />
+                      <Button variant="ghost" aria-label="Billable and non-billable hours">
+                        <Info size={16} aria-hidden="true" />
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent align="start">
@@ -257,7 +256,7 @@ const TimeTrackerContent = () => {
             <Card>
               <CardHeader>
                 <CardDescription>Projects</CardDescription>
-                <CardTitle className="text-3xl font-semibold tabular-numbs">
+                <CardTitle className="text-3xl font-semibold tabular-nums">
                   {projects.length}
                 </CardTitle>
               </CardHeader>
@@ -267,14 +266,14 @@ const TimeTrackerContent = () => {
                 <CardDescription>
                   Clients
                 </CardDescription>
-                <CardTitle className="text-3xl font-semibold tabular-numbs">
+                <CardTitle className="text-3xl font-semibold tabular-nums">
                   {clients.length}
                 </CardTitle>
                 <CardAction>
                   <Popover>
                     <PopoverTrigger asChild>
-                      <Button variant="ghost">
-                        <Info size={16} />
+                      <Button variant="ghost" aria-label="Archived clients">
+                        <Info size={16} aria-hidden="true" />
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent align="start">
@@ -295,7 +294,7 @@ const TimeTrackerContent = () => {
             <Card>
               <CardHeader>
                 <CardDescription>Categories</CardDescription>
-                <CardTitle className="text-3xl font-semibold tabular-numbs">
+                <CardTitle className="text-3xl font-semibold tabular-nums">
                   {categories.length}
                 </CardTitle>
               </CardHeader>
@@ -303,14 +302,14 @@ const TimeTrackerContent = () => {
             <Card>
               <CardHeader>
                 <CardDescription>To-Dos</CardDescription>
-                <CardTitle className="text-3xl font-semibold tabular-numbs">
+                <CardTitle className="text-3xl font-semibold tabular-nums">
                   {activeTodos.length}
                 </CardTitle>
                 <CardAction>
                   <Popover>
                     <PopoverTrigger asChild>
-                      <Button variant="ghost">
-                        <Info size={16} />
+                      <Button variant="ghost" aria-label="Completed to-dos">
+                        <Info size={16} aria-hidden="true" />
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent align="start">

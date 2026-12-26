@@ -458,7 +458,7 @@
     vertical-align: middle;
   }
 
-  [data-slot="task-category-inline"] {
+  :is([data-slot="task-category-inline"], [data-slot="task-project-inline"]) {
     display: none;
   }
 
@@ -471,6 +471,20 @@
     [data-slot="task-category-inline"] {
       display: block;
       margin-top: 0.25rem;
+      font-size: 0.875rem;
+      color: var(--muted-foreground);
+    }
+  }
+
+  /* Narrower still, such as a phone on its side: without this, the More buttons
+     were off the right edge. */
+  @container task-sheet (width < 42rem) {
+    [data-slot="task-table"] :is(th, td):nth-child(4) {
+      display: none;
+    }
+
+    [data-slot="task-project-inline"] {
+      display: block;
       font-size: 0.875rem;
       color: var(--muted-foreground);
     }

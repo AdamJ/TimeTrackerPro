@@ -10,6 +10,7 @@ import {
   CommandSeparator,
   CommandShortcut,
 } from "@/components/ui/command";
+import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import {
   LayoutDashboardIcon,
@@ -59,11 +60,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onOpenChan
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange}>
       <ReturnFocus />
+      <DialogTitle className="sr-only">Search</DialogTitle>
+      <DialogDescription className="sr-only">Go to a page or run a command.</DialogDescription>
       <CommandInput placeholder="Jump to a page or run a command..." />
-      <CommandList>
+      <CommandList className="max-md:max-h-none max-md:flex-1">
         <CommandEmpty>No results found.</CommandEmpty>
         <CommandGroup heading="Actions">
-          <CommandItem
+          <CommandItem className="gap-2.5"
             onSelect={() =>
               runAndClose(() => {
                 setPendingMenuAction("new-task");
@@ -79,7 +82,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onOpenChan
               </KbdGroup>
             </CommandShortcut>
           </CommandItem>
-          <CommandItem onSelect={() => runAndClose(onSave)}>
+          <CommandItem className="gap-2.5" onSelect={() => runAndClose(onSave)}>
             <Save />
             <span>Save Changes</span>
             <CommandShortcut>
@@ -89,7 +92,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onOpenChan
               </KbdGroup>
             </CommandShortcut>
           </CommandItem>
-          <CommandItem onSelect={() => runAndClose(onOpenShortcutsHelp)}>
+          <CommandItem className="gap-2.5" onSelect={() => runAndClose(onOpenShortcutsHelp)}>
             <Keyboard />
             <span>Keyboard Shortcuts</span>
             <CommandShortcut>
@@ -102,7 +105,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onOpenChan
         <CommandSeparator />
         <CommandGroup heading="Navigate">
           {destinations.map((destination) => (
-            <CommandItem
+            <CommandItem className="gap-2.5"
               key={destination.title}
               value={destination.title}
               onSelect={() => runAndClose(() => navigate(destination.to))}
@@ -112,7 +115,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onOpenChan
             </CommandItem>
           ))}
           {isAuthenticated && (
-            <CommandItem value="Weekly Report" onSelect={() => runAndClose(() => navigate("/report"))}>
+            <CommandItem className="gap-2.5" value="Weekly Report" onSelect={() => runAndClose(() => navigate("/report"))}>
               <Brain />
               <span>Weekly Report</span>
             </CommandItem>
