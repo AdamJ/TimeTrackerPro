@@ -6,10 +6,10 @@ import { useTimeTracking } from "@/hooks/useTimeTracking";
 
 const LOCAL_ONLY = "Saved on this device";
 
-/** Where the data stands. Signed in, pressing it saves now. */
+/** Where the data stands. Signed in, pressing it saves now, or loads again after a failed load. */
 export const SyncStatus: React.FC = () => {
   const { isAuthenticated } = useAuth();
-  const { isSyncing, hasUnsavedChanges, forceSyncToDatabase } = useTimeTracking();
+  const { isSyncing, hasUnsavedChanges, loadFailed, retryLoad, forceSyncToDatabase } = useTimeTracking();
 
   if (!isAuthenticated) {
     return (
@@ -24,7 +24,9 @@ export const SyncStatus: React.FC = () => {
     );
   }
 
-  const status = isSyncing
+  const status = loadFailed
+    ? { state: "unsaved", icon: <AlertCircle aria-hidden="true" />, label: "Couldn't load" }
+    : isSyncing
     ? { state: "saving", icon: <RefreshCw aria-hidden="true" className="motion-safe:animate-spin" />, label: "Saving" }
     : hasUnsavedChanges
       ? { state: "unsaved", icon: <AlertCircle aria-hidden="true" />, label: "Unsaved changes" }
@@ -37,7 +39,7 @@ export const SyncStatus: React.FC = () => {
         icon={status.icon}
         label={status.label}
         disabled={isSyncing}
-        onClick={() => forceSyncToDatabase()}
+        onClick={() => (loadFailed ? retryLoad() : void forceSyncToDatabase())}
       />
       <span role="status" className="sr-only">
         {status.label}

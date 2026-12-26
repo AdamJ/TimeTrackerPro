@@ -63,6 +63,7 @@ describe("Archive page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     context.value = {
+      tasks: [],
       archivedDays: [
         makeDay("a", 3, 10, "c1", "Alpha", "Good day"),
         makeDay("b", 3, 11, "c2", "Beta"),
@@ -170,6 +171,16 @@ describe("Archive page", () => {
     expect(context.value.restoreArchivedDay).not.toHaveBeenCalled();
     await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Reopen day" }));
     expect(context.value.restoreArchivedDay).toHaveBeenCalledWith("b");
+  });
+
+  // An ended day that isn't posted yet isn't "started", so reopening another day erased it without asking.
+  it("asks before replacing a day that ended but wasn't posted", async () => {
+    context.value = { ...context.value, isDayStarted: false, tasks: [{ id: "t", title: "Unposted" }] };
+    const user = userEvent.setup();
+    render(page());
+    await user.click(screen.getByRole("button", { name: "Reopen day" }));
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("haven't posted");
+    expect(context.value.restoreArchivedDay).not.toHaveBeenCalled();
   });
 
   it("goes to a past day once it is added", async () => {
