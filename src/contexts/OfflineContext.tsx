@@ -37,7 +37,7 @@ export const OfflineProvider = ({ children }: OfflineProviderProps) => {
 			setIsOnline(false);
 			toast({
 				title: "You're Offline",
-				description: "Changes will be saved locally and synced when you're back online.",
+				description: "Keep the app open until you're back online, so your changes can be saved.",
 				variant: "destructive",
 				duration: 5000
 			});

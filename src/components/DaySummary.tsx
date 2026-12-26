@@ -1,6 +1,7 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { DiscardDayButton } from '@/components/DiscardDayButton';
 import { Clock, Calendar } from 'lucide-react';
 import { Task } from '@/contexts/TimeTrackingContext';
 import { formatDuration, formatTime, formatDate } from '@/utils/timeUtil';
@@ -64,13 +65,12 @@ export const DaySummary: React.FC<DaySummaryProps> = ({
             >
               Post Time to Archive
             </Button>
-            <Button
-              variant="outline"
-              onClick={onDiscardDay}
-              className="w-full border-destructive text-destructive hover:bg-destructive/10 hover:text-destructive"
-            >
-              Discard Day
-            </Button>
+            <DiscardDayButton
+              taskCount={tasks.length}
+              trackedMs={totalDuration}
+              onDiscard={onDiscardDay}
+              className="w-full"
+            />
           </div>
         </CardContent>
       </Card>

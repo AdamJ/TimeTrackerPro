@@ -111,11 +111,10 @@ An error message that appears on blur can push the submit button down between pr
 
 ## Architecture Gotchas
 
-### 1. Manual Sync Required
+### 1. What Saves by Itself
 
-- **Issue**: Data doesn't auto-save on every change
-- **Solution**: Use `forceSyncToDatabase()` or trigger critical events
-- **Why**: Optimized for single-device usage
+- **Open day**: every change saves at once, through `saveDay` (see "Saving the Open Day" in `AGENTS.md`)
+- **Projects and categories**: call `forceSyncToDatabase()` after changing them, and check its result: `false` means something wasn't saved
 
 ### 2. Category Lookup by ID
 
