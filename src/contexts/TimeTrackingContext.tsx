@@ -322,6 +322,29 @@ const STORAGE_KEYS = {
   CLIENTS: 'timetracker_clients'
 };
 
+// Board tasks saved before these fields existed. The rest are kept as they are,
+// since a copy would count as changed (see SavedRows).
+const withTimeFields = (task: PlannedTask): PlannedTask =>
+  task.timeEntries && task.timeSpent !== undefined
+    ? task
+    : { ...task, timeEntries: task.timeEntries ?? [], timeSpent: task.timeSpent ?? 0 };
+
+/** Whether two copies of the open day hold the same work. */
+const isSameDay = (a: CurrentDayData, b: CurrentDayData): boolean => {
+  const summarize = (day: CurrentDayData) =>
+    JSON.stringify([
+      day.dayStartTime,
+      day.currentTask?.id ?? null,
+      day.tasks
+        .map(t => [
+          t.id, t.title, t.description || null, t.startTime, t.endTime ?? null, t.duration || null,
+          t.project || null, t.client || null, t.category || null
+        ])
+        .sort((x, y) => String(x[0]).localeCompare(String(y[0])))
+    ]);
+  return summarize(a) === summarize(b);
+};
+
 const EMPTY_CURRENT_DAY: CurrentDayData = {
   isDayStarted: false,
   dayStartTime: null,
@@ -391,9 +414,14 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
   // The newest day handed to saveDay, and whether the last try to save it failed.
   const lastDayRef = useRef<CurrentDayData>(EMPTY_CURRENT_DAY);
   const isDayUnsavedRef = useRef(false);
+  const pendingDaySavesRef = useRef(0);
+  const areInitiativesReadRef = useRef(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [lastSyncTime, setLastSyncTime] = useState<Date | null>(null);
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  // Everything but the open day, which saves itself and has its own flag.
+  const [hasOtherUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [isDayUnsaved, setIsDayUnsaved] = useState(false);
+  const hasUnsavedChanges = hasOtherUnsavedChanges || isDayUnsaved;
   const [dayEndTime, setDayEndTime] = useState<Date | null>(null);
   const [plannedTasks, setPlannedTasks] = useState<PlannedTask[]>([]);
   const [initiatives, setInitiatives] = useState<Initiative[]>([]);
@@ -508,6 +536,8 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
       initiativesLoadedRef.current = false;
       loadedServiceRef.current = null;
       isDayUnsavedRef.current = false;
+      setIsDayUnsaved(false);
+      setHasUnsavedChanges(false);
       setLoading(true);
       setLoadFailed(false);
       const isRemovalReload = removalReloadServiceRef.current === dataService;
@@ -584,10 +614,10 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
 
         // Normalize the archived flag for projects saved before it existed.
         // Keeps legacy data working without a storage migration.
-        resolvedProjects = resolvedProjects.map(project => ({
-          ...project,
-          archived: project.archived ?? false
-        }));
+        // A copy would count as changed (see SavedRows), so only those are copied.
+        resolvedProjects = resolvedProjects.map(project =>
+          project.archived === undefined ? { ...project, archived: false } : project
+        );
         projectsRef.current = resolvedProjects;
         setProjects(resolvedProjects);
 
@@ -643,11 +673,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
 
         // Load planned tasks — normalize legacy records missing the new fields
         const rawPlannedTasks = await dataService.getPlannedTasks();
-        const loadedPlannedTasks = rawPlannedTasks.map(t => ({
-          ...t,
-          timeEntries: t.timeEntries ?? [],
-          timeSpent: t.timeSpent ?? 0
-        }));
+        const loadedPlannedTasks = rawPlannedTasks.map(withTimeFields);
         plannedTasksRef.current = loadedPlannedTasks;
         setPlannedTasks(loadedPlannedTasks);
 
@@ -655,7 +681,9 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
         // the table/migration isn't present yet) doesn't block todo/planned-task
         // loading or the guest-data migration below.
         try {
+          areInitiativesReadRef.current = false;
           const loadedInitiatives = await dataService.getInitiatives();
+          areInitiativesReadRef.current = true;
           initiativesRef.current = loadedInitiatives;
           setInitiatives(loadedInitiatives);
         } catch (error) {
@@ -696,11 +724,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
             }
             // Reload planned tasks so the session reflects what migration wrote.
             const rawPostMigrationTasks = await dataService.getPlannedTasks();
-            const postMigrationTasks = rawPostMigrationTasks.map(t => ({
-              ...t,
-              timeEntries: t.timeEntries ?? [],
-              timeSpent: t.timeSpent ?? 0
-            }));
+            const postMigrationTasks = rawPostMigrationTasks.map(withTimeFields);
             plannedTasksRef.current = postMigrationTasks;
             setPlannedTasks(postMigrationTasks);
 
@@ -719,7 +743,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
             // tries again and asks before removing it.
             showDay(localDay);
             isDayUnsavedRef.current = true;
-            setHasUnsavedChanges(true);
+            setIsDayUnsaved(true);
           }
         } else {
           // Guest mode: anything written now is new to the account, so the
@@ -777,6 +801,15 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     };
   }, [isDayStarted, dayStartTime, currentTask, tasks]);
 
+  // For rows saved as soon as they change. One that fails is sent again by the
+  // next forceSyncToDatabase(), which finds it unsaved.
+  const saveInBackground = useCallback((save: Promise<void> | undefined) => {
+    save?.catch(error => {
+      console.error('❌ Error saving a change:', error);
+      setHasUnsavedChanges(true);
+    });
+  }, []);
+
   // Every save of the open day goes through here. Resolves to false when it
   // didn't reach storage, and never rejects. Signed in, a day that couldn't be
   // saved is also written to this device, so closing the app doesn't lose it.
@@ -785,6 +818,8 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     const service = dataServiceRef.current;
     if (!service || loadedServiceRef.current !== service) return false;
     lastDayRef.current = day;
+    pendingDaySavesRef.current += 1;
+    setIsDayUnsaved(true);
     const updateLocalCopy = () => {
       if (currentAuthStateRef.current && dataServiceRef.current === service) {
         writeLocalCurrentDayCopy(lastDayRef.current);
@@ -794,6 +829,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     try {
       await service.saveCurrentDay(day);
       setLastSyncTime(new Date());
+      if (lastDayRef.current === day) setIsDayUnsaved(false);
       if (isDayUnsavedRef.current) {
         isDayUnsavedRef.current = false;
         updateLocalCopy();
@@ -804,7 +840,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
         return (await reconcileCurrentDayRef.current?.()) === 'adopted-remote';
       }
       console.error('❌ Error saving current day:', error);
-      setHasUnsavedChanges(true);
+      setIsDayUnsaved(true);
       updateLocalCopy();
       if (!quiet && !isDayUnsavedRef.current) {
         toast({
@@ -816,6 +852,8 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
       }
       isDayUnsavedRef.current = true;
       return false;
+    } finally {
+      pendingDaySavesRef.current -= 1;
     }
   }, []);
 
@@ -918,7 +956,9 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
         afterProjects(() => dataService.saveArchivedDays(archivedDaysRef.current)),
         dataService.saveCategories(categoriesRef.current),
         dataService.saveTodos(todoItems),
-        dataService.savePlannedTasks(plannedTasksRef.current)
+        dataService.savePlannedTasks(plannedTasksRef.current),
+        // After a failed read the list isn't complete, and some backends replace it whole.
+        areInitiativesReadRef.current ? dataService.saveInitiatives(initiativesRef.current) : undefined
       ]);
 
       const failed = results.filter((r) => r.status === "rejected");
@@ -1004,7 +1044,15 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
 
     const dayKey = (day: { isDayStarted: boolean; dayStartTime: Date | null } | null) =>
       day?.isDayStarted && day.dayStartTime ? day.dayStartTime.getTime() : null;
-    if (dayKey(remote) === dayKey(local)) return 'unchanged';
+    if (dayKey(remote) === dayKey(local)) {
+      // The same day, maybe with changes from another device. Nothing here is
+      // waiting to be saved, so show the account's version.
+      const isSettled = !isDayUnsavedRef.current && pendingDaySavesRef.current === 0;
+      if (remote?.isDayStarted && isSettled && latestStateRef.current === local && !isSameDay(remote, local)) {
+        applyCurrentDay(remote);
+      }
+      return 'unchanged';
+    }
 
     let refreshedArchive: DayRecord[] | null = null;
     if (local.tasks.length > 0) {
@@ -1027,7 +1075,8 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
 
     applyCurrentDay(remote ?? EMPTY_CURRENT_DAY);
     if (refreshedArchive) setArchivedDays(refreshedArchive);
-    setHasUnsavedChanges(false);
+    isDayUnsavedRef.current = false;
+    setIsDayUnsaved(false);
     setLastSyncTime(new Date());
     if (local.tasks.length > 0) {
       toast({
@@ -1051,11 +1100,13 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
       const nowMs = Date.now();
       if (nowMs - lastCheck < RESUME_RECONCILE_INTERVAL_MS) return;
       lastCheck = nowMs;
-      void reconcileCurrentDay();
+      // Work still waiting to be saved goes first; reading would show the account's older copy.
+      if (isDayUnsavedRef.current) void saveDay(latestStateRef.current, { quiet: true });
+      else void reconcileCurrentDay();
     };
     document.addEventListener('visibilitychange', handleVisible);
     return () => document.removeEventListener('visibilitychange', handleVisible);
-  }, [isAuthenticated, reconcileCurrentDay]);
+  }, [isAuthenticated, reconcileCurrentDay, saveDay]);
 
   // Save on window close to prevent data loss.
   // Uses latestStateRef to avoid stale-closure races (e.g. hard-refresh immediately
@@ -1145,14 +1196,14 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
         updatedAt: now
       };
       changed = true;
-      if (plannedLoadedRef.current) void dataServiceRef.current?.upsertPlannedTask(updated);
+      if (plannedLoadedRef.current) saveInBackground(dataServiceRef.current?.upsertPlannedTask(updated));
       return updated;
     });
     if (changed) {
       plannedTasksRef.current = next;
       setPlannedTasks(next);
     }
-  }, []);
+  }, [saveInBackground]);
 
   const startDay = useCallback((startDateTime?: Date) => {
     const now = startDateTime || new Date();
@@ -1160,7 +1211,6 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
 
     setIsDayStarted(true);
     setDayStartTime(roundedTime);
-    setHasUnsavedChanges(true);
 
     void saveDay({ isDayStarted: true, dayStartTime: roundedTime, currentTask: null, tasks });
   }, [saveDay, tasks]);
@@ -1199,7 +1249,6 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     }
     setDayEndTime(effectiveEndTime);
     setIsDayStarted(false);
-    setHasUnsavedChanges(true);
     // Save with freshly computed state to avoid reading from stale latestStateRef
     void saveDay({ isDayStarted: false, dayStartTime, currentTask: null, tasks: finalTasks });
   }, [tasks, currentTask, dayStartTime, saveDay, accumulatePlannedTaskTime]);
@@ -1225,8 +1274,8 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     setTasks([]);
     latestStateRef.current = { ...EMPTY_CURRENT_DAY };
     writeLocalCurrentDayCopy(EMPTY_CURRENT_DAY);
-    setHasUnsavedChanges(writeRemote);
-    if (writeRemote && (await saveDay({ ...EMPTY_CURRENT_DAY }))) setHasUnsavedChanges(false);
+    if (writeRemote) await saveDay({ ...EMPTY_CURRENT_DAY });
+    else setIsDayUnsaved(false);
   }, [reconcileCurrentDay, saveDay]);
 
   // `day` is passed explicitly (rather than read from state) so a caller can
@@ -1274,7 +1323,6 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     const updatedTasks = [...baseTasks, newTask];
     setTasks(updatedTasks);
     setCurrentTask(newTask);
-    setHasUnsavedChanges(true);
     // Save with freshly computed state to avoid reading from stale latestStateRef
     void saveDay({ isDayStarted: day.isDayStarted, dayStartTime: day.dayStartTime, currentTask: newTask, tasks: updatedTasks });
     return newTask.id;
@@ -1297,7 +1345,6 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     if (currentTask?.id === taskId) {
       setCurrentTask(updatedCurrentTask ?? null);
     }
-    setHasUnsavedChanges(true);
     void saveDay({ isDayStarted, dayStartTime, currentTask: updatedCurrentTask ?? null, tasks: updatedTasks });
   }, [tasks, currentTask, dayStartTime, isDayStarted, saveDay]);
 
@@ -1308,7 +1355,6 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     if (currentTask?.id === taskId) {
       setCurrentTask(null);
     }
-    setHasUnsavedChanges(true);
     void saveDay({ isDayStarted, dayStartTime, currentTask: updatedCurrentTask, tasks: updatedTasks });
   }, [tasks, currentTask, dayStartTime, isDayStarted, saveDay]);
 
@@ -1321,7 +1367,6 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     const updatedTasks = tasks.map(t => (t.id === taskId ? reopened : t));
     setTasks(updatedTasks);
     setCurrentTask(reopened);
-    setHasUnsavedChanges(true);
     void saveDay({ isDayStarted, dayStartTime, currentTask: reopened, tasks: updatedTasks });
   }, [tasks, dayStartTime, isDayStarted, saveDay]);
 
@@ -1404,8 +1449,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
         writeLocalCurrentDayCopy(EMPTY_CURRENT_DAY);
         lastDayRef.current = EMPTY_CURRENT_DAY;
         isDayUnsavedRef.current = false;
-
-        setHasUnsavedChanges(false);
+        setIsDayUnsaved(false);
 
         // Snapshot built from the values just persisted above, not the
         // (stale, pre-archive) archivedDays/todoItems closures.
@@ -1581,9 +1625,9 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     if (changed.length === 0) return [];
     plannedTasksRef.current = next;
     setPlannedTasks(next);
-    if (plannedLoadedRef.current) void dataServiceRef.current?.upsertPlannedTasks(changed);
+    if (plannedLoadedRef.current) saveInBackground(dataServiceRef.current?.upsertPlannedTasks(changed));
     return changed.map(t => t.id);
-  }, []);
+  }, [saveInBackground]);
 
   const cascadeDeleteInitiativesForProjects = useCallback((projectIds: string[]) => {
     if (projectIds.length === 0) return;
@@ -1614,8 +1658,8 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     projectsRef.current = next;
     setProjects(next);
     setHasUnsavedChanges(true);
-    void dataServiceRef.current?.saveProjects(next);
-  }, []);
+    saveInBackground(dataServiceRef.current?.saveProjects(next));
+  }, [saveInBackground]);
 
   // Explicitly deletes every non-default project before installing the
   // defaults — saveProjects is upsert-only, so without this the old custom
@@ -1629,9 +1673,9 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     setProjects(defaultProjects);
     setHasUnsavedChanges(true);
     idsToDelete.forEach(id => void dataServiceRef.current?.deleteProject(id));
-    void dataServiceRef.current?.saveProjects(defaultProjects);
+    saveInBackground(dataServiceRef.current?.saveProjects(defaultProjects));
     cascadeDeleteInitiativesForProjects(idsToDelete);
-  }, [cascadeDeleteInitiativesForProjects]);
+  }, [cascadeDeleteInitiativesForProjects, saveInBackground]);
 
   const archiveProject = useCallback((projectId: string) => {
     const next = projectsRef.current.map(project =>
@@ -1783,8 +1827,8 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     if (changed.length === 0) return;
     plannedTasksRef.current = next;
     setPlannedTasks(next);
-    if (plannedLoadedRef.current) void dataServiceRef.current?.upsertPlannedTasks(changed);
-  }, []);
+    if (plannedLoadedRef.current) saveInBackground(dataServiceRef.current?.upsertPlannedTasks(changed));
+  }, [saveInBackground]);
 
   // Archive management functions
   const updateArchivedDay = useCallback(async (
@@ -1795,16 +1839,16 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
 
     // Capture original for targeted rollback on error
     const originalDay = archivedDays.find(d => d.id === dayId);
+    const updatedDay = originalDay && { ...originalDay, ...updates };
 
     try {
       // Optimistic update - update local state immediately for responsive UI
       setArchivedDays(prev =>
-        prev.map(day => (day.id === dayId ? { ...day, ...updates } : day))
+        prev.map(day => (day.id === dayId ? (updatedDay ?? { ...day, ...updates }) : day))
       );
 
       // Then persist to database
-      await dataService.updateArchivedDay(dayId, updates);
-      setHasUnsavedChanges(false);
+      await dataService.updateArchivedDay(dayId, updates, updatedDay);
       if (updates.tasks) syncPlannedTaskTimeFromTasks(updates.tasks);
     } catch (error) {
       console.error('❌ Error updating archived day:', error);
@@ -1879,7 +1923,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     // Remove from archive
     setArchivedDays(prev => prev.filter(day => day.id !== dayId));
 
-    setHasUnsavedChanges(true);
+    setIsDayUnsaved(true);
 
     // Persist the move: remove the archive record, then save its tasks as the
     // current day. The order matters in signed-in mode, where saving tasks that
@@ -1913,7 +1957,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
       }
       try {
         await service.saveCurrentDay(restoredDay);
-        setHasUnsavedChanges(false);
+        setIsDayUnsaved(false);
       } catch (error) {
         console.error('❌ Error saving the restored day:', error);
         try {
@@ -1933,7 +1977,6 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     if (dataService) {
       try {
         await dataService.saveArchivedDays(updatedDays);
-        setHasUnsavedChanges(false);
         toast({
           title: "Entry Added",
           description: `${day.tasks.length} task(s) saved for ${day.date}`,
@@ -2018,8 +2061,8 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     const next = [...categoriesRef.current, category];
     changeCategories(next);
     setHasUnsavedChanges(true);
-    void dataServiceRef.current?.saveCategories(next);
-  }, [changeCategories]);
+    saveInBackground(dataServiceRef.current?.saveCategories(next));
+  }, [changeCategories, saveInBackground]);
 
   // Time adjustment function (rounds to nearest 15 minutes)
   const adjustTaskTime = useCallback((taskId: string, startTime: Date, endTime?: Date) => {
@@ -2061,7 +2104,6 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     if (updatedDayStartTime !== dayStartTime) {
       setDayStartTime(updatedDayStartTime);
     }
-    setHasUnsavedChanges(true);
     void saveDay({ isDayStarted, dayStartTime: updatedDayStartTime, currentTask: updatedCurrentTask, tasks: updatedTasks });
     if (roundedEndTime) {
       const updatedTask = updatedTasks.find(t => t.id === taskId);
@@ -2104,8 +2146,8 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
   // Uses refs so this effect doesn't recreate todo callbacks on every change.
   useEffect(() => {
     if (!todoLoadedRef.current || !dataServiceRef.current) return;
-    dataServiceRef.current.saveTodos(todoItems);
-  }, [todoItems]);
+    saveInBackground(dataServiceRef.current.saveTodos(todoItems));
+  }, [todoItems, saveInBackground]);
 
   // Keep ref in sync so planned task callbacks can read current state without closing over it.
   useEffect(() => {
@@ -2168,8 +2210,8 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     const next = [...plannedTasksRef.current, newTask];
     plannedTasksRef.current = next;
     setPlannedTasks(next);
-    if (plannedLoadedRef.current) void dataServiceRef.current?.upsertPlannedTask(newTask);
-  }, []);
+    if (plannedLoadedRef.current) saveInBackground(dataServiceRef.current?.upsertPlannedTask(newTask));
+  }, [saveInBackground]);
 
   const updatePlannedTask = useCallback((id: string, updates: Partial<PlannedTask>) => {
     const now = new Date().toISOString();
@@ -2178,9 +2220,9 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     setPlannedTasks(next);
     if (plannedLoadedRef.current) {
       const updated = next.find(t => t.id === id);
-      if (updated) void dataServiceRef.current?.upsertPlannedTask(updated);
+      if (updated) saveInBackground(dataServiceRef.current?.upsertPlannedTask(updated));
     }
-  }, []);
+  }, [saveInBackground]);
 
   const deletePlannedTask = useCallback((id: string) => {
     const next = plannedTasksRef.current.filter(t => t.id !== id);
@@ -2195,8 +2237,8 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     const next = [...plannedTasksRef.current, task];
     plannedTasksRef.current = next;
     setPlannedTasks(next);
-    if (plannedLoadedRef.current) void dataServiceRef.current?.upsertPlannedTask(task);
-  }, []);
+    if (plannedLoadedRef.current) saveInBackground(dataServiceRef.current?.upsertPlannedTask(task));
+  }, [saveInBackground]);
 
   // === INITIATIVES (planning view) ===
 
@@ -2212,9 +2254,9 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     const next = [...initiativesRef.current, newInitiative];
     initiativesRef.current = next;
     setInitiatives(next);
-    if (initiativesLoadedRef.current) void dataServiceRef.current?.upsertInitiative(newInitiative);
+    if (initiativesLoadedRef.current) saveInBackground(dataServiceRef.current?.upsertInitiative(newInitiative));
     return newInitiative;
-  }, []);
+  }, [saveInBackground]);
 
   const updateInitiative = useCallback((id: string, updates: Partial<Initiative>): Initiative | null => {
     const existing = initiativesRef.current.find(i => i.id === id);
@@ -2224,9 +2266,9 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     const next = initiativesRef.current.map(i => i.id === id ? updated : i);
     initiativesRef.current = next;
     setInitiatives(next);
-    if (initiativesLoadedRef.current) void dataServiceRef.current?.upsertInitiative(updated);
+    if (initiativesLoadedRef.current) saveInBackground(dataServiceRef.current?.upsertInitiative(updated));
     return updated;
-  }, []);
+  }, [saveInBackground]);
 
   const deleteInitiative = useCallback((id: string) => {
     const next = initiativesRef.current.filter(i => i.id !== id);
@@ -2245,7 +2287,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     const next = [...initiativesRef.current, initiative];
     initiativesRef.current = next;
     setInitiatives(next);
-    if (initiativesLoadedRef.current) void dataServiceRef.current?.upsertInitiative(initiative);
+    if (initiativesLoadedRef.current) saveInBackground(dataServiceRef.current?.upsertInitiative(initiative));
 
     const taskIds = new Set(clearedInitiativeLinksRef.current.get(initiative.id) ?? []);
     clearedInitiativeLinksRef.current.delete(initiative.id);
@@ -2261,8 +2303,8 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     if (relinked.length === 0) return;
     plannedTasksRef.current = nextTasks;
     setPlannedTasks(nextTasks);
-    if (plannedLoadedRef.current) void dataServiceRef.current?.upsertPlannedTasks(relinked);
-  }, []);
+    if (plannedLoadedRef.current) saveInBackground(dataServiceRef.current?.upsertPlannedTasks(relinked));
+  }, [saveInBackground]);
 
   // Ends the running timed task if it belongs to one of these planned tasks.
   // Called before marking them done.
@@ -2282,7 +2324,6 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     );
     setTasks(updatedTasks);
     setCurrentTask(null);
-    setHasUnsavedChanges(true);
     void saveDay({
       isDayStarted: latestStateRef.current.isDayStarted,
       dayStartTime: latestStateRef.current.dayStartTime,
@@ -2318,9 +2359,9 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     });
     plannedTasksRef.current = next;
     setPlannedTasks(next);
-    if (plannedLoadedRef.current) void dataServiceRef.current?.upsertPlannedTasks(changed);
+    if (plannedLoadedRef.current) saveInBackground(dataServiceRef.current?.upsertPlannedTasks(changed));
     return previous;
-  }, [endActiveTaskFor]);
+  }, [endActiveTaskFor, saveInBackground]);
 
   const movePlannedTask = useCallback((id: string, status: PlannedTaskStatus) => {
     const now = new Date().toISOString();
@@ -2331,9 +2372,9 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     setPlannedTasks(next);
     if (plannedLoadedRef.current) {
       const updated = next.find(t => t.id === id);
-      if (updated) void dataServiceRef.current?.upsertPlannedTask(updated);
+      if (updated) saveInBackground(dataServiceRef.current?.upsertPlannedTask(updated));
     }
-  }, [endActiveTaskFor]);
+  }, [endActiveTaskFor, saveInBackground]);
 
   // Shared by pull/add/start-day-and-pull. `day` is explicit so a freshly
   // started day (not yet reflected in state) is persisted correctly.
@@ -2359,9 +2400,9 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     const next = plannedTasksRef.current.map(t => t.id === id ? updated : t);
     plannedTasksRef.current = next;
     setPlannedTasks(next);
-    if (plannedLoadedRef.current) void dataServiceRef.current?.upsertPlannedTask(updated);
+    if (plannedLoadedRef.current) saveInBackground(dataServiceRef.current?.upsertPlannedTask(updated));
     toast({ title: mode === "pull" ? `Task started: ${task.title}` : `Resumed: ${task.title}` });
-  }, [beginTask]);
+  }, [beginTask, saveInBackground]);
 
   const pullPlannedTaskToDay = useCallback((id: string) => {
     if (!isDayStarted) {

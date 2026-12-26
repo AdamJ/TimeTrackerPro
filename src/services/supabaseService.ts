@@ -15,6 +15,7 @@ import { TaskCategory } from "@/config/categories";
 import { DataService, CurrentDayData } from "@/services/dataService";
 import { LocalStorageService } from "@/services/localStorageService";
 import { CurrentDayArchivedError, isCurrentDayArchivedError } from "@/services/currentDayErrors";
+import { SavedRows } from "@/services/savedRows";
 import { shouldRecoverLocalCurrentDay } from "@/services/currentDayRecovery";
 
 // Rows per request when paging through `tasks`; matches PostgREST's default
@@ -47,6 +48,17 @@ export function isMissingColumnError(
 }
 
 export class SupabaseService implements DataService {
+	// What the account already has. Saves skip it (see SavedRows).
+	private savedDays = new SavedRows<DayRecord>();
+	private savedProjects = new SavedRows<Project>();
+	private savedClients = new SavedRows<Client>();
+	private savedCategories = new SavedRows<TaskCategory>();
+	private savedTodos = new SavedRows<TodoItem>();
+	private savedPlannedTasks = new SavedRows<PlannedTask>();
+	private savedInitiatives = new SavedRows<Initiative>();
+	// The open day as last loaded or saved. Null when unknown, so all of it is sent.
+	private savedCurrentDay: CurrentDayData | null = null;
+
 	// Schema detection with permanent caching
 	private hasNewSchema: boolean | null = null;
 	private static schemaChecked: boolean = false;
@@ -122,7 +134,21 @@ export class SupabaseService implements DataService {
 		}
 	}
 
+	private isCurrentDaySaved(data: CurrentDayData): boolean {
+		const saved = this.savedCurrentDay;
+		return (
+			saved !== null &&
+			saved.isDayStarted === data.isDayStarted &&
+			saved.dayStartTime?.getTime() === data.dayStartTime?.getTime() &&
+			saved.currentTask?.id === data.currentTask?.id &&
+			saved.tasks.length === data.tasks.length &&
+			saved.tasks.every((task, i) => task === data.tasks[i])
+		);
+	}
+
 	async saveCurrentDay(data: CurrentDayData): Promise<void> {
+		if (this.isCurrentDaySaved(data)) return;
+		const savedTasks = this.savedCurrentDay && new Map(this.savedCurrentDay.tasks.map((task) => [task.id, task]));
 
 		const user = await this.requireUser();
 
@@ -198,8 +224,11 @@ export class SupabaseService implements DataService {
 			} else {
 				const newTaskIds = new Set(data.tasks.map(t => t.id));
 
-				// 4. Delete obsolete tasks
-				const tasksToDelete = Array.from(existingTaskIds).filter(id => !newTaskIds.has(id));
+				// 4. Delete obsolete tasks. One this device never had was added on
+				// another device, so it stays.
+				const tasksToDelete = Array.from(existingTaskIds).filter(
+					id => !newTaskIds.has(id) && (!savedTasks || savedTasks.has(id))
+				);
 				if (tasksToDelete.length > 0) {
 					const { error: deleteError } = await supabase
 						.from("tasks")
@@ -215,8 +244,12 @@ export class SupabaseService implements DataService {
 					}
 				}
 
-				// 5. Upsert current tasks (single batch operation)
-				const tasksToUpsert = data.tasks.map((task) => {
+				// 5. Upsert the tasks that changed, or that the account doesn't have
+				// (single batch operation)
+				const changedTasks = data.tasks.filter(
+					(task) => savedTasks?.get(task.id) !== task || !existingTaskIds.has(task.id)
+				);
+				const tasksToUpsert = changedTasks.map((task) => {
 					const category = categoryMap.get(task.category ?? "");
 					const project = projectMap.get(task.project ?? "");
 
@@ -238,18 +271,21 @@ export class SupabaseService implements DataService {
 					};
 				});
 
-				const { error: tasksError } = await supabase
-					.from("tasks")
-					.upsert(tasksToUpsert, { onConflict: "id" });
-				trackDbCall("upsert", "tasks");
+				if (tasksToUpsert.length > 0) {
+					const { error: tasksError } = await supabase
+						.from("tasks")
+						.upsert(tasksToUpsert, { onConflict: "id" });
+					trackDbCall("upsert", "tasks");
 
-				if (tasksError) {
-					console.error("❌ Error upserting tasks:", tasksError);
-					throw tasksError;
+					if (tasksError) {
+						console.error("❌ Error upserting tasks:", tasksError);
+						throw tasksError;
+					}
 				}
 
 			}
 
+			this.savedCurrentDay = data;
 		} catch (error) {
 			console.error("❌ Error in saveCurrentDay:", error);
 			throw error;
@@ -284,6 +320,7 @@ export class SupabaseService implements DataService {
 		}
 
 		if (!currentDayData && (!tasksData || tasksData.length === 0)) {
+			this.savedCurrentDay = null;
 			return null;
 		}
 
@@ -314,15 +351,18 @@ export class SupabaseService implements DataService {
 			currentTask
 		};
 
+		this.savedCurrentDay = result;
 		return result;
 	}
 
 	// Upsert-only: never deletes a row absent from `days`, since `days` may be
 	// a stale snapshot missing rows another device already archived. Deletion
 	// only happens via the explicit, single-row deleteArchivedDay.
-	async saveArchivedDays(days: DayRecord[]): Promise<void> {
-
+	async saveArchivedDays(allDays: DayRecord[]): Promise<void> {
+		const days = this.savedDays.unsaved(allDays);
 		if (days.length === 0) return;
+		// Archiving moves tasks out of the open day, so what it holds is unknown now.
+		this.savedCurrentDay = null;
 
 		const user = await this.requireUser();
 
@@ -390,6 +430,7 @@ export class SupabaseService implements DataService {
 				}
 
 			}
+			this.savedDays.add(days);
 		} catch (error) {
 			console.error("💥 Archiving save failed:", error);
 			console.error("🚨 Data that failed to save:", {
@@ -480,10 +521,11 @@ export class SupabaseService implements DataService {
 			updatedAt: day.updated_at ? new Date(day.updated_at) : undefined
 		}));
 
+		this.savedDays.add(result);
 		return result;
 	}
 
-	async updateArchivedDay(dayId: string, updates: Partial<DayRecord>): Promise<void> {
+	async updateArchivedDay(dayId: string, updates: Partial<DayRecord>, updatedDay?: DayRecord): Promise<void> {
 		const user = await this.requireUser();
 
 		const categories = getCachedCategories(user.id) ?? [];
@@ -565,9 +607,12 @@ export class SupabaseService implements DataService {
 				if (tasksError) throw tasksError;
 			}
 		}
+		if (updatedDay) this.savedDays.add([updatedDay]);
 	}
 
 	async deleteArchivedDay(dayId: string): Promise<void> {
+		this.savedDays.forget(dayId);
+		this.savedCurrentDay = null;
 		const user = await this.requireUser();
 
 		// Delete tasks first (foreign key dependency)
@@ -594,8 +639,8 @@ export class SupabaseService implements DataService {
 	// Upsert-only: never deletes a row absent from `projects`, since `projects`
 	// may be a stale snapshot missing rows another device already saved.
 	// Deletion only happens via the explicit, single-row deleteProject.
-	async saveProjects(projects: Project[]): Promise<void> {
-
+	async saveProjects(allProjects: Project[]): Promise<void> {
+		const projects = this.savedProjects.unsaved(allProjects);
 		if (projects.length === 0) return;
 
 		const user = await this.requireUser();
@@ -638,7 +683,8 @@ export class SupabaseService implements DataService {
 			throw error;
 		}
 
-		setCachedProjects(projects, user.id);
+		this.savedProjects.add(projects);
+		setCachedProjects(allProjects, user.id);
 	}
 
 	async getProjects(): Promise<Project[]> {
@@ -647,6 +693,7 @@ export class SupabaseService implements DataService {
 
 		const cachedResult = getCachedProjects(user.id);
 		if (cachedResult) {
+			this.savedProjects.add(cachedResult);
 			return cachedResult;
 		}
 
@@ -671,11 +718,13 @@ export class SupabaseService implements DataService {
 			archived: project.archived === true
 		}));
 
+		this.savedProjects.add(result);
 		setCachedProjects(result, user.id);
 		return result;
 	}
 
 	async deleteProject(id: string): Promise<void> {
+		this.savedProjects.forget(id);
 		const user = await this.requireUser();
 
 		const { error } = await supabase
@@ -697,7 +746,8 @@ export class SupabaseService implements DataService {
 	// (see supabase/migrations/20260530_clients.sql). Upsert-only, mirroring
 	// saveProjects — deletion happens via the explicit upsertClient flow's
 	// archive field rather than removal; clients are never bulk-deleted.
-	async saveClients(clients: Client[]): Promise<void> {
+	async saveClients(allClients: Client[]): Promise<void> {
+		const clients = this.savedClients.unsaved(allClients);
 		if (clients.length === 0) return;
 
 		const user = await this.requireUser();
@@ -728,7 +778,8 @@ export class SupabaseService implements DataService {
 			throw error;
 		}
 
-		setCachedClients(clients, user.id);
+		this.savedClients.add(clients);
+		setCachedClients(allClients, user.id);
 	}
 
 	async getClients(): Promise<Client[]> {
@@ -736,6 +787,7 @@ export class SupabaseService implements DataService {
 
 		const cachedResult = getCachedClients(user.id);
 		if (cachedResult) {
+			this.savedClients.add(cachedResult);
 			return cachedResult;
 		}
 
@@ -766,6 +818,7 @@ export class SupabaseService implements DataService {
 			contactWebsite: client.contact_website ?? undefined,
 		}));
 
+		this.savedClients.add(result);
 		setCachedClients(result, user.id);
 		return result;
 	}
@@ -801,6 +854,7 @@ export class SupabaseService implements DataService {
 			throw error;
 		}
 
+		this.savedClients.add([client]);
 		const cached = getCachedClients(user.id);
 		if (cached) {
 			const merged = cached.some(c => c.id === client.id)
@@ -817,8 +871,8 @@ export class SupabaseService implements DataService {
 	// 20261225_category_description.sql), as with projectArchivedColumn.
 	private static categoryDescriptionColumn: boolean | null = null;
 
-	async saveCategories(categories: TaskCategory[]): Promise<void> {
-
+	async saveCategories(allCategories: TaskCategory[]): Promise<void> {
+		const categories = this.savedCategories.unsaved(allCategories);
 		if (categories.length === 0) return;
 
 		const user = await this.requireUser();
@@ -853,7 +907,8 @@ export class SupabaseService implements DataService {
 			throw error;
 		}
 
-		setCachedCategories(categories, user.id);
+		this.savedCategories.add(categories);
+		setCachedCategories(allCategories, user.id);
 	}
 
 	async getCategories(): Promise<TaskCategory[]> {
@@ -862,6 +917,7 @@ export class SupabaseService implements DataService {
 
 		const cachedResult = getCachedCategories(user.id);
 		if (cachedResult) {
+			this.savedCategories.add(cachedResult);
 			return cachedResult;
 		}
 
@@ -884,11 +940,13 @@ export class SupabaseService implements DataService {
 			isBillable: category.is_billable !== false
 		}));
 
+		this.savedCategories.add(result);
 		setCachedCategories(result, user.id);
 		return result;
 	}
 
 	async deleteCategory(id: string): Promise<void> {
+		this.savedCategories.forget(id);
 		const user = await this.requireUser();
 
 		const { error } = await supabase
@@ -909,7 +967,8 @@ export class SupabaseService implements DataService {
 	// Upsert-only: never deletes a row absent from `todos`, since `todos` may
 	// be a stale snapshot missing rows another device already saved. Deletion
 	// only happens via the explicit, single-row deleteTodo.
-	async saveTodos(todos: TodoItem[]): Promise<void> {
+	async saveTodos(allTodos: TodoItem[]): Promise<void> {
+		const todos = this.savedTodos.unsaved(allTodos);
 		if (todos.length === 0) return;
 
 		const user = await this.requireUser();
@@ -928,6 +987,7 @@ export class SupabaseService implements DataService {
 			.upsert(toUpsert, { onConflict: "id" });
 		trackDbCall("upsert", "todo_items");
 		if (error) throw error;
+		this.savedTodos.add(todos);
 	}
 
 	async getTodos(): Promise<TodoItem[]> {
@@ -945,7 +1005,7 @@ export class SupabaseService implements DataService {
 			throw error;
 		}
 
-		return (data || []).map((row: {
+		const result: TodoItem[] = (data || []).map((row: {
 			id: string;
 			text: string;
 			completed: boolean;
@@ -958,9 +1018,12 @@ export class SupabaseService implements DataService {
 			createdAt: row.created_at,
 			completedAt: row.completed_at ?? undefined
 		}));
+		this.savedTodos.add(result);
+		return result;
 	}
 
 	async deleteTodo(id: string): Promise<void> {
+		this.savedTodos.forget(id);
 		const user = await this.requireUser();
 		const { error } = await supabase
 			.from("todo_items")
@@ -974,11 +1037,13 @@ export class SupabaseService implements DataService {
 	// Upsert-only: never deletes a row absent from `tasks`, since `tasks` may
 	// be a stale snapshot missing rows another device already saved. Deletion
 	// happens via the explicit, single-row deletePlannedTask.
-	async savePlannedTasks(tasks: PlannedTask[]): Promise<void> {
+	async savePlannedTasks(allTasks: PlannedTask[]): Promise<void> {
+		const tasks = this.savedPlannedTasks.unsaved(allTasks);
 		if (tasks.length === 0) return;
 
 		const user = await this.requireUser();
 		await this.upsertPlannedTaskRows(tasks.map((t) => this.plannedTaskToRow(t, user.id)));
+		this.savedPlannedTasks.add(tasks);
 	}
 
 	// savePlannedTasks is already upsert-only here: one call for the whole batch.
@@ -989,6 +1054,7 @@ export class SupabaseService implements DataService {
 	async upsertPlannedTask(task: PlannedTask): Promise<void> {
 		const user = await this.requireUser();
 		await this.upsertPlannedTaskRows(this.plannedTaskToRow(task, user.id));
+		this.savedPlannedTasks.add([task]);
 	}
 
 	// Whether planned_tasks has the initiative_id column (migration
@@ -1048,6 +1114,7 @@ export class SupabaseService implements DataService {
 	}
 
 	async deletePlannedTask(id: string): Promise<void> {
+		this.savedPlannedTasks.forget(id);
 		const user = await this.requireUser();
 		const { error } = await supabase
 			.from("planned_tasks")
@@ -1074,7 +1141,7 @@ export class SupabaseService implements DataService {
 			throw error;
 		}
 
-		return (data || []).map((row: {
+		const result: PlannedTask[] = (data || []).map((row: {
 			id: string;
 			title: string;
 			description: string | null;
@@ -1105,11 +1172,14 @@ export class SupabaseService implements DataService {
 			createdAt: row.created_at,
 			updatedAt: row.updated_at
 		}));
+		this.savedPlannedTasks.add(result);
+		return result;
 	}
 
 	// Upsert-only: never deletes a row absent from `initiatives`, same rationale
 	// as savePlannedTasks above. Deletion happens via deleteInitiative.
-	async saveInitiatives(initiatives: Initiative[]): Promise<void> {
+	async saveInitiatives(allInitiatives: Initiative[]): Promise<void> {
+		const initiatives = this.savedInitiatives.unsaved(allInitiatives);
 		if (initiatives.length === 0) return;
 
 		const user = await this.requireUser();
@@ -1134,6 +1204,7 @@ export class SupabaseService implements DataService {
 			.upsert(toUpsert, { onConflict: "id" });
 		trackDbCall("upsert", "planning_initiatives");
 		if (error) throw error;
+		this.savedInitiatives.add(initiatives);
 	}
 
 	async upsertInitiative(initiative: Initiative): Promise<void> {
@@ -1154,9 +1225,11 @@ export class SupabaseService implements DataService {
 		}, { onConflict: "id" });
 		trackDbCall("upsert", "planning_initiatives");
 		if (error) throw error;
+		this.savedInitiatives.add([initiative]);
 	}
 
 	async deleteInitiative(id: string): Promise<void> {
+		this.savedInitiatives.forget(id);
 		const user = await this.requireUser();
 		const { error } = await supabase
 			.from("planning_initiatives")
@@ -1182,7 +1255,7 @@ export class SupabaseService implements DataService {
 			throw error;
 		}
 
-		return (data || []).map((row: {
+		const result: Initiative[] = (data || []).map((row: {
 			id: string;
 			project_id: string;
 			name: string;
@@ -1209,6 +1282,8 @@ export class SupabaseService implements DataService {
 			createdAt: row.created_at,
 			updatedAt: row.updated_at
 		}));
+		this.savedInitiatives.add(result);
+		return result;
 	}
 
 	// The local current day can be a leftover crash copy of a day that another
