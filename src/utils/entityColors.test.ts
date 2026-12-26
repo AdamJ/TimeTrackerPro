@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ENTITY_COLORS, findEntityColor, getUnusedColor } from "@/utils/entityColors";
+import { DEFAULT_CATEGORIES } from "@/config/categories";
+import { DEFAULT_PROJECTS } from "@/config/projects";
 import { formatRate, parseRate } from "@/utils/hourlyRate";
 
 const luminance = (hex: string) => {
@@ -22,6 +24,13 @@ describe("entity colors", () => {
   it("are found whatever the case, and other colors aren't", () => {
     expect(findEntityColor("#A73F22")?.name).toBe("Rust");
     expect(findEntityColor("#3B82F6")).toBeUndefined();
+  });
+
+  it("are used once each by the starting categories and projects", () => {
+    for (const items of [DEFAULT_CATEGORIES, DEFAULT_PROJECTS]) {
+      expect(items.every(({ color }) => findEntityColor(color))).toBe(true);
+      expect(new Set(items.map(({ color }) => color)).size).toBe(items.length);
+    }
   });
 
   it("start with one nothing uses yet", () => {

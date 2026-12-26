@@ -28,40 +28,35 @@
    and adjust the url() paths below to match. */
 @font-face {
   font-family: "Playfair Display";
-  src: url("/fonts/PlayfairDisplay-VariableFont_wght.ttf") format("truetype-variations"),
-       url("/fonts/PlayfairDisplay-VariableFont_wght.ttf") format("truetype");
+  src: url("/fonts/PlayfairDisplay-VariableFont_wght.woff2") format("woff2");
   font-weight: 400 900;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
   font-family: "Playfair Display";
-  src: url("/fonts/PlayfairDisplay-Italic-VariableFont_wght.ttf") format("truetype-variations"),
-       url("/fonts/PlayfairDisplay-Italic-VariableFont_wght.ttf") format("truetype");
+  src: url("/fonts/PlayfairDisplay-Italic-VariableFont_wght.woff2") format("woff2");
   font-weight: 400 900;
   font-style: italic;
   font-display: swap;
 }
 @font-face {
   font-family: "Inter";
-  src: url("/fonts/Inter-VariableFont_opsz_wght.ttf") format("truetype-variations"),
-       url("/fonts/Inter-VariableFont_opsz_wght.ttf") format("truetype");
+  src: url("/fonts/Inter-VariableFont_opsz_wght.woff2") format("woff2");
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
   font-family: "Inter";
-  src: url("/fonts/Inter-Italic-VariableFont_opsz_wght.ttf") format("truetype-variations"),
-       url("/fonts/Inter-Italic-VariableFont_opsz_wght.ttf") format("truetype");
+  src: url("/fonts/Inter-Italic-VariableFont_opsz_wght.woff2") format("woff2");
   font-weight: 100 900;
   font-style: italic;
   font-display: swap;
 }
 @font-face {
   font-family: "Fira Code";
-  src: url("/fonts/FiraCode-VariableFont_wght.ttf") format("truetype-variations"),
-       url("/fonts/FiraCode-VariableFont_wght.ttf") format("truetype");
+  src: url("/fonts/FiraCode-VariableFont_wght.woff2") format("woff2");
   font-weight: 300 700;
   font-style: normal;
   font-display: swap;

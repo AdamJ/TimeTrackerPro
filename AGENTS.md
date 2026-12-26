@@ -31,7 +31,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 - When fixing a bug, add a regression test as part of the same change.
 - Verify version alignment between related dev tools (e.g., vitest + @vitest/coverage) when test errors appear.
 
-### Test File Inventory (~976 JS/TS tests across 89 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
+### Test File Inventory (~980 JS/TS tests across 90 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
 
 | File | Coverage |
 |---|---|
@@ -115,6 +115,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 | `src/services/localStorageService/clearLocalData.test.ts` | Clearing the device at sign-out (data keys, backups, reports removed; UI prefs kept), clearing only reports and notes, legacy service-worker cache deletion, and `eraseThisDevice` surviving the save on `beforeunload` |
 | `server/app.test.ts` | SQL API bearer-token enforcement, open `/api/health`, CORS origin allowlist, `parseAllowedOrigins` (`// @vitest-environment node`) |
 | `src/lib/pwaCss.test.ts` | Every 44px touch-target rule in `public/pwa.css` sits under `(pointer: coarse)` (not a max-width query), safe-area padding kept while scrolling is locked, and `tailwind-merge` replaces `w-full` with the later `w-(--var)` shorthand |
+| `src/lib/fonts.test.ts` | Fonts are WOFF2 files that exist and are kept by the service worker |
 | `src/lib/checkDesignTokens.test.ts` | `check:design-tokens` rejects numbered Radix and Tailwind palette classes, accepts theme tokens |
 | `src/lib/supabase.test.ts` | Per-user data cache keying (projects/categories/clients) |
 | `src/lib/supabase.unconfigured.test.ts` | Regression: importing `@/lib/supabase` with no `VITE_SUPABASE_*` vars must not throw (it used to blank the app) and reports `isSupabaseConfigured` correctly |
@@ -226,7 +227,7 @@ export const MyComponent = () => {
 | `server/`                                     | Optional self-hosted SQL backend (Express + Knex, Postgres/MySQL) — see `docs/SQL_BACKEND.md` |
 | `src/contexts/AuthContext.tsx`                | Authentication state management                                                    |
 | `src/lib/supabase.ts`                         | Supabase client configuration and caching; builds an inert placeholder client and exports `isSupabaseConfigured` when env vars are missing (local-storage-only mode) |
-| `src/config/categories.ts`                    | Default category definitions                                                       |
+| `src/config/categories.ts`                    | Default category definitions, in colors from `entityColors.ts`                      |
 | `src/config/projects.ts`                      | Default project definitions                                                        |
 | `src/components/settings/` | The Settings page's parts. `ProjectsTab` lists projects under their client (clients have no page of their own), `CategoriesTab`, `PreferencesTab` (`ReportAuthorFields` saves on leaving both fields), and `DataTab` (`DownloadTime`, `ImportTime`). `SettingsLine` is one setting, `SettingsMenu` a More menu whose `blocked` items say why, `SettingsConfirm` the confirmation that returns focus |
 | `src/pages/Settings.tsx` | `/settings?tab=projects\|categories\|preferences\|data`; hosts the project and category dialogs. `/projectlist`, `/clients`, and `/categories` redirect here |
@@ -297,7 +298,7 @@ export const MyComponent = () => {
 | `src/pages/Report.tsx`, `src/components/report/` | `/report`: `WeekCover` (week, menu, ridge) over `WeekReports` (kinds as tabs in the bar above the sheet, project, notes, writing, Undo; mount it anew per week), which shows `WrittenReport` once there is one |
 | `src/utils/reportWeeks.ts` | `REPORT_KINDS` (names for each `ReportTone`), neighbor weeks, custom dates (`getRangeWeek`), `getReportKey`, work hours, ridge stops, `splitReportHours`. Pure ridge geometry is in `src/utils/weekRidge.ts` |
 | `src/styles/report.css` | The look of the Weekly Report page. Layout follows the sheet's width (container queries). The sheet comes from `tasks.css` |
-| `src/services/localStorageService/recovery.ts` | Lists/previews/restores localStorage schema-mismatch backup keys and desktop (Tauri) disk-backup snapshots; the read side of the write-only backup safety nets |
+| `src/services/localStorageService/recovery.ts` | Lists/previews/restores (a new kind of data must be added here and to both snapshots in `TimeTrackingContext`) localStorage schema-mismatch backup keys and desktop (Tauri) disk-backup snapshots; the read side of the write-only backup safety nets |
 | `src/hooks/useDataRecovery.ts`                | Unifies browser (`recovery.ts`) and desktop (`useElectronBackup`'s `listDiskBackups`/`readDiskBackup`, Tauri-backed) backup sources behind one list/preview/restore API |
 | `src/components/DataRecoveryDialog.tsx`       | Settings → Your data → "Restore a backup" (guest mode only): lists backups, previews entity-count diffs against current state, restores and reloads |
 | `src/hooks/useKeyboardShortcuts.ts`           | Global web/PWA `keydown` listener: `N` new task (plain key — `Cmd/Ctrl+N` is unpreventable in a regular browser tab), `Cmd/Ctrl+S` save, `Cmd/Ctrl+K` command palette, `?` shortcuts help; ignores typing targets except save/palette |

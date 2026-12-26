@@ -188,6 +188,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Smaller fixes from the December review.** Desktop backups include initiatives, and restoring an older backup leaves the ones you have alone. The app's fonts work offline and are less than half the size. The app no longer downloads about 7 MB of store screenshots and large icons for offline use. The starting categories and projects use the app's own colors (saved ones keep theirs), and the installed app loses its blue and purple line and blue title bar
+  — `src/services/localStorageService/recovery.ts`, `src/contexts/TimeTrackingContext.tsx`, `src/components/DataRecoveryDialog.tsx`, `public/fonts/`, `src/index.css`, `vite.config.ts`, `src/config/{categories,projects}.ts`, `public/{pwa.css,site.webmanifest}`, `index.html`
 - **Menus stay clear of a dock on the side of the screen**, as on an iPhone Duo. Opening a menu no longer widens the page under the dock, and menus, popovers, and lists keep 8px from the edge of the screen or whatever covers it. The phone More panel and its account menu also stop short of the dock
   — `src/hooks/useSafeAreaPadding.ts` (new), `src/components/ui/{dropdown-menu,context-menu,popover,select}.tsx`, `src/components/MobileNav.tsx`, `public/pwa.css`
 - **Bullets and numbers show in task descriptions and day notes.** Lists had no markers, and in the Archive, on the board, and in previews an empty line sat between every item. Lists, nested lists, and checklists now look right everywhere, archived days are much shorter, checklist boxes in notes are no longer oversized on phones, and links are underlined
