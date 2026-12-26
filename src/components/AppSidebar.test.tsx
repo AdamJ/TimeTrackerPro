@@ -101,6 +101,18 @@ describe("AppSidebar", () => {
     expect(tracking.forceSyncToDatabase).toHaveBeenCalledOnce();
   });
 
+  it("says so and loads again when the data couldn't be loaded", async () => {
+    isAuthenticated = true;
+    tracking.loadFailed = true;
+    tracking.retryLoad = vi.fn();
+    const user = userEvent.setup();
+    renderSidebar();
+    expect(screen.queryByText("All changes saved")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Couldn't load" }));
+    expect(tracking.retryLoad).toHaveBeenCalledOnce();
+    expect(tracking.forceSyncToDatabase).not.toHaveBeenCalled();
+  });
+
   it("is not rendered on phones, which use the tab bar", () => {
     isMobile = true;
     renderSidebar();

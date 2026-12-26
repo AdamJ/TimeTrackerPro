@@ -8,9 +8,11 @@ import {
 	DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { DiscardDayButton } from "@/components/DiscardDayButton";
 import { Label } from "@/components/ui/label";
 import { TimePicker } from "@/components/ui/scroll-time-picker";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
+import { getTotalDayDuration } from "@/utils/calculationUtils";
 import { AlertTriangle } from "lucide-react";
 
 function formatDateLabel(date: Date): string {
@@ -22,7 +24,7 @@ function formatDateLabel(date: Date): string {
 }
 
 export const StaleDayDialog: React.FC = () => {
-	const { isDayStale, dayStartTime, endDay, discardDay } = useTimeTracking();
+	const { isDayStale, dayStartTime, tasks, endDay, discardDay } = useTimeTracking();
 	const [selectedTime, setSelectedTime] = useState("23:59");
 
 	useEffect(() => {
@@ -66,13 +68,12 @@ export const StaleDayDialog: React.FC = () => {
 				</div>
 
 				<DialogFooter>
-					<Button
-						variant="outline"
-						onClick={discardDay}
-						className="text-destructive border-destructive hover:bg-destructive/10 hover:text-destructive"
-					>
-						Discard Day
-					</Button>
+					{/* The task left running has no real end yet, so only finished time is counted. */}
+					<DiscardDayButton
+						taskCount={tasks.length}
+						trackedMs={getTotalDayDuration(tasks, null, new Date())}
+						onDiscard={discardDay}
+					/>
 					<Button onClick={handleEndDay}>
 						End Day at {selectedTime}
 					</Button>

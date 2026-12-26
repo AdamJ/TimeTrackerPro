@@ -31,7 +31,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 - When fixing a bug, add a regression test as part of the same change.
 - Verify version alignment between related dev tools (e.g., vitest + @vitest/coverage) when test errors appear.
 
-### Test File Inventory (~972 JS/TS tests across 88 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
+### Test File Inventory (~985 JS/TS tests across 91 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
 
 | File | Coverage |
 |---|---|
@@ -49,6 +49,8 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 | `src/contexts/TimeTrackingContext.forceSync.test.tsx` | `forceSyncToDatabase` behavior, and a client that can't be saved: reported, and the rest still loads |
 | `src/contexts/TimeTrackingContext.guestMigration.test.tsx` | Full guest migration only on the first signed-in load per account (and after guest use), later loads only recover the current-day crash copy with no extra reads, failed migration retried |
 | `src/contexts/TimeTrackingContext.crossDevice.test.tsx` | Signed-in cross-device reconcile: no Unfinished Work Day prompt for a day archived elsewhere, Discard deletes nothing once the server has moved on, a local day that never reached the server is kept |
+| `src/contexts/TimeTrackingContext.saveSafety.test.tsx` | A failed load saves nothing and is retried on request or once online, a failed open-day save reported by `forceSyncToDatabase` and shown once, the device copy, a recovered day shown (and marked unsaved if it can't be uploaded), end time of a day posted after a reload |
+| `src/components/LoadFailed.test.tsx`, `DiscardDayButton.test.tsx` | Failed-load page and its Try again; Discard Day says what is lost and asks, unless there are no tasks |
 | `src/contexts/TimeTrackingContext.rename.test.tsx` | A renamed project or client on its past, open, and board tasks, revenue and invoices unchanged, projects saved before timed tasks, projects that share a name kept apart |
 | `src/services/dataService.test.ts` | `LocalStorageService` save/load round-trips |
 | `src/services/supabaseService.test.ts` | Upsert-only bulk saves and single-row deletes, `saveCurrentDay` refusing tasks already archived (`CurrentDayArchivedError`), migration dropping a stale local day instead of re-uploading it, `recoverLocalCurrentDay` (no calls without a larger crash copy, uploads a larger one, clears an archived one), archived projects saved and read back with a fallback for a missing column, (`saveProjects`, `deleteProject`, `saveCategories`, `deleteCategory`, `saveTodos`), plus `getCurrentDay`/`saveCurrentDay`, `getArchivedDays` task pagination past the 1000-row PostgREST cap, `checkNewSchema` schema detection, and `migrateFromLocalStorage` (no-op/no-existing-data/client-name-reconcile/error-swallow paths) |
@@ -318,6 +320,12 @@ export const MyComponent = () => {
 - `adjustTaskTime` collapses an end-before-start edit to a zero-length task; calculation and format helpers ignore or zero any negative value already in storage.
 - The Archive day editor rejects an end before the start (`getDraftErrors`, `END_BEFORE_START_MESSAGE`). It compares dates, not "HH:MM", so a day that already ran past midnight is fine. Equal times are allowed, since rounding can collapse a short task to zero length.
 - Show durations with `formatDuration` from `@/utils/timeUtil` ("1h 27m", whole minutes, rounded down, never seconds). Don't add another formatter; `formatDurationLong` is for text read as a sentence.
+
+## Saving the Open Day
+
+- Save the open day only through `saveDay` in `TimeTrackingContext`, never `dataService.saveCurrentDay` directly (`restoreArchivedDay` and `postDay` handle their own failures). It resolves to `false` when the day didn't reach storage, marks it unsaved, writes the device copy, and says so once.
+- `loadedServiceRef` is the service whose data is in memory. Until it matches the current service (loading, or `loadFailed`), nothing may be saved: memory holds an empty day, and saving it deletes the account's tasks. Pages aren't shown then; `App.tsx` renders `LoadFailed` instead.
+- `saveCurrentDay` deletes server tasks missing from the list it gets, so whatever a load uploads from the device must also be shown (`showDay`).
 
 ## Cross-Device Current Day
 
