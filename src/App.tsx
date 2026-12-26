@@ -114,7 +114,8 @@ const AppShell = () => {
             {actions}
           </div>
         </header>
-        <main id="main-content" tabIndex={-1}>
+        {/* SidebarInset is the page's <main>. */}
+        <div id="main-content" tabIndex={-1}>
           {/* Until the data is here, a page would show an empty day that can be started over the real one. */}
           {loading ? <PageLoader /> : loadFailed ? <LoadFailed /> : <Routes>
             <Route path="/" element={<Index />} />
@@ -137,7 +138,7 @@ const AppShell = () => {
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>}
-        </main>
+        </div>
       </SidebarInset>
       <MobileNav onOpenSearch={openCommandPalette} />
       <CommandPalette

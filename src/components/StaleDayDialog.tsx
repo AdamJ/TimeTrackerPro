@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from "react";
 import {
-	Dialog,
-	DialogContent,
-	DialogHeader,
-	DialogTitle,
-	DialogDescription,
-	DialogFooter,
-} from "@/components/ui/dialog";
+	AlertDialog,
+	AlertDialogContent,
+	AlertDialogHeader,
+	AlertDialogTitle,
+	AlertDialogDescription,
+	AlertDialogFooter,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { DiscardDayButton } from "@/components/DiscardDayButton";
 import { Label } from "@/components/ui/label";
@@ -42,20 +42,19 @@ export const StaleDayDialog: React.FC = () => {
 	};
 
 	return (
-		<Dialog open={isDayStale} onOpenChange={() => {}}>
-			<DialogContent>
-				<DialogHeader>
-					<DialogTitle className="flex items-center gap-2">
-						<AlertTriangle aria-hidden="true" className="w-5 h-5 text-warning" />
+		<AlertDialog open={isDayStale}>
+			<AlertDialogContent>
+				<AlertDialogHeader>
+					<AlertDialogTitle className="flex items-center gap-2">
+						<AlertTriangle aria-hidden="true" className="w-5 h-5" />
 						<span>Unfinished Work Day</span>
-					</DialogTitle>
-					<DialogDescription>
+					</AlertDialogTitle>
+					<AlertDialogDescription>
 						You have an open work day from{" "}
 						<strong>{dayStartTime ? formatDateLabel(dayStartTime) : "a previous day"}</strong>.
-						When did you finish working? This dialog can't be dismissed with Escape or by
-						clicking outside — choose "Discard Day" or "End Day" below to continue.
-					</DialogDescription>
-				</DialogHeader>
+						When did you finish working?
+					</AlertDialogDescription>
+				</AlertDialogHeader>
 
 				<div className="py-4">
 					<Label htmlFor="stale-end-time">End Time</Label>
@@ -67,7 +66,7 @@ export const StaleDayDialog: React.FC = () => {
 					/>
 				</div>
 
-				<DialogFooter>
+				<AlertDialogFooter>
 					{/* The task left running has no real end yet, so only finished time is counted. */}
 					<DiscardDayButton
 						taskCount={tasks.length}
@@ -77,8 +76,8 @@ export const StaleDayDialog: React.FC = () => {
 					<Button onClick={handleEndDay}>
 						End Day at {selectedTime}
 					</Button>
-				</DialogFooter>
-			</DialogContent>
-		</Dialog>
+				</AlertDialogFooter>
+			</AlertDialogContent>
+		</AlertDialog>
 	);
 };
