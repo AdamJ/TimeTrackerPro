@@ -284,6 +284,46 @@ describe("Timer reminder", () => {
   });
 });
 
+describe("Focus timer", () => {
+  const getSwitch = () => screen.getByRole("switch", { name: "Focus timer" });
+  const saved = () => JSON.parse(localStorage.getItem("timetracker_focus_settings") ?? "null");
+
+  it("is off, and shows its lengths and asks for notifications once turned on", async () => {
+    const requestPermission = vi.fn().mockResolvedValue("granted");
+    vi.stubGlobal("Notification", { permission: "default", requestPermission });
+    renderSettings("/settings?tab=preferences");
+    expect(getSwitch()).toHaveAttribute("data-state", "unchecked");
+    expect(screen.queryByLabelText("Long break")).not.toBeInTheDocument();
+
+    fireEvent.click(getSwitch());
+    await waitFor(() => expect(requestPermission).toHaveBeenCalledOnce());
+    expect(screen.getByLabelText("Focus")).toHaveTextContent("25 min");
+    expect(screen.getByLabelText("Break")).toHaveTextContent("5 min");
+    expect(screen.getByLabelText("Long break")).toHaveTextContent("15 min");
+    expect(saved().isOn).toBe(true);
+  });
+
+  it("works with notifications blocked, and says where notices show", async () => {
+    vi.stubGlobal("Notification", { permission: "denied", requestPermission: vi.fn() });
+    renderSettings("/settings?tab=preferences");
+    fireEvent.click(getSwitch());
+    expect(await screen.findByText(/Notifications are blocked, so notices only show in the app/)).toBeInTheDocument();
+    expect(getSwitch()).toHaveAttribute("data-state", "checked");
+  });
+
+  it("ends a running session when turned off, and keeps the lengths", () => {
+    localStorage.setItem(
+      "timetracker_focus_settings",
+      JSON.stringify({ isOn: true, lengths: { focus: 50, break: 10, longBreak: 20 } }),
+    );
+    localStorage.setItem("timetracker_focus_session", JSON.stringify({ phase: "focus", round: 1, startedAt: 0, endsAt: 1 }));
+    renderSettings("/settings?tab=preferences");
+    fireEvent.click(getSwitch());
+    expect(localStorage.getItem("timetracker_focus_session")).toBeNull();
+    expect(saved()).toEqual({ isOn: false, lengths: { focus: 50, break: 10, longBreak: 20 } });
+  });
+});
+
 describe("Report author", () => {
   it("is only there when signed in", () => {
     renderSettings("/settings?tab=preferences");

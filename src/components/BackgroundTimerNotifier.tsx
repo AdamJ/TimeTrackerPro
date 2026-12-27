@@ -6,6 +6,7 @@
 import { useEffect, useRef } from "react";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
 import { useBackgroundNotificationSetting } from "@/hooks/useBackgroundNotificationSetting";
+import { useFocusTimer } from "@/hooks/useFocusTimer";
 import { formatDuration, formatDurationLong } from "@/utils/timeUtil";
 
 const NOTIFY_AFTER_HIDDEN_MS = 5 * 60 * 1000;
@@ -14,10 +15,17 @@ const TITLE_TICK_MS = 1000;
 export const BackgroundTimerNotifier = () => {
 	const { currentTask } = useTimeTracking();
 	const [notificationsEnabled] = useBackgroundNotificationSetting();
+	const { session } = useFocusTimer();
+	const isInFocusSession = session !== null && session.phase !== "ready";
+	const isInFocusSessionRef = useRef(isInFocusSession);
 	const originalTitleRef = useRef(document.title);
 	const hiddenSinceRef = useRef<number | null>(null);
 	const notifiedRef = useRef(false);
 	const intervalRef = useRef<number | null>(null);
+
+	useEffect(() => {
+		isInFocusSessionRef.current = isInFocusSession;
+	}, [isInFocusSession]);
 
 	useEffect(() => {
 		const stopTicking = () => {
@@ -36,6 +44,9 @@ export const BackgroundTimerNotifier = () => {
 
 			const elapsedMs = Date.now() - currentTask.startTime.getTime();
 			document.title = `${formatDuration(elapsedMs)} · ${currentTask.title}`;
+
+			// The focus timer has its own notices. The wait starts over after it.
+			if (isInFocusSessionRef.current) hiddenSinceRef.current = Date.now();
 
 			const hiddenSince = hiddenSinceRef.current;
 			if (

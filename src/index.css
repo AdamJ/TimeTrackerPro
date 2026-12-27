@@ -22,6 +22,7 @@
 @import "./styles/report.css";
 @import "./styles/settings.css";
 @import "./styles/todo.css";
+@import "./styles/focus.css";
 
 /* ---------- Brand fonts ----------
    Copy /fonts from the design system into your project's

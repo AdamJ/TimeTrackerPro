@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from "vitest";
 import { render } from "@testing-library/react";
 import { act } from "react";
+import { setFocusSession } from "@/hooks/useFocusTimer";
 import { BackgroundTimerNotifier } from "./BackgroundTimerNotifier";
 
 let mockCurrentTask: { title: string; startTime: Date } | null = null;
@@ -27,6 +28,7 @@ describe("BackgroundTimerNotifier", () => {
 	let notificationSpy: Mock<(title: string, options?: NotificationOptions) => void>;
 
 	beforeEach(() => {
+		localStorage.clear();
 		vi.useRealTimers();
 		vi.useFakeTimers();
 		originalTitle = document.title;
@@ -131,6 +133,35 @@ describe("BackgroundTimerNotifier", () => {
 			vi.advanceTimersByTime(10 * 60 * 1000);
 		});
 
+		expect(notificationSpy).toHaveBeenCalledTimes(1);
+	});
+
+	it("stays quiet during a focus session and starts its wait over afterwards", () => {
+		const now = Date.now();
+		localStorage.setItem("timetracker_focus_settings", JSON.stringify({ isOn: true }));
+		setFocusSession({ phase: "focus", round: 1, startedAt: now, endsAt: now + 25 * 60 * 1000 });
+		mockCurrentTask = { title: "Write report", startTime: new Date() };
+		mockNotificationsEnabled = true;
+		render(<BackgroundTimerNotifier />);
+
+		act(() => {
+			setHidden(true);
+		});
+		act(() => {
+			vi.advanceTimersByTime(20 * 60 * 1000);
+		});
+		expect(notificationSpy).not.toHaveBeenCalled();
+
+		act(() => {
+			setFocusSession(null);
+		});
+		act(() => {
+			vi.advanceTimersByTime(4 * 60 * 1000);
+		});
+		expect(notificationSpy).not.toHaveBeenCalled();
+		act(() => {
+			vi.advanceTimersByTime(60 * 1000);
+		});
 		expect(notificationSpy).toHaveBeenCalledTimes(1);
 	});
 });

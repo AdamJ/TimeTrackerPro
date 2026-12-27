@@ -1,6 +1,7 @@
 import React from "react";
 import type { Task } from "@/contexts/TimeTrackingContext";
 import type { TaskCategory } from "@/config/categories";
+import { FocusControl } from "@/components/today/FocusControl";
 import { TaskActions } from "@/components/today/TaskActions";
 import { TaskMeta } from "@/components/today/TaskMeta";
 import { TrailMap } from "@/components/today/TrailMap";
@@ -38,11 +39,14 @@ export const RunningTaskCover: React.FC<RunningTaskCoverProps> = ({
               <h3 data-slot="task-title">{task.title}</h3>
               <TaskMeta task={task} category={category} />
             </div>
-            <div data-slot="today-cover-time">
-              <p data-slot="today-cover-duration">{formatDuration(duration)}</p>
-              <p data-slot="today-cover-since">
-                Since {time} {period}
-              </p>
+            <div data-slot="today-cover-foot">
+              <div data-slot="today-cover-time">
+                <p data-slot="today-cover-duration">{formatDuration(duration)}</p>
+                <p data-slot="today-cover-since">
+                  Since {time} {period}
+                </p>
+              </div>
+              <FocusControl />
             </div>
             {actions}
           </div>

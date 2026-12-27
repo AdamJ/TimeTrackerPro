@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
+import { setFocusSession } from "@/hooks/useFocusTimer";
 import { MobileNav } from "@/components/MobileNav";
 import { SidebarProvider } from "@/components/ui/sidebar";
 
@@ -112,6 +113,16 @@ describe("MobileNav", () => {
     const layer = (element: HTMLElement) => Number(/z-\[(\d+)\]/.exec(element.className)?.[1]);
     // The panel used to cover the dialog's buttons.
     expect(layer(dialog)).toBeGreaterThan(layer(panel));
+  });
+
+  it("shows the focus timer on the running task", () => {
+    currentTask = { id: "a", title: "Checkout flow", startTime: new Date() };
+    const startedAt = Date.now();
+    localStorage.setItem("timetracker_focus_settings", JSON.stringify({ isOn: true }));
+    setFocusSession({ phase: "focus", round: 1, startedAt, endsAt: startedAt + 25 * 60_000 });
+    renderNav("/tasks");
+    expect(screen.getByRole("link", { name: /Focus, 25 min left/ })).toHaveTextContent("Focus 25 min");
+    localStorage.clear();
   });
 
   it("shows the running task above the tabs, except on the Dashboard", () => {
