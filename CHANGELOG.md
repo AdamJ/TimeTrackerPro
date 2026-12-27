@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Native notifications in the Mac and Windows apps.** The Timer reminder in Settings now goes through the system's own notifications. The desktop window also keeps its timers running while it is hidden or minimized (macOS 14 and later; Windows has no such setting, so a reminder there can be up to about a minute late). iOS is not included, since it suspends the app in the background
+  — `src-tauri/{Cargo.toml,Cargo.lock,tauri.conf.json}`, `src-tauri/src/lib.rs`, `src-tauri/capabilities/desktop.json`
+
 - **New look for the rest of the forms.** **Edit task** is one form instead of two tabs, with the times and the length they make below the details. **Add past day** is laid out like the Archive's day editor: every task's fields are live at once, a bar at the bottom adds up the day, and missing fields are marked where they are. **New task** on the board also picks a status, and **New initiative** too. An initiative's panel shows its trail, its hours for all time, this week, and last week (instead of every week), and its linked tasks on ruled lines, with **Link** to add more. The **To-do** panel has larger targets, puts new to-dos in with Enter, and names the task each checklist comes from. No Supabase or schema changes
   — `src/components/{TaskEditDialog,BackdatedEntryDialog,PlannedTaskDialog,TaskFormFields,InitiativeDialog,InitiativeDetailDialog,TaskTrackingPanel}.tsx`, `src/components/archive/ArchiveDayFields.tsx` (new), `src/utils/pastDayDraft.ts` (new), `src/hooks/useNextFocus.ts` (new), `src/styles/todo.css` (new), `src/styles/{entity-form,initiatives,archive,tasks}.css`
 - **Preview on every field that takes Markdown.** Task descriptions and day notes all have the same **Preview** link, now also in Edit task, Add past day, and the Archive's day editor
