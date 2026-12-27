@@ -31,7 +31,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 - When fixing a bug, add a regression test as part of the same change.
 - Verify version alignment between related dev tools (e.g., vitest + @vitest/coverage) when test errors appear.
 
-### Test File Inventory (~1040 JS/TS tests across 99 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
+### Test File Inventory (~1070 JS/TS tests across 102 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
 
 | File | Coverage |
 |---|---|
@@ -110,12 +110,15 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 | `src/utils/archiveUtils.test.ts` | Archive months and date ranges by local date, weeks from Sunday and their names, day strip blocks |
 | `src/components/MarkdownDisplay.test.tsx` | Inline code and fenced blocks, bullets and numbers, checklists without bullets |
 | `src/components/dateParsing.test.ts` | Date parsing utilities |
-| `src/components/BackgroundTimerNotifier.test.tsx` | Document title/OS notification updates while a timer runs in the background |
+| `src/components/BackgroundTimerNotifier.test.tsx` | Document title/OS notification updates while a timer runs in the background, quiet during a focus session |
+| `src/utils/focusTimer.test.ts` | Focus timer rules: a round, the long break, catching up after sleep, minutes left, reading stored settings and sessions |
+| `src/components/FocusTimerNotifier.test.tsx` | Focus timer notices in the app and as system notifications, one after sleep, none twice across tabs, carries on through a task switch, stops with the day |
+| `src/components/today/FocusControl.test.tsx` | The focus button on the running task: start, panel, break now, skip, stop, keyboard focus kept |
 | `src/components/CommandPalette.test.tsx` | `Cmd/Ctrl+K` command palette actions and navigation, focus returned to its opener |
 | `src/components/DataRecoveryDialog.test.tsx` | Settings → Restore a backup dialog list/preview/restore flow |
 | `src/components/KeyboardShortcutsDialog.test.tsx` | `?` shortcuts help dialog content |
 | `src/components/TimerLiveRegion.test.tsx` | Screen-reader `aria-live` announcements for day/task start-stop transitions |
-| `src/pages/Settings.test.tsx` | Tabs in the URL, projects under clients, blocked client archive, focus kept after archiving, restore, delete warnings, Timer reminder, report author saved once on leaving the fields, backups and Delete everything without an account only, download dates and invoice errors, adding a file |
+| `src/pages/Settings.test.tsx` | Tabs in the URL, projects under clients, blocked client archive, focus kept after archiving, restore, delete warnings, Timer reminder, focus timer switch and lengths, report author saved once on leaving the fields, backups and Delete everything without an account only, download dates and invoice errors, adding a file |
 | `src/utils/settingsUtils.test.ts` | Grouping projects by client, download periods in local time with the last day included, file names, invoice clients, safe website links |
 | `src/components/AuthDialog.test.tsx` | "Use on device" button doesn't submit sign-in, autofill attributes, show/hide password, readable errors linked via `aria-describedby` |
 | `src/contexts/AuthContext.test.tsx` | `signOut` runs the `setBeforeSignOut` handler before `supabase.auth.signOut()`, passes the keep/remove choice, still signs out if the handler throws or exceeds `BEFORE_SIGN_OUT_TIMEOUT_MS`, and calls the `setOnSignOutFailed` handler only when Supabase fails to sign out; `signIn` returns a clear error without calling Supabase when `isSupabaseConfigured` is false; saved reports are cleared on `SIGNED_OUT` only |
@@ -335,6 +338,15 @@ export const MyComponent = () => {
 - `adjustTaskTime` collapses an end-before-start edit to a zero-length task; calculation and format helpers ignore or zero any negative value already in storage.
 - The Archive day editor rejects an end before the start (`getDraftErrors`, `END_BEFORE_START_MESSAGE`). It compares dates, not "HH:MM", so a day that already ran past midnight is fine. Equal times are allowed, since rounding can collapse a short task to zero length.
 - Show durations with `formatDuration` from `@/utils/timeUtil` ("1h 27m", whole minutes, rounded down, never seconds). Don't add another formatter; `formatDurationLong` is for text read as a sentence.
+
+## Focus Timer
+
+- It runs beside the task timer and never changes it: a break is not a pause, and nothing about it is stored with tasks. Keep it out of `TimeTrackingContext` and out of Supabase.
+- `src/utils/focusTimer.ts` has the rules (pure). Everything is worked out from the stored `endsAt`, never by counting ticks, so a suspended or reloaded window catches up.
+- Settings and the session are in localStorage (`timetracker_focus_settings`, `timetracker_focus_session`), read through `useFocusTimer`. The exported `beginFocus`, `beginBreak`, and `stopFocusTimer` read storage when called, so a button on an old notice is safe.
+- Only `FocusTimerNotifier` (mounted once in `App.tsx`) moves a session on when time runs out, gives notices, and stops it when no day is open.
+- `showSystemNotification` (`src/lib/systemNotifications.ts`) is for computers only: phones throw on `new Notification()`.
+- `FocusControl` sits on `RunningTaskCover`, `FocusTimerLine` in Settings → Preferences; both are styled in `src/styles/focus.css`.
 
 ## Saving the Open Day
 

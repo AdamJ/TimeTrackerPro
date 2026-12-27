@@ -17,6 +17,7 @@ import { Suspense, lazy, useCallback, useState } from "react";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { PwaUpdatePrompt } from "@/components/PwaUpdatePrompt";
 import { BackgroundTimerNotifier } from "@/components/BackgroundTimerNotifier";
+import { FocusTimerNotifier } from "@/components/FocusTimerNotifier";
 import { TimerLiveRegion } from "@/components/TimerLiveRegion";
 import { MobileNav } from "@/components/MobileNav";
 import { AppSidebar } from "@/components/AppSidebar";
@@ -168,6 +169,7 @@ const App = () => (
             <InstallPrompt />
             <PwaUpdatePrompt />
             <BackgroundTimerNotifier />
+            <FocusTimerNotifier />
             <TimerLiveRegion />
           </TooltipProvider>
         </PageTitleProvider>

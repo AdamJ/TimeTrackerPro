@@ -1,0 +1,233 @@
+/* The focus timer: the button on the running task's map, the panel it opens, and
+   its lengths in Settings. Change the tokens first. Parts are selected by
+   `data-slot`. This sits in the components layer, so a Tailwind utility on an
+   element still wins. */
+
+@layer components {
+  [data-slot="focus-control"],
+  [data-slot="focus-panel"] {
+    --focus-left: var(--primary);
+    --focus-track: var(--accent);
+    --focus-done: var(--trail-moss-deep);
+  }
+
+  [data-slot="focus-control"][data-phase="break"] {
+    --focus-left: var(--focus-done);
+  }
+
+  .dark :is([data-slot="focus-control"], [data-slot="focus-panel"]) {
+    --focus-track: var(--border);
+    --focus-done: var(--trail-sage);
+  }
+
+  /* The time and the button share a line. The button drops under it when there
+     is no room, on very narrow phones or after ten hours. */
+  [data-slot="today-cover-foot"] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  /* ---------- On the map ---------- */
+
+  [data-slot="focus-control"] {
+    position: relative;
+    /* In line with the buttons in the other corner. */
+    margin: 0 -14px -6px 0;
+  }
+
+  [data-slot="focus-control"] > button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0 0.875rem 0 0.75rem;
+    border-radius: 8px;
+    background: var(--card);
+    color: var(--card-foreground);
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  [data-slot="focus-control"] > button:focus-visible {
+    outline: 3px solid var(--cover-ink);
+    outline-offset: 2px;
+  }
+
+  [data-slot="focus-control"] > button > svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+  }
+
+  [data-slot="focus-control"] strong {
+    font-weight: 600;
+  }
+
+  @media (hover: hover) {
+    [data-slot="focus-control"] > button:hover {
+      background: var(--muted);
+    }
+  }
+
+  [data-slot="focus-ring"] {
+    fill: none;
+    stroke-width: 4;
+  }
+
+  [data-slot="focus-ring"] > [data-part="track"] {
+    stroke: var(--focus-track);
+  }
+
+  [data-slot="focus-ring"] > [data-part="left"] {
+    stroke: var(--focus-left);
+  }
+
+  @container today (width < 52rem) {
+    [data-slot="focus-control"] {
+      margin: 0 -8px -8px 0;
+    }
+
+    [data-slot="focus-control"] > button {
+      gap: 0.375rem;
+      padding: 0 0.625rem 0 0.5rem;
+      font-size: 0.875rem;
+    }
+  }
+
+  @container today (width < 30rem) {
+    [data-slot="focus-control"] [data-part="wide"] {
+      display: none;
+    }
+
+    /* So both fit on one line on most phones. */
+    [data-slot="today-cover-foot"]:has([data-slot="focus-control"]) [data-slot="today-cover-duration"] {
+      font-size: 2.75rem;
+    }
+  }
+
+  /* ---------- What it opens (in a popover, outside the card) ---------- */
+
+  [data-slot="focus-panel"] p {
+    color: var(--muted-foreground);
+  }
+
+  [data-slot="focus-panel"] h3 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    font-variant-numeric: lining-nums;
+    line-height: 1.25;
+  }
+
+  [data-slot="focus-trail"] {
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 2.5;
+  }
+
+  [data-slot="focus-trail"] > path {
+    stroke-width: 3;
+    stroke-dasharray: 1 7;
+    stroke-linecap: round;
+  }
+
+  [data-slot="focus-trail"] > circle {
+    fill: var(--popover);
+  }
+
+  [data-slot="focus-trail"] > [data-part="done"] {
+    fill: var(--focus-done);
+  }
+
+  [data-slot="focus-trail"] > [data-part="now"] {
+    fill: var(--focus-left);
+    stroke: none;
+  }
+
+  [data-slot="focus-panel"] > [data-part="actions"] {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  /* ---------- On other pages, on the running task ---------- */
+
+  [data-slot="running-task-focus"] {
+    position: relative;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+
+  [data-placement="sidebar"] > [data-slot="running-task-focus"] {
+    margin-top: auto;
+    margin-bottom: 0.3rem;
+  }
+
+  /* The card there only has room for the title and the time. */
+  @media (height < 46rem) {
+    [data-placement="sidebar"] > [data-slot="running-task-focus"] {
+      display: none;
+    }
+  }
+
+  [data-placement="bar"] > [data-slot="running-task-focus"] {
+    position: absolute;
+    right: 8.5rem;
+    bottom: 0.6875rem;
+  }
+
+  /* ---------- Lengths, in Settings ---------- */
+
+  [data-slot="settings-line"]:has([data-slot="focus-lengths"]) {
+    grid-template-columns: var(--settings-text-width) auto minmax(0, 1fr);
+  }
+
+  [data-slot="focus-lengths"] {
+    --select-width: auto;
+
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem 1rem;
+  }
+
+  [data-slot="focus-lengths"] > div {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  @container task-sheet (width < 50rem) {
+    [data-slot="settings-line"]:has([data-slot="focus-lengths"]) {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    [data-slot="settings-line"] > [data-part="more"] {
+      grid-column: 1 / -1;
+    }
+
+    [data-slot="focus-lengths"] {
+      justify-content: flex-start;
+    }
+  }
+
+  @container task-sheet (width < 30rem) {
+    [data-slot="focus-lengths"] {
+      --select-width: 100%;
+
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.625rem;
+    }
+
+    [data-slot="focus-lengths"] > div {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.25rem;
+    }
+  }
+}

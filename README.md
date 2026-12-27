@@ -16,6 +16,7 @@ A Progressive Web App (PWA) for time tracking built with React, TypeScript, and 
 
 - **Daily Time Tracking** — start/stop your workday with clear daily boundaries
 - **Today at a glance** — the running task on a contour map of your day, with earlier tasks logged below, newest first
+- **Focus Timer** — optional focus sessions and breaks on the running task, with your own lengths; the task timer keeps running throughout
 - **Task Management** — create, edit, and delete tasks with real-time duration tracking; tracked time is never negative, and an end time earlier than its start is rejected in every form
 - **Projects & Clients** — organize work by project with per-project hourly rates; projects and clients can be archived and restored
 - **Client Management** — maintain a managed client list with address and contact details; add, edit, and archive clients (blocked while they still have active projects); pick clients from a dropdown when creating projects
