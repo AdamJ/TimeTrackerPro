@@ -30,6 +30,9 @@ pub fn run() {
     let builder = builder
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        // Replaces the web view's `window.Notification`, so the frontend's
+        // ordinary `new Notification()` calls show native notifications.
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             let app_menu = menu::build_menu(app)?;
             app.set_menu(app_menu)?;
