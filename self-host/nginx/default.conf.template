@@ -1,0 +1,98 @@
+# The app and its API on one address, so the browser needs no CORS and the
+# app's Content-Security-Policy ('self') already covers it.
+
+resolver 127.0.0.11 valid=5s;
+
+upstream auth {
+  zone auth 64k;
+  server auth:9999 resolve;
+}
+
+upstream rest {
+  zone rest 64k;
+  server rest:3000 resolve;
+}
+
+upstream functions {
+  zone functions 64k;
+  server functions:9000 resolve;
+}
+
+# Every Supabase call carries the app's public key. Row Level Security is what
+# protects the data; this only turns away requests that aren't from the app.
+map_hash_bucket_size 512;
+map $http_apikey $known_key {
+  default 0;
+  "${ANON_KEY}" 1;
+}
+
+server {
+  listen 8080;
+  server_tokens off;
+  root /usr/share/nginx/html;
+
+  client_max_body_size 20m;
+  large_client_header_buffers 4 32k;
+
+  gzip on;
+  gzip_proxied any;
+  gzip_types text/css application/javascript application/json image/svg+xml application/manifest+json;
+
+  proxy_set_header Host $http_host;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  proxy_set_header X-Forwarded-Proto https;
+
+  location = /healthz {
+    access_log off;
+    default_type text/plain;
+    return 200 "ok\n";
+  }
+
+  # Accounts are managed from the command line on the server, never over HTTP.
+  location /auth/v1/admin {
+    return 404;
+  }
+
+  location /auth/v1/ {
+    if ($known_key = 0) {
+      return 401;
+    }
+    proxy_pass http://auth/;
+  }
+
+  location /rest/v1/ {
+    if ($known_key = 0) {
+      return 401;
+    }
+    proxy_pass http://rest/;
+  }
+
+  location = /functions/v1/ai-proxy {
+    if ($known_key = 0) {
+      return 401;
+    }
+    proxy_pass http://functions;
+    proxy_read_timeout 180s;
+    error_page 502 504 = @ai_off;
+  }
+
+  location @ai_off {
+    default_type application/json;
+    return 503 '{"error":"AI service not configured"}';
+  }
+
+  # File names in here change with their contents.
+  location /assets/ {
+    include /etc/nginx/snippets/security-headers.conf;
+    add_header Cache-Control "public, max-age=31536000, immutable";
+    try_files $uri =404;
+  }
+
+  # Everything else is checked for a newer version each time, including the
+  # service worker, so phones pick up an update.
+  location / {
+    include /etc/nginx/snippets/security-headers.conf;
+    add_header Cache-Control "no-cache";
+    try_files $uri $uri/ /index.html;
+  }
+}

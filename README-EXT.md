@@ -748,6 +748,7 @@ const MyPage = lazy(() => import("./pages/MyPage"));
 | [docs/SCHEMA_COMPATIBILITY.md](docs/SCHEMA_COMPATIBILITY.md)           | Database schema history                   |
 | [docs/MIGRATION.md](docs/MIGRATION.md)                                 | Supabase data migration guide             |
 | [docs/SQL_BACKEND.md](docs/SQL_BACKEND.md)                             | Self-hosted SQL (Postgres/MySQL) backend setup |
+| [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md)                           | Self-hosting the app and Supabase with Docker and Tailscale |
 | [docs/SECURITY.md](docs/SECURITY.md)                                   | Security configuration and practices      |
 | [docs/CSV_TEMPLATES_README.md](docs/CSV_TEMPLATES_README.md)           | CSV import/export format                  |
 | [docs/FEATURES.md](docs/FEATURES.md)                                   | Feature requests and improvement notes    |

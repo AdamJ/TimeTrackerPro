@@ -22,6 +22,8 @@ const ALLOWED_ORIGINS = new Set([
 	// Tauri desktop/iOS webview origins (macOS/iOS, Windows)
 	"tauri://localhost",
 	"http://tauri.localhost",
+	// Self-hosted installs add their own address here (see docs/SELF_HOSTING.md)
+	...(Deno.env.get("AI_PROXY_ALLOWED_ORIGINS") ?? "").split(",").map((o) => o.trim()).filter(Boolean),
 ]);
 // Largest body the client legitimately sends (a busy week's prompt is well under this).
 const MAX_BODY_BYTES = 256 * 1024;

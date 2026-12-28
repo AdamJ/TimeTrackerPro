@@ -1,0 +1,15 @@
+# Only what the build needs, so no .env file or data can end up in an image.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!.npmrc
+!index.html
+!vite.config.ts
+!postcss.config.js
+!components.json
+!tsconfig*.json
+!public
+!src
+!self-host/nginx
+**/.DS_Store
