@@ -31,7 +31,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 - When fixing a bug, add a regression test as part of the same change.
 - Verify version alignment between related dev tools (e.g., vitest + @vitest/coverage) when test errors appear.
 
-### Test File Inventory (~1070 JS/TS tests across 102 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
+### Test File Inventory (~1070 JS/TS tests across 103 files, plus 20 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs` run via `cargo test`)
 
 | File | Coverage |
 |---|---|
@@ -50,6 +50,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 | `src/contexts/TimeTrackingContext.guestMigration.test.tsx` | Full guest migration only on the first signed-in load per account (and after guest use), later loads only recover the current-day crash copy with no extra reads, failed migration retried |
 | `src/contexts/TimeTrackingContext.crossDevice.test.tsx` | Signed-in cross-device reconcile: no Unfinished Work Day prompt for a day archived elsewhere, Discard deletes nothing once the server has moved on, a local day that never reached the server is kept |
 | `src/contexts/TimeTrackingContext.saveSafety.test.tsx` | A failed load saves nothing and is retried on request or once online, a failed open-day save reported by `forceSyncToDatabase` and shown once, the device copy, a recovered day shown (and marked unsaved if it can't be uploaded), `hasUnsavedChanges` only while something isn't saved, a task from another device shown on return, end time of a day posted after a reload |
+| `src/App.test.tsx` | Running task on the phone bar when the app opens on a page other than the Dashboard |
 | `src/components/LoadFailed.test.tsx`, `DiscardDayButton.test.tsx` | Failed-load page and its Try again; Discard Day says what is lost and asks, unless there are no tasks |
 | `src/contexts/TimeTrackingContext.rename.test.tsx` | A renamed project or client on its past, open, and board tasks, revenue and invoices unchanged, projects saved before timed tasks, projects that share a name kept apart |
 | `src/services/dataService.test.ts` | `LocalStorageService` save/load round-trips |
@@ -219,6 +220,7 @@ export const MyComponent = () => {
 - **Taps must not lose their target.** Never let an error message or other content appear between press and release of a submit button; `FormDialog` prevents `mousedown` on its buttons so blur validation cannot shift the layout. Keep the submit button enabled and show errors (do not disable it to block validation).
 - **One `<main>`.** `ui/sidebar`'s `SidebarInset` is the page's main landmark, so `#main-content` in `App.tsx` is a plain `div`. Give every page a `PageLayout` `title`: it is the page's only `<h1>`.
 - **Touch targets key off the input device.** Use `@media (pointer: coarse)` (CSS) or the `pointer-coarse:` variant (Tailwind), never a viewport max-width, for 44px minimums. `public/pwa.css` is unlayered and beats Tailwind utilities, so size textareas with `rows`, not `min-h-*`.
+- **Keep `Suspense` around the pages only** (`App.tsx`). Around the whole shell, the memoized `MobileNav` can miss a context change that lands in the same render as a page still being fetched.
 - **Header actions must be memoized.** `PageLayout` puts `actions` in the app header, which re-renders the page; a new element on every render loops forever.
 - **Icon-only on small screens still needs a name.** Use `<span className="sr-only sm:not-sr-only">Label</span>`, never `hidden sm:block`.
 - **Safe areas and the bottom nav.** Fixed or overlay UI pads with `env(safe-area-inset-*)` and sits above `MobileNav` with `bottom-[calc(var(--mobile-nav-clearance)+env(safe-area-inset-bottom,0px))]`, which grows when the running task shows.

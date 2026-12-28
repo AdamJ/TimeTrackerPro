@@ -118,27 +118,37 @@ const AppShell = () => {
         {/* SidebarInset is the page's <main>. */}
         <div id="main-content" tabIndex={-1}>
           {/* Until the data is here, a page would show an empty day that can be started over the real one. */}
-          {loading ? <PageLoader /> : loadFailed ? <LoadFailed /> : <Routes>
-            <Route path="/" element={<Index />} />
-            <Route path="/tasks" element={<TaskList />} />
-            <Route path="/initiatives" element={<Initiatives />} />
-            <Route path="/projectlist" element={<Navigate to="/settings?tab=projects" replace />} />
-            <Route path="/projects/:id/planning" element={<PlanningRedirect />} />
-            <Route path="/categories" element={<Navigate to="/settings?tab=categories" replace />} />
-            <Route path="/clients" element={<Navigate to="/settings?tab=projects" replace />} />
-            <Route path="/archive" element={<Archive />} />
-            <Route path="/settings" element={<Settings />} />
-            <Route
-              path="/report"
-              element={
-                <ProtectedRoute>
-                  <Report />
-                </ProtectedRoute>
-              }
-            />
-            {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-            <Route path="*" element={<NotFound />} />
-          </Routes>}
+          {loading ? (
+            <PageLoader />
+          ) : loadFailed ? (
+            <LoadFailed />
+          ) : (
+            // Only the pages are lazy. Around the whole shell, the memoized MobileNav missed the
+            // day when it loaded in the same render as a page that was still being fetched.
+            <Suspense fallback={<PageLoader />}>
+              <Routes>
+                <Route path="/" element={<Index />} />
+                <Route path="/tasks" element={<TaskList />} />
+                <Route path="/initiatives" element={<Initiatives />} />
+                <Route path="/projectlist" element={<Navigate to="/settings?tab=projects" replace />} />
+                <Route path="/projects/:id/planning" element={<PlanningRedirect />} />
+                <Route path="/categories" element={<Navigate to="/settings?tab=categories" replace />} />
+                <Route path="/clients" element={<Navigate to="/settings?tab=projects" replace />} />
+                <Route path="/archive" element={<Archive />} />
+                <Route path="/settings" element={<Settings />} />
+                <Route
+                  path="/report"
+                  element={
+                    <ProtectedRoute>
+                      <Report />
+                    </ProtectedRoute>
+                  }
+                />
+                {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+            </Suspense>
+          )}
         </div>
       </SidebarInset>
       <MobileNav onOpenSearch={openCommandPalette} />
@@ -162,9 +172,7 @@ const App = () => (
             <Toaster />
             <Sonner />
             <BrowserRouter>
-              <Suspense fallback={<PageLoader />}>
-                <AppShell />
-              </Suspense>
+              <AppShell />
             </BrowserRouter>
             <InstallPrompt />
             <PwaUpdatePrompt />
