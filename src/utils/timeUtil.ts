@@ -50,7 +50,6 @@ export const formatDurationLong = (milliseconds: number): string => {
 // but cheap to reuse. Module-level constants are created once per page load.
 const _timeFormatter = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
 const _dateFormatter = new Intl.DateTimeFormat('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-const _dateShortFormatter = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
 export const formatTime = (date: Date): string => _timeFormatter.format(date);
 
@@ -61,8 +60,6 @@ export const splitClockTime = (date: Date): { time: string; period: string } => 
 };
 
 export const formatDate = (date: Date): string => _dateFormatter.format(date);
-
-export const formatDateShort = (date: Date): string => _dateShortFormatter.format(date);
 
 export const formatHoursDecimal = (milliseconds: number): number => {
   return Math.round((milliseconds / (1000 * 60 * 60)) * 100) / 100;
@@ -80,14 +77,6 @@ export const formatTimeForInput = (date: Date): string => {
   const hours = rounded.getHours().toString().padStart(2, "0");
   const minutes = rounded.getMinutes().toString().padStart(2, "0");
   return `${hours}:${minutes}`;
-};
-
-export const calculateHourlyRate = (
-	totalDuration: number,
-	rate: number
-): number => {
-	const hours = formatHoursDecimal(totalDuration);
-	return Math.round(hours * rate * 100) / 100;
 };
 
 /**
