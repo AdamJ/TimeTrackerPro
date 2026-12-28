@@ -199,6 +199,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- On phones, the running task now shows above the tabs right away when the app opens or reloads on a page other than the Dashboard. It used to stay hidden until you changed pages. The navigation also stays in place the first time a page loads
+  — `src/App.tsx`
 - Changing a task's details and its times in Edit task at once now saves both. The times used to be saved over the new details
   — `src/contexts/TimeTrackingContext.tsx` (`adjustTaskTime`), `src/components/TaskEditDialog.tsx`
 - Editing a task no longer removes its project when that project has since been deleted
