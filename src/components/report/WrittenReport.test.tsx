@@ -5,6 +5,9 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WrittenReport } from "@/components/report/WrittenReport";
 
+const mockToast = vi.fn();
+vi.mock("@/hooks/use-toast", () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
+
 const props = {
   report: {
     text: "This is a **test** report.",
@@ -41,6 +44,7 @@ afterEach(() => {
   });
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  delete window.electronAPI;
   delete (navigator as unknown as { share?: unknown }).share;
 });
 
@@ -149,6 +153,56 @@ describe("copy and share", () => {
     await act(async () => undefined);
     expect(share).toHaveBeenCalledTimes(1);
     expect(writeText).not.toHaveBeenCalled();
+  });
+});
+
+describe("in the desktop app", () => {
+  const stubDesktop = (api: Partial<NonNullable<Window["electronAPI"]>>) => {
+    window.electronAPI = api as NonNullable<Window["electronAPI"]>;
+  };
+
+  it("copies natively", async () => {
+    const copyText = vi.fn().mockResolvedValue(undefined);
+    stubDesktop({ copyText });
+    render(<WrittenReport {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
+    expect(copyText).toHaveBeenCalledWith(props.report.text);
+  });
+
+  it("says when copying failed", async () => {
+    stubDesktop({ copyText: vi.fn().mockRejectedValue("denied") });
+    render(<WrittenReport {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Couldn't copy the report" })));
+    expect(screen.queryByRole("button", { name: "Copied" })).not.toBeInTheDocument();
+  });
+
+  it("saves through the native dialog, and says when that failed", async () => {
+    const saveTextFile = vi.fn().mockResolvedValueOnce(null).mockRejectedValueOnce("full");
+    stubDesktop({ saveTextFile });
+    render(<WrittenReport {...props} />);
+    await chooseMore("Download as Markdown");
+    expect(saveTextFile).toHaveBeenCalledWith("report-jan-11-jan-17-2026.md", props.report.text);
+    expect(mockToast).not.toHaveBeenCalled();
+    await chooseMore("Download as text");
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Couldn't save the file" })));
+  });
+
+  it("leaves print mode and says so when printing is refused", async () => {
+    const title = document.title;
+    vi.spyOn(window, "print").mockImplementation(() => Promise.reject("not allowed") as unknown as void);
+    render(<WrittenReport {...props} />);
+    printReport();
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Couldn't open the print dialog" })));
+    expect(document.body).not.toHaveClass("print-summary-mode");
+    expect(document.title).toBe(title);
+    expect(portal()).toBeNull();
+  });
+
+  it("is allowed to print, which macOS does through a Tauri command", () => {
+    const capability = JSON.parse(readFileSync(resolve(__dirname, "../../../src-tauri/capabilities/desktop.json"), "utf8"));
+    expect(capability.permissions).toContain("core:webview:allow-print");
   });
 });
 

@@ -1,7 +1,19 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { checkForUpdatesManual, checkForUpdatesSilent } from "@/lib/tauriUpdater";
+import { toast } from "@/hooks/use-toast";
 import { isIOS } from "@/lib/platform";
+
+// The web view has no print shortcut of its own on macOS. `beforeprint` still
+// fires, so the Weekly Report prints as its document, as in a browser.
+async function printPage(): Promise<void> {
+  try {
+    // On macOS this is a Tauri command, so it returns a promise.
+    await (window.print() as unknown);
+  } catch {
+    toast({ title: "Couldn't open the print dialog", description: "Please try again.", variant: "destructive" });
+  }
+}
 
 // Populates window.electronAPI with the same shape electron/preload.ts used
 // to expose, so useElectronBackup.ts and useElectronMenuActions.ts work
@@ -16,6 +28,9 @@ export function installTauriElectronApiShim(): void {
     listBackups: () => invoke("backup_list"),
     readBackup: (name: string) => invoke("backup_read", { name }),
     clearBackups: () => invoke("backup_clear"),
+    copyText: (text: string) => invoke("copy_text", { text }),
+    // Not registered on iOS, where the save dialog works differently.
+    saveTextFile: isIOS ? undefined : (name: string, content: string) => invoke("save_text_file", { name, content }),
 
     requestFlushBeforeQuit: (callback: () => void | Promise<void>) => {
       void listen("before-quit-flush", async () => {
@@ -38,6 +53,10 @@ export function installTauriElectronApiShim(): void {
       void listen<string>("menu:action", (event) => {
         if (event.payload === "check-updates") {
           void checkForUpdatesManual();
+          return;
+        }
+        if (event.payload === "print") {
+          void printPage();
           return;
         }
         callback(event.payload);

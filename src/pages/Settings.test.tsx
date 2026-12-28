@@ -8,7 +8,7 @@ import Settings from "@/pages/Settings";
 const mockToast = vi.fn();
 const mockUseAuth = vi.fn();
 const saveReportAuthor = vi.fn();
-const downloadFile = vi.fn();
+const downloadFile = vi.fn(async (_content: unknown, name: unknown, _type: unknown): Promise<unknown> => name);
 const eraseThisDevice = vi.fn();
 let isMobile = true;
 
@@ -22,9 +22,8 @@ vi.mock("@/lib/reportProfile", async (original) => ({
   ...(await original<typeof import("@/lib/reportProfile")>()),
   saveReportAuthor: (...args: unknown[]) => saveReportAuthor(...args),
 }));
-vi.mock("@/utils/settingsUtils", async (original) => ({
-  ...(await original<typeof import("@/utils/settingsUtils")>()),
-  downloadFile: (...args: unknown[]) => downloadFile(...args),
+vi.mock("@/lib/textOutput", () => ({
+  downloadFile: (content: string, name: string, type: string) => downloadFile(content, name, type),
 }));
 vi.mock("@/services/localStorageService/clearLocalData", async (original) => ({
   ...(await original<typeof import("@/services/localStorageService/clearLocalData")>()),
@@ -409,6 +408,7 @@ describe("Your data", () => {
     await user.click(screen.getByRole("button", { name: "Download" }));
     expect(context.exportToCSV).toHaveBeenCalledWith(new Date(2026, 0, 5), new Date(2026, 0, 9, 23, 59, 59, 999));
     expect(downloadFile).toHaveBeenCalledWith("csv", "timetracker_export_2026-01-05_to_2026-01-09.csv", expect.any(String));
+    expect(await screen.findByText("Downloaded timetracker_export_2026-01-05_to_2026-01-09.csv")).toBeInTheDocument();
   });
 
   it("says so instead of downloading an empty file", async () => {
@@ -416,6 +416,19 @@ describe("Your data", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: "Download" }));
     expect(downloadFile).not.toHaveBeenCalled();
     expect(document.getElementById("download-message")).not.toBeEmptyDOMElement();
+  });
+
+  it.each([
+    ["shows the name chosen in the desktop save dialog", async () => "mine.csv", "Downloaded mine.csv"],
+    ["shows nothing when the save dialog is closed", async () => null, ""],
+    ["says when the file couldn't be saved", async () => Promise.reject(new Error("full")), "Couldn't save the file. Please try again."],
+  ])("%s", async (_name, result, message) => {
+    track(new Date(2026, 0, 9, 17));
+    downloadFile.mockImplementationOnce(result);
+    renderSettings("/settings?tab=data");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Download" }));
+    expect(downloadFile).toHaveBeenCalled();
+    expect(document.getElementById("download-message")?.textContent).toBe(message);
   });
 
   it("asks for a client before making an invoice", async () => {

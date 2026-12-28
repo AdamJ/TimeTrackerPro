@@ -5,10 +5,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ResponsiveSelect } from "@/components/ui/responsive-select";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
+import { downloadFile } from "@/lib/textOutput";
 import {
   type DateSpan,
   DOWNLOAD_PERIODS,
-  downloadFile,
   type DownloadFormat,
   type DownloadPeriod,
   getDaysInSpan,
@@ -42,6 +42,15 @@ export const DownloadTime: React.FC = () => {
     document.getElementById(`download-${field}`)?.focus();
   };
 
+  const save = async (content: string, name: string, type: string) => {
+    try {
+      const savedName = await downloadFile(content, name, type);
+      setMessage(savedName ? { text: `Downloaded ${savedName}` } : null);
+    } catch {
+      setMessage({ text: "Couldn't save the file. Please try again." });
+    }
+  };
+
   const handleDownload = () => {
     if (format === "invoice" && !client) return fail("client", "Choose a client for the invoice.");
     if (period === "custom") {
@@ -58,9 +67,9 @@ export const DownloadTime: React.FC = () => {
     }
     const name = getDownloadName(format, span, client);
     if (format === "csv") {
-      downloadFile(exportToCSV(span?.start, span?.end), name, "text/csv");
+      void save(exportToCSV(span?.start, span?.end), name, "text/csv");
     } else if (format === "json") {
-      downloadFile(exportToJSON(span?.start, span?.end), name, "application/json");
+      void save(exportToJSON(span?.start, span?.end), name, "application/json");
     } else {
       const starts = days.map((day) => new Date(day.startTime).getTime());
       const { start, end }: DateSpan = span ?? {
@@ -72,9 +81,8 @@ export const DownloadTime: React.FC = () => {
         setMessage({ text: `No billable time for ${client} in those dates.` });
         return;
       }
-      downloadFile(JSON.stringify(invoice, null, 2), name, "application/json");
+      void save(JSON.stringify(invoice, null, 2), name, "application/json");
     }
-    setMessage({ text: `Downloaded ${name}` });
   };
 
   const change = <T,>(set: (value: T) => void) => (value: T) => {

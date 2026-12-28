@@ -110,17 +110,6 @@ export function getDownloadName(format: DownloadFormat, span: DateSpan | null, c
   return `timetracker_export${dates}.${format}`;
 }
 
-export function downloadFile(content: string, name: string, type: string): void {
-  const url = URL.createObjectURL(new Blob([content], { type }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-}
-
 /** Whether another project or client, archived ones included, already goes by this name. */
 export function isNameTaken(items: { id: string; name: string }[], name: string, ownId?: string): boolean {
   const wanted = name.trim().toLowerCase();

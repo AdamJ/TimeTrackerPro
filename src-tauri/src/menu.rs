@@ -14,6 +14,9 @@ pub fn build_menu(app: &App) -> tauri::Result<Menu<Wry>> {
     let export = MenuItemBuilder::with_id("export", "Export Data…")
         .accelerator("CmdOrCtrl+E")
         .build(app)?;
+    let print = MenuItemBuilder::with_id("print", "Print…")
+        .accelerator("CmdOrCtrl+P")
+        .build(app)?;
     let settings = MenuItemBuilder::with_id("settings", "Settings…")
         .accelerator(if is_mac { "Cmd+," } else { "Ctrl+," })
         .build(app)?;
@@ -21,7 +24,9 @@ pub fn build_menu(app: &App) -> tauri::Result<Menu<Wry>> {
     let mut file_builder = SubmenuBuilder::new(app, "File")
         .item(&new_task)
         .item(&save)
-        .item(&export);
+        .item(&export)
+        .separator()
+        .item(&print);
     if !is_mac {
         file_builder = file_builder.separator().item(&settings);
     }
@@ -157,6 +162,7 @@ mod tests {
             "new-task",
             "save",
             "export",
+            "print",
             "settings",
             "command-palette",
             "shortcuts-help",

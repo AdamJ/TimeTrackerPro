@@ -2,6 +2,7 @@ mod backup;
 #[cfg(desktop)]
 mod menu;
 mod quit_flush;
+mod text_output;
 
 use backup::BackupState;
 use quit_flush::QuitState;
@@ -10,6 +11,7 @@ use quit_flush::QuitState;
 pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(BackupState::default())
         .manage(QuitState::default())
@@ -19,6 +21,9 @@ pub fn run() {
             backup::backup_read,
             backup::backup_clear,
             quit_flush::before_quit_flush_done,
+            text_output::copy_text,
+            #[cfg(desktop)]
+            text_output::save_text_file,
         ])
         .on_window_event(quit_flush::handle_window_event);
 

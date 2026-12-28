@@ -18,6 +18,7 @@ const shortcuts: { keys: string[]; description: string }[] = [
   { keys: ["N"], description: "Create a new task" },
   { keys: [modKey, "S"], description: "Save changes" },
   { keys: [modKey, "K"], description: "Jump to a page or command" },
+  { keys: [modKey, "P"], description: "Print this page" },
   { keys: ["?"], description: "Show this list of shortcuts" },
 ];
 

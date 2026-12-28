@@ -13,7 +13,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { toast } from "@/hooks/use-toast";
 import type { SavedReport } from "@/hooks/useReportStorage";
+import { copyText, downloadFile } from "@/lib/textOutput";
 import { formatClock } from "@/utils/archiveUtils";
 import { getReportSections, readLeftOut, removeDetails, removeSections, saveLeftOut } from "@/utils/reportPrint";
 import { stripReportTitleBlock } from "@/utils/reportUtils";
@@ -37,22 +39,14 @@ const slugify = (label: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
-function download(text: string, weekLabel: string, extension: "txt" | "md") {
-  const url = URL.createObjectURL(new Blob([text], { type: extension === "md" ? "text/markdown" : "text/plain" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `report-${slugify(weekLabel)}.${extension}`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-}
+const showFailedToast = (title: string) => toast({ title, description: "Please try again.", variant: "destructive" });
 
 // Puts the page into print mode synchronously, so the report is in the DOM when
 // the print dialog takes its copy. The body class makes public/print.css hide
-// everything else, and document.title names the PDF. Undone on afterprint.
+// everything else, and document.title names the PDF. Undone on afterprint, or with
+// the returned function when printing fails.
 function beginPrintMode(setPrinting: (printing: boolean) => void, meta: ReportPrintMeta) {
-  if (document.body.classList.contains("print-summary-mode")) return;
+  if (document.body.classList.contains("print-summary-mode")) return undefined;
   flushSync(() => setPrinting(true));
   document.body.classList.add("print-summary-mode");
   const previousTitle = document.title;
@@ -64,6 +58,7 @@ function beginPrintMode(setPrinting: (printing: boolean) => void, meta: ReportPr
     setPrinting(false);
   };
   window.addEventListener("afterprint", cleanup);
+  return cleanup;
 }
 
 function formatSavedAt(iso: string): string {
@@ -111,18 +106,26 @@ export const WrittenReport: React.FC<WrittenReportProps> = ({ report, name, isSt
   // Browser print shortcuts print the report too, not the whole page, with the
   // parts that were left out last time.
   useEffect(() => {
-    const handleBeforePrint = () => beginPrintMode(setIsPrinting, removeDetails(printMeta, leftOut));
+    const handleBeforePrint = () => {
+      beginPrintMode(setIsPrinting, removeDetails(printMeta, leftOut));
+    };
     window.addEventListener("beforeprint", handleBeforePrint);
     return () => window.removeEventListener("beforeprint", handleBeforePrint);
   }, [printMeta, leftOut]);
-  const print = (nextLeftOut: string[]) => {
+  const print = async (nextLeftOut: string[]) => {
     saveLeftOut(nextLeftOut);
     flushSync(() => {
       setLeftOut(nextLeftOut);
       setIsChoosing(false);
     });
-    beginPrintMode(setIsPrinting, removeDetails(printMeta, nextLeftOut));
-    window.print();
+    const endPrintMode = beginPrintMode(setIsPrinting, removeDetails(printMeta, nextLeftOut));
+    try {
+      // In the Mac app this is a Tauri command, so it returns a promise.
+      await (window.print() as unknown);
+    } catch {
+      endPrintMode?.();
+      showFailedToast("Couldn't open the print dialog");
+    }
   };
 
   useEffect(() => {
@@ -131,10 +134,15 @@ export const WrittenReport: React.FC<WrittenReportProps> = ({ report, name, isSt
     return () => clearTimeout(timer);
   }, [isCopied]);
   const copy = () => {
-    navigator.clipboard
-      ?.writeText(text)
+    copyText(text)
       .then(() => setIsCopied(true))
-      .catch(() => undefined);
+      .catch(() => showFailedToast("Couldn't copy the report"));
+  };
+  const download = (extension: "txt" | "md") => {
+    const type = extension === "md" ? "text/markdown" : "text/plain";
+    downloadFile(text, `report-${slugify(report.weekLabel)}.${extension}`, type).catch(() =>
+      showFailedToast("Couldn't save the file")
+    );
   };
   const canShare = typeof navigator.share === "function";
   const share = () => {
@@ -220,11 +228,11 @@ export const WrittenReport: React.FC<WrittenReportProps> = ({ report, name, isSt
                   {sharesFirst ? "Copy" : "Share"}
                 </DropdownMenuItem>
               )}
-              <DropdownMenuItem onClick={() => download(text, report.weekLabel, "txt")}>
+              <DropdownMenuItem onClick={() => download("txt")}>
                 <Download className="mr-2 size-4" />
                 Download as text
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => download(text, report.weekLabel, "md")}>
+              <DropdownMenuItem onClick={() => download("md")}>
                 <Download className="mr-2 size-4" />
                 Download as Markdown
               </DropdownMenuItem>

@@ -105,11 +105,12 @@ Available in both the web/PWA build and the Tauri desktop app:
 | `N` | Create a new task (Dashboard only — a no-op elsewhere, it never redirects you) |
 | `Cmd/Ctrl+S` | Save changes (triggers a manual sync) — a toast confirms success or reports failure |
 | `Cmd/Ctrl+K` | Open the command palette — jump to any page or run an action |
+| `Cmd/Ctrl+P` | Print the page (on the Weekly Report, only the report) |
 | `?` | Show the keyboard shortcuts help dialog |
 
 New Task uses a plain `N` rather than `Cmd/Ctrl+N` in the web/PWA build because Chrome and Firefox reserve that combination for opening a new browser window and never deliver it to page JavaScript from a regular tab — it's unpreventable outside of an installed PWA. The command palette and help dialog are also reachable from the keyboard icon in the page header.
 
-On the Tauri desktop build, `Cmd/Ctrl+S`/`Cmd/Ctrl+K` are native menu accelerators (File/View menus, built in Rust) dispatched to the frontend as a `menu:action` event; New Task keeps the native `Cmd/Ctrl+N` accelerator there too, since a native app menu doesn't have the browser's reservation. `?` has no native accelerator but works identically on both platforms since it isn't intercepted by the OS menu layer.
+On the Tauri desktop build, `Cmd/Ctrl+S`/`Cmd/Ctrl+K`/`Cmd/Ctrl+P` are native menu accelerators (File/View menus, built in Rust) dispatched to the frontend as a `menu:action` event; New Task keeps the native `Cmd/Ctrl+N` accelerator there too, since a native app menu doesn't have the browser's reservation. `?` has no native accelerator but works identically on both platforms since it isn't intercepted by the OS menu layer.
 
 ### Editing Several Tasks at Once
 
@@ -254,7 +255,7 @@ Reports and notes stay on the device they were written on, until you write a new
 
 Your choices are remembered on the device. They change only the printout, not the saved report.
 
-Browser print shortcuts (Cmd/Ctrl+P) produce the same document, and the saved PDF is named after the report type, the client if it's included, and the period.
+The print shortcut (Cmd/Ctrl+P) produces the same document, and the saved PDF is named after the report type, the client if it's included, and the period. In the Mac and Windows apps it is also **File → Print…**, and downloads open a Save dialog.
 
 ---
 
