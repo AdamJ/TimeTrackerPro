@@ -376,21 +376,6 @@ export function buildSummaryPrompt(
 // ---------------------------------------------------------------------------
 
 /**
- * Returns a Set of week keys (ISO date strings of Sundays) that have data.
- * Used by the week picker to highlight available weeks.
- */
-export function getAvailableWeekKeys(days: ArchivedDay[]): Set<string> {
-  const keys = new Set<string>();
-  for (const day of days) {
-    const d = new Date(day.date);
-    if (!isNaN(d.getTime())) {
-      keys.add(weekKey(getWeekStart(d)));
-    }
-  }
-  return keys;
-}
-
-/**
  * Returns the most recent complete calendar week that has archived data.
  * "Complete" means the week's Saturday has already passed.
  * Falls back to the most recent week with data if none are complete.

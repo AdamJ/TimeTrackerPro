@@ -44,7 +44,6 @@ const DAY_HEADING_SHORT = new Intl.DateTimeFormat("en-US", { weekday: "long", mo
 const TimeTrackerContent = () => {
   const {
     isDayStarted,
-    isDayStale,
     dayStartTime,
     currentTask,
     tasks,
