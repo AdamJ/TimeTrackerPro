@@ -254,7 +254,7 @@ Reports and notes stay on the device they were written on, until you write a new
 
 Your choices are remembered on the device. They change only the printout, not the saved report.
 
-Browser print shortcuts (Cmd/Ctrl+P) produce the same document, and the saved PDF is named after the report type, the client if it's included, and the period.
+Browser print shortcuts (Cmd/Ctrl+P) produce the same document, and the saved PDF is named after the report type, the client if it's included, and the period. In the Mac and Windows apps, use the **Print or PDF** button; downloads there open a Save dialog.
 
 ---
 

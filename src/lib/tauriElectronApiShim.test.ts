@@ -42,8 +42,21 @@ describe("installTauriElectronApiShim", () => {
 
     expect(window.electronAPI).toBeDefined();
     expect(Object.keys(window.electronAPI!).sort()).toEqual(
-      ["clearBackups", "listBackups", "onMenuAction", "readBackup", "requestFlushBeforeQuit", "writeBackup"].sort(),
+      ["clearBackups", "copyText", "listBackups", "onMenuAction", "readBackup", "requestFlushBeforeQuit", "saveTextFile", "writeBackup"].sort(),
     );
+  });
+
+  it("copies and saves text through the native commands", async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (window as any).__TAURI_INTERNALS__ = {};
+    const install = await loadShim();
+    install();
+
+    await window.electronAPI!.copyText!("report");
+    await window.electronAPI!.saveTextFile!("report.md", "text");
+
+    expect(invokeMock).toHaveBeenCalledWith("copy_text", { text: "report" });
+    expect(invokeMock).toHaveBeenCalledWith("save_text_file", { name: "report.md", content: "text" });
   });
 
   it("writeBackup invokes backup_write with the JSON payload", async () => {

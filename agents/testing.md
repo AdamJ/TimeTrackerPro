@@ -37,7 +37,7 @@ pnpm build
 | `src/hooks/useReportStorage.test.ts` | 10 | Report and notes storage |
 | `src/hooks/useReportSummary.test.ts` | 8 | Writing a report, proxy error messages |
 | `src/components/PageLayout.test.tsx` | 8 | Children render, `setTitle`/`setActions` called, no inline heading/nav |
-| `src/components/report/WrittenReport.test.tsx` | 14 | A written report: edit, copy/share, downloads, print |
+| `src/components/report/WrittenReport.test.tsx` | 19 | A written report: edit, copy/share, downloads, print, and the desktop app's native copy and save |
 | `src/pages/Report.test.tsx` | 16 | Weekly Report page |
 | `src/utils/reportWeeks.test.ts` | 19 | Weeks, custom dates, names, hours |
 | `src/components/NewTaskForm.test.tsx` | 9 | Renders fields, submit calls `onSubmit` with correct args, empty-title validation, whitespace rejection, form clears after submit, cancel, FAB toggle |

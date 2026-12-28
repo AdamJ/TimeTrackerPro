@@ -16,6 +16,9 @@ export function installTauriElectronApiShim(): void {
     listBackups: () => invoke("backup_list"),
     readBackup: (name: string) => invoke("backup_read", { name }),
     clearBackups: () => invoke("backup_clear"),
+    copyText: (text: string) => invoke("copy_text", { text }),
+    // Not registered on iOS, where the save dialog works differently.
+    saveTextFile: isIOS ? undefined : (name: string, content: string) => invoke("save_text_file", { name, content }),
 
     requestFlushBeforeQuit: (callback: () => void | Promise<void>) => {
       void listen("before-quit-flush", async () => {
