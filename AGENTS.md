@@ -327,7 +327,7 @@ export const MyComponent = () => {
 | `src/components/KeyboardShortcutsDialog.tsx`  | `?` help dialog listing all shortcuts via the `Kbd`/`KbdGroup` components |
 | `src/components/ui/kbd.tsx`                   | shadcn `Kbd`/`KbdGroup` components — key-cap styling used by the command palette and shortcuts help dialog |
 | `src/lib/platform.ts`                         | `isMac`/`modKey` — platform-appropriate shortcut glyph (`⌘` vs `Ctrl`) for the UI above; `isIOS` — distinguishes iPadOS (which spoofs a "Macintosh" user agent since iPadOS 13, detected via touch-point count) from a real Mac, used to gate desktop-only Tauri behavior (native menu, self-hosted updater) |
-| `src-tauri/src/menu.rs`                       | Builds the native app menu; `File` has New Task/Save Changes accelerators, `View` has the Command Palette accelerator, `Help` has a Keyboard Shortcuts entry — all dispatched as a `menu:action` event picked up by `tauriElectronApiShim.ts`. Desktop-only (`#[cfg(desktop)]`) — no menu bar concept on iOS |
+| `src-tauri/src/menu.rs`                       | Builds the native app menu; `File` has New Task/Save Changes/Print accelerators (`print` calls `window.print()` in the shim, not in the hook), `View` has the Command Palette accelerator, `Help` has a Keyboard Shortcuts entry — all dispatched as a `menu:action` event picked up by `tauriElectronApiShim.ts`. Desktop-only (`#[cfg(desktop)]`) — no menu bar concept on iOS |
 
 ---
 

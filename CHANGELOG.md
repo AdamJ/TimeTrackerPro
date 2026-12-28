@@ -199,8 +199,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- The Weekly Report's **Print or PDF**, **Copy**, and downloads work in the Mac app. Printing was missing a permission, macOS cancels ordinary web downloads in the app, and copying now uses the system clipboard. Downloads there, and on Windows, open a Save dialog. The same goes for **Download** in Settings → Your data. If printing, copying, or saving fails, the app now says so
-  — `src-tauri/src/text_output.rs` (new), `src-tauri/src/lib.rs`, `src-tauri/{Cargo.toml,Cargo.lock}`, `src-tauri/capabilities/desktop.json`, `src/lib/textOutput.ts` (new), `src/lib/tauriElectronApiShim.ts`, `src/components/report/WrittenReport.tsx`, `src/components/settings/DownloadTime.tsx`
+- The Weekly Report's **Print or PDF**, **Copy**, and downloads work in the Mac app. Printing was missing a permission, macOS cancels ordinary web downloads in the app, and copying now uses the system clipboard. Downloads there, and on Windows, open a Save dialog. The same goes for **Download** in Settings → Your data. If printing, copying, or saving fails, the app now says so. **File → Print…** (Cmd/Ctrl+P) is new there, and prints the page you're on, or just the report on the Weekly Report
+  — `src-tauri/src/text_output.rs` (new), `src-tauri/src/menu.rs`, `src/components/KeyboardShortcutsDialog.tsx`, `src-tauri/src/lib.rs`, `src-tauri/{Cargo.toml,Cargo.lock}`, `src-tauri/capabilities/desktop.json`, `src/lib/textOutput.ts` (new), `src/lib/tauriElectronApiShim.ts`, `src/components/report/WrittenReport.tsx`, `src/components/settings/DownloadTime.tsx`
 - On phones, the running task now shows above the tabs right away when the app opens or reloads on a page other than the Dashboard. It used to stay hidden until you changed pages. The navigation also stays in place the first time a page loads
   — `src/App.tsx`
 - Changing a task's details and its times in Edit task at once now saves both. The times used to be saved over the new details

@@ -12,6 +12,9 @@ vi.mock("@/lib/tauriUpdater", () => ({
   checkForUpdatesSilent: checkForUpdatesSilentMock,
 }));
 
+const toastMock = vi.fn();
+vi.mock("@/hooks/use-toast", () => ({ toast: toastMock }));
+
 async function loadShim() {
   vi.resetModules();
   const mod = await import("./tauriElectronApiShim");
@@ -150,6 +153,32 @@ describe("installTauriElectronApiShim", () => {
     capturedHandler?.({ payload: "check-updates" });
     expect(checkForUpdatesManualMock).toHaveBeenCalledTimes(1);
     expect(callback).toHaveBeenCalledTimes(1); // not forwarded
+  });
+
+  it("prints from the File menu, and says when that is refused", async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (window as any).__TAURI_INTERNALS__ = {};
+    let capturedHandler: ((event: { payload: string }) => void) | undefined;
+    listenMock.mockImplementation((_event: string, handler: (event: { payload: string }) => void) => {
+      capturedHandler = handler;
+      return Promise.resolve(() => undefined);
+    });
+    const print = vi.spyOn(window, "print").mockImplementation(() => undefined);
+    const install = await loadShim();
+    install();
+    const callback = vi.fn();
+    window.electronAPI!.onMenuAction(callback);
+
+    capturedHandler?.({ payload: "print" });
+    await Promise.resolve();
+    expect(print).toHaveBeenCalledTimes(1);
+    expect(callback).not.toHaveBeenCalled();
+    expect(toastMock).not.toHaveBeenCalled();
+
+    print.mockImplementation(() => Promise.reject("not allowed") as unknown as void);
+    capturedHandler?.({ payload: "print" });
+    await vi.waitFor(() => expect(toastMock).toHaveBeenCalledTimes(1));
+    print.mockRestore();
   });
 
   it("onMenuAction unsubscribe race: cancels pending listen before it resolves", async () => {
