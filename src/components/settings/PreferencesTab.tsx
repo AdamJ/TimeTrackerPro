@@ -69,6 +69,11 @@ export const PreferencesTab: React.FC = () => {
           Show shortcuts
         </Button>
       </SettingsLine>
+      <SettingsLine title="Buy Me A Coffee" description="Click to support my work.">
+        <Button variant="link" size="sm" onClick={() => window.open("https://buymeacoffee.com/adamjolicoeur")}>
+          <img src="/bmc-full-logo-no-background.png" alt="Buy Me A Coffee" className="h-10 w-auto" />
+        </Button>
+      </SettingsLine>
       <KeyboardShortcutsDialog open={showShortcuts} onOpenChange={setShowShortcuts} />
     </div>
   );

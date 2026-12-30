@@ -10,6 +10,9 @@ A Progressive Web App (PWA) for time tracking built with React, TypeScript, and 
 
 ![GitHub Release](https://img.shields.io/github/v/release/AdamJ/TimeTrackerPro?style=for-the-badge) ![GitHub Release Date](https://img.shields.io/github/release-date/AdamJ/TimeTrackerPro?style=for-the-badge) ![W3C Validation](https://img.shields.io/w3c-validation/default?targetUrl=https%3A%2F%2Ftimetrackerpro.adamjolicoeur.me&style=for-the-badge)
 
+<a href="https://buymeacoffee.com/adamjolicoeur" alt="Link to buy me a coffee to support my work">
+    <img src="public/bmc-full-logo-no-background.png" height="40px" />
+</a>
 ---
 
 ## Features
