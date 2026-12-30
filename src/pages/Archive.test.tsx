@@ -86,6 +86,30 @@ describe("Archive page", () => {
     };
   });
 
+  it("loads older days only when asked, and says when it can't", async () => {
+    const loadFullArchive = vi.fn().mockResolvedValueOnce(null);
+    Object.assign(context.value, { archiveSince: new Date(YEAR, 1, 1), loadFullArchive });
+    const { rerender } = render(page());
+    expect(screen.getByText("Showing the last 14 days.")).toBeInTheDocument();
+    expect(loadFullArchive).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Load older days" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn’t load them");
+
+    loadFullArchive.mockResolvedValueOnce([]);
+    await userEvent.click(screen.getByRole("button", { name: "Load older days" }));
+    context.value = { ...context.value, archiveSince: null };
+    rerender(page());
+    expect(screen.queryByRole("button", { name: "Load older days" })).not.toBeInTheDocument();
+    expect(screen.getByText("Older days loaded")).toBeInTheDocument();
+  });
+
+  it("offers older days when there are none in the last 14", () => {
+    Object.assign(context.value, { archivedDays: [], archiveSince: new Date(YEAR, 1, 1), loadFullArchive: vi.fn() });
+    render(page());
+    expect(screen.getByText("No archived days in the last 14 days.")).toBeInTheDocument();
+    expect(screen.queryByText(/No archived days yet/)).not.toBeInTheDocument();
+  });
+
   it("shows the latest month, its totals, and the newest day open", () => {
     render(page());
     expect(screen.getByText("2 days in March")).toBeInTheDocument();

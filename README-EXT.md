@@ -59,6 +59,7 @@ If a day was never ended, the app asks when you stopped the next time you open i
 **Ongoing:**
 
 - View archived days on the **Archive** page, one month at a time or for any dates. Open a day to see its notes and tasks. **Edit day**, or pressing a task, opens one editor for the whole day: change anything, then **Save day** stores it all at once, and the day shows **Saved** with the time. Until then removed tasks can be put back, and closing the editor asks first. An end time before the start time is marked and can't be saved.
+- With an account, the last 14 days load when the app opens. Press **Load older days** on the Archive, Weekly Report, or Initiatives page to see the rest. Downloads always include every day in the dates you choose.
 - **Reopen day** moves an archived day back to the Dashboard. **Delete day** is in the day's More menu.
 - Manage projects and rates via **Archive → Projects**.
 - Customize categories on the **Categories** page.

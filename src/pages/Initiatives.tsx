@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ChartNoAxesGantt, List, Plus, type LucideIcon } from "lucide-react";
+import { OlderDays } from "@/components/OlderDays";
 import { PageLayout } from "@/components/PageLayout";
 import { Button } from "@/components/ui/button";
 import { InitiativeDetailDialog } from "@/components/InitiativeDetailDialog";
@@ -68,7 +69,7 @@ const Figure: React.FC<{ label: string; shortLabel: string; value: string; detai
  * per-project Planning address can redirect here.
  */
 const Initiatives: React.FC = () => {
-  const { projects, initiatives, loading } = useTimeTracking();
+  const { projects, initiatives, archiveSince, loading } = useTimeTracking();
   const [searchParams, setSearchParams] = useSearchParams();
   const [range, setRange] = useState<ProgressRange>("month");
   // By id, so the panel shows the initiative's latest saved state after an edit.
@@ -127,6 +128,7 @@ const Initiatives: React.FC = () => {
   );
 
   const rangeWindow = useMemo(() => getRangeWindow(range), [range]);
+  const isMissingDays = Boolean(archiveSince && (!rangeWindow.start || rangeWindow.start < archiveSince));
   const selectedProject = projectId === ALL_PROJECTS ? undefined : projectId;
   const { rows, summary } = useInitiativeProgress(rangeWindow, selectedProject);
 
@@ -238,6 +240,8 @@ const Initiatives: React.FC = () => {
               <Figure label="At risk" shortLabel="At risk" value={String(summary.atRiskInitiatives)} />
             </dl>
           </section>
+
+          {isMissingDays && <OlderDays>Counts the last 14 days.</OlderDays>}
 
           <section aria-labelledby="progress-initiatives-heading" className="space-y-3">
             <h2 id="progress-initiatives-heading" className="sr-only">Initiatives</h2>

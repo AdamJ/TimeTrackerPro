@@ -18,7 +18,7 @@ const {
 	trackAuthCallMock,
 	localServiceMocks
 } = vi.hoisted(() => {
-	const chainMethods = ["eq", "in", "or", "order", "limit", "range", "select", "upsert", "delete", "update"];
+	const chainMethods = ["eq", "gte", "in", "or", "order", "limit", "range", "select", "upsert", "delete", "update"];
 	const builder: Record<string, ReturnType<typeof vi.fn>> = {};
 	chainMethods.forEach((method) => {
 		builder[method] = vi.fn(() => builder);
@@ -668,6 +668,38 @@ describe("SupabaseService — getArchivedDays pagination", () => {
 
 		expect(result[0].tasks).toHaveLength(1);
 		expect(builder.range).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("SupabaseService — getRecentArchivedDays", () => {
+	const since = new Date("2026-12-16T05:00:00.000Z");
+	const answer = (...pages: unknown[]) => {
+		let call = 0;
+		(builder as unknown as { then: typeof Promise.prototype.then }).then = (resolve, reject) =>
+			Promise.resolve({ data: pages[call++], error: null }).then(resolve, reject);
+	};
+	const row = { id: "day-1", date: "Thu Dec 17 2026", total_duration: 0, start_time: "2026-12-17T14:00:00.000Z", end_time: "2026-12-17T22:00:00.000Z" };
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		getCachedUserMock.mockResolvedValue({ id: "user-1" });
+	});
+
+	it("asks only for days since the date, and for every task of those days", async () => {
+		answer([row], [{ id: "t1", title: "Task", start_time: row.start_time, end_time: null, day_record_id: "day-1" }]);
+
+		const days = await new SupabaseService().getRecentArchivedDays(since);
+
+		expect(builder.gte.mock.calls).toEqual([["start_time", since.toISOString()]]);
+		expect(builder.in.mock.calls).toEqual([["day_record_id", ["day-1"]]]);
+		expect(days[0].tasks.map((task) => task.id)).toEqual(["t1"]);
+	});
+
+	it("makes one request when there are no recent days", async () => {
+		answer([]);
+
+		expect(await new SupabaseService().getRecentArchivedDays(since)).toEqual([]);
+		expect(fromMock).toHaveBeenCalledTimes(1);
 	});
 });
 

@@ -171,7 +171,7 @@ const DeviceLines: React.FC<{ fallbackRef: React.RefObject<HTMLElement | null> }
 
 export const DataTab: React.FC = () => {
   const { isAuthenticated, loading: isAuthLoading } = useAuth();
-  const { archivedDays, resetProjectsToDefaults } = useTimeTracking();
+  const { archivedDays, archiveSince, resetProjectsToDefaults } = useTimeTracking();
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const resetRef = useRef<HTMLButtonElement>(null);
@@ -189,7 +189,10 @@ export const DataTab: React.FC = () => {
           </Button>
         </SettingsLine>
       )}
-      <SettingsLine title="Download your time" description={`${plural(archivedDays.length, "archived day")}.`}>
+      <SettingsLine
+        title="Download your time"
+        description={archiveSince ? "All your archived days, or the dates you choose." : `${plural(archivedDays.length, "archived day")}.`}
+      >
         <DownloadTime />
       </SettingsLine>
       <ImportTime />

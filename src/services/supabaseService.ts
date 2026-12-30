@@ -444,14 +444,24 @@ export class SupabaseService implements DataService {
 	}
 
 	async getArchivedDays(): Promise<DayRecord[]> {
+		return this.readArchivedDays();
+	}
 
+	async getRecentArchivedDays(since: Date): Promise<DayRecord[]> {
+		return this.readArchivedDays(since);
+	}
+
+	private async readArchivedDays(since?: Date): Promise<DayRecord[]> {
 		const user = await this.requireUser();
 
-		const { data: daysData, error: daysError } = await supabase
+		const daysQuery = supabase
 			.from("archived_days")
 			.select("*")
-			.eq("user_id", user.id)
-			.order("start_time", { ascending: false });
+			.eq("user_id", user.id);
+		const { data: daysData, error: daysError } = await (since
+			? daysQuery.gte("start_time", since.toISOString())
+			: daysQuery
+		).order("start_time", { ascending: false });
 
 		if (daysError) {
 			console.error("❌ Error loading archived days:", daysError);
@@ -468,11 +478,17 @@ export class SupabaseService implements DataService {
 		// no row is skipped or repeated across pages.
 		const tasksData: TaskRow[] = [];
 		for (let from = 0; ; from += TASKS_PAGE_SIZE) {
-			const { data: page, error: tasksError } = await supabase
+			const tasksQuery = supabase
 				.from("tasks")
 				.select("*")
 				.eq("user_id", user.id)
-				.eq("is_current", false)
+				.eq("is_current", false);
+			// By day, not by start time: a day must never load without some of its
+			// tasks, since saving it deletes the ones that are missing.
+			const { data: page, error: tasksError } = await (since
+				? tasksQuery.in("day_record_id", daysData.map((day) => day.id))
+				: tasksQuery
+			)
 				.order("start_time", { ascending: true })
 				.order("id", { ascending: true })
 				.range(from, from + TASKS_PAGE_SIZE - 1);

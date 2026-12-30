@@ -23,7 +23,7 @@ A Progressive Web App (PWA) for time tracking built with React, TypeScript, and 
 - **Revenue Tracking** — automatic earnings calculation based on hourly rates
 - **Custom Categories** — color-coded, billable/non-billable categorization
 - **Rich Text Notes** — GitHub Flavored Markdown in task descriptions
-- **Archive & Export** — permanent record with CSV, JSON, and invoice export formats
+- **Archive & Export** — permanent record with CSV, JSON, and invoice export formats; signed in, the app opens with the last 14 days and loads older ones when you ask or download
 - **Backdated Entry Creation** — log work for past days directly from the Archive page via "Add past day"
 - **CSV Import** — bring in existing time data from other tools
 - **Weekly Report** — AI-written team updates, client updates, and reflections, or a structured Full report with time by project, challenges, and next steps, all with your own notes for the week; Print / PDF outputs only the report as a templated document with a standard header (report type, client, period, author, role)

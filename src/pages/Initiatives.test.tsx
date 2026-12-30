@@ -102,6 +102,12 @@ describe("Initiatives page", () => {
     expect(within(summary).getByText("2h of 3h")).toBeInTheDocument();
   });
 
+  it("says when the range reaches past the loaded days", () => {
+    state = { ...state, archiveSince: new Date(2026, 11, 2), loadFullArchive: vi.fn() };
+    renderPage();
+    expect(screen.getByText("Counts the last 14 days.")).toBeInTheDocument();
+  });
+
   it("lists each initiative with its progress and risk in words", () => {
     const { container } = renderPage();
     const row = within(screen.getByRole("list", { name: "Initiatives" })).getByRole("listitem");

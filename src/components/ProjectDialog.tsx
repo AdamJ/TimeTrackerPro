@@ -81,7 +81,7 @@ export const ProjectDialog: React.FC<ProjectDialogProps> = ({
   project,
   defaultClient = "",
 }) => {
-  const { projects, clients, addClient, persistClient, addProject, updateProject, forceSyncToDatabase } =
+  const { projects, clients, addClient, persistClient, addProject, updateProject, forceSyncToDatabase, loadFullArchive } =
     useTimeTracking();
   const { isAuthenticated, user } = useAuth();
   const isMobile = useIsMobile();
@@ -163,6 +163,15 @@ export const ProjectDialog: React.FC<ProjectDialogProps> = ({
 
     setIsSaving(true);
     try {
+      // Every past task has to follow a new name, or its revenue and invoices lose it.
+      if (project && values.name !== project.name && !(await loadFullArchive())) {
+        toast({
+          title: "Project not saved",
+          description: "Your older days need the new name too, and they couldn’t be loaded. Check your connection and try again.",
+          variant: "destructive",
+        });
+        return;
+      }
       let isSaved = true;
       if (values.isNewClient && !known) {
         const created = addClient({ name: values.newClient });

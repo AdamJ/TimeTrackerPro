@@ -8,6 +8,7 @@ const addClient = vi.fn();
 const updateClient = vi.fn();
 const persistClient = vi.fn(async () => true);
 const renameClientEverywhere = vi.fn(() => true);
+const loadFullArchive = vi.fn(async (): Promise<unknown[] | null> => []);
 const forceSyncToDatabase = vi.fn(async () => true);
 const projects = [{ id: "p1", client: "Acme" }, { id: "p2", client: "Acme", archived: true }, { id: "p3", client: "Globex" }];
 const clients = [
@@ -17,7 +18,7 @@ const clients = [
 
 vi.mock("@/hooks/useTimeTracking", () => ({
   useTimeTracking: () => ({
-    projects, clients, addClient, updateClient, persistClient, renameClientEverywhere, forceSyncToDatabase,
+    projects, clients, addClient, updateClient, persistClient, renameClientEverywhere, loadFullArchive, forceSyncToDatabase,
   }),
 }));
 vi.mock("@/hooks/use-toast", () => ({ toast: vi.fn() }));
@@ -101,6 +102,21 @@ describe("ClientDialog", () => {
 
     await waitFor(() => expect(forceSyncToDatabase).toHaveBeenCalledOnce());
     expect(renameClientEverywhere.mock.calls).toEqual([["Acme", "Acme Works"]]);
+  });
+
+  it("changes nothing when the older days, which need the new name too, can't be loaded", async () => {
+    loadFullArchive.mockResolvedValueOnce(null);
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    render(<ClientDialog open onOpenChange={onOpenChange} mode="edit" client={client} />);
+    await user.clear(screen.getByLabelText(/client name/i));
+    await user.type(screen.getByLabelText(/client name/i), "Acme Works");
+    await user.click(screen.getByRole("button", { name: "Save client" }));
+
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Client not saved" })));
+    expect(updateClient).not.toHaveBeenCalled();
+    expect(renameClientEverywhere).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 
   it("says when the new name didn't reach the client's projects and tasks", async () => {

@@ -198,6 +198,10 @@ interface TimeTrackingContextType {
 
   // Archive state
   archivedDays: DayRecord[];
+  /** Days before this aren't in `archivedDays` yet. Null once every day is. */
+  archiveSince: Date | null;
+  /** Reads the days before `archiveSince`, once. Resolves to every day, or null when the read failed. */
+  loadFullArchive: () => Promise<DayRecord[] | null>;
 
   // Todo items
   todoItems: TodoItem[];
@@ -371,6 +375,13 @@ const writeLocalCurrentDayCopy = (state: CurrentDayData) => {
   }
 };
 
+// Enough for the Dashboard's week and last week's report, which starts at most 13 days ago.
+const ARCHIVE_WINDOW_DAYS = 14;
+
+/** Local midnight, 14 days back. */
+const getArchiveWindowStart = (now = new Date()): Date =>
+  new Date(now.getFullYear(), now.getMonth(), now.getDate() - ARCHIVE_WINDOW_DAYS);
+
 // How often returning to the app may re-check the current day against the
 // server while a day is open. Keeps Supabase reads to one pair per resume at most.
 const RESUME_RECONCILE_INTERVAL_MS = 30_000;
@@ -455,6 +466,9 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(() => {
     archivedDaysRef.current = archivedDays;
   }, [archivedDays]);
+  const [archiveSince, setArchiveSince] = useState<Date | null>(null);
+  const archiveSinceRef = useRef<Date | null>(null);
+  const fullArchiveReadRef = useRef<{ service: DataService; read: Promise<DayRecord[] | null> } | null>(null);
   // Same for categories. Saving right after an edit used to send the list from
   // before it, so the edit was gone on the next load.
   const categoriesRef = useRef<TaskCategory[]>([]);
@@ -574,15 +588,45 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
           setTasks(day.tasks);
           setCurrentTask(day.currentTask);
         };
-        const currentDay = await dataService.getCurrentDay();
-        showDay(currentDay);
+        // Sent together, since waiting for each in turn made opening the app slow.
+        const since = dataService.getRecentArchivedDays ? getArchiveWindowStart() : null;
+        areInitiativesReadRef.current = false;
+        const [
+          currentDay,
+          archived,
+          loadedProjects,
+          loadedClients,
+          loadedCategories,
+          loadedTodos,
+          rawPlannedTasks,
+          loadedInitiatives
+        ] = await Promise.all([
+          dataService.getCurrentDay(),
+          since && dataService.getRecentArchivedDays
+            ? dataService.getRecentArchivedDays(since)
+            : dataService.getArchivedDays(),
+          dataService.getProjects(),
+          dataService.getClients(),
+          dataService.getCategories(),
+          dataService.getTodos(),
+          dataService.getPlannedTasks(),
+          // Alone in its catch: a failure here (e.g. the table isn't there yet)
+          // must not keep the rest from loading.
+          dataService.getInitiatives().catch((error: unknown) => {
+            console.error('Error loading initiatives:', error);
+            return null;
+          })
+        ]);
+        // Signing in or out during the load starts another one, for the other service.
+        if (dataServiceRef.current !== dataService) return;
 
-        // Load archived days
-        const archived = await dataService.getArchivedDays();
+        showDay(currentDay);
+        archivedDaysRef.current = archived;
         setArchivedDays(archived);
+        archiveSinceRef.current = since;
+        setArchiveSince(since);
 
         // Load projects
-        const loadedProjects = await dataService.getProjects();
         let resolvedProjects: Project[];
         if (loadedProjects.length > 0) {
           // Merge: start from defaults so missing defaults always appear, but
@@ -629,7 +673,6 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
         // untouched — only genuinely missing names are appended as active
         // clients. This runs on every load and is idempotent, covering both
         // first run and clients introduced later (e.g. via CSV import).
-        const loadedClients = await dataService.getClients();
         const existingNames = new Set(loadedClients.map(client => client.name));
         const missingNames = Array.from(
           new Set(
@@ -662,34 +705,23 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
         }
 
         // Load categories
-        const loadedCategories = await dataService.getCategories();
         if (loadedCategories.length > 0) {
           setCategories(loadedCategories);
         } else {
           setCategories(DEFAULT_CATEGORIES);
         }
 
-        // Load todos
-        const loadedTodos = await dataService.getTodos();
         setTodoItems(loadedTodos);
 
         // Load planned tasks — normalize legacy records missing the new fields
-        const rawPlannedTasks = await dataService.getPlannedTasks();
         const loadedPlannedTasks = rawPlannedTasks.map(withTimeFields);
         plannedTasksRef.current = loadedPlannedTasks;
         setPlannedTasks(loadedPlannedTasks);
 
-        // Load initiatives (planning view) — isolated so a failure here (e.g.
-        // the table/migration isn't present yet) doesn't block todo/planned-task
-        // loading or the guest-data migration below.
-        try {
-          areInitiativesReadRef.current = false;
-          const loadedInitiatives = await dataService.getInitiatives();
+        if (loadedInitiatives) {
           areInitiativesReadRef.current = true;
           initiativesRef.current = loadedInitiatives;
           setInitiatives(loadedInitiatives);
-        } catch (error) {
-          console.error('Error loading initiatives:', error);
         }
 
         // Guest data is migrated into the account once per sign-in (the full
@@ -773,7 +805,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
           });
         }
       } finally {
-        setLoading(false);
+        if (dataServiceRef.current === dataService) setLoading(false);
         if (isRemovalReload) removalReloadServiceRef.current = null;
       }
     };
@@ -810,6 +842,49 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
       console.error('❌ Error saving a change:', error);
       setHasUnsavedChanges(true);
     });
+  }, []);
+
+  // Opening the app loads only the latest days. The rest are read here, when a
+  // page or a file asks for them, or before a change that has to reach every day.
+  const loadFullArchive = useCallback(async (): Promise<DayRecord[] | null> => {
+    const service = dataServiceRef.current;
+    if (!service || loadedServiceRef.current !== service) return null;
+    if (!archiveSinceRef.current) return archivedDaysRef.current;
+    if (fullArchiveReadRef.current?.service === service) return fullArchiveReadRef.current.read;
+
+    const read = (async () => {
+      try {
+        const everyDay = await service.getArchivedDays();
+        const since = archiveSinceRef.current;
+        if (loadedServiceRef.current !== service) return null;
+        if (!since) return archivedDaysRef.current;
+        // Days already here stay as they are: they may hold newer edits.
+        const addOlder = (days: DayRecord[]) => {
+          const ids = new Set(days.map(day => day.id));
+          return [...days, ...everyDay.filter(day => day.startTime < since && !ids.has(day.id))];
+        };
+        archivedDaysRef.current = addOlder(archivedDaysRef.current);
+        setArchivedDays(addOlder);
+        archiveSinceRef.current = null;
+        setArchiveSince(null);
+        return archivedDaysRef.current;
+      } catch (error) {
+        console.error('❌ Error loading older days:', error);
+        return null;
+      } finally {
+        if (fullArchiveReadRef.current?.service === service) fullArchiveReadRef.current = null;
+      }
+    })();
+    fullArchiveReadRef.current = { service, read };
+    return read;
+  }, []);
+
+  // For reads that bring back the whole archive at once.
+  const showFullArchive = useCallback((days: DayRecord[]) => {
+    archivedDaysRef.current = days;
+    setArchivedDays(days);
+    archiveSinceRef.current = null;
+    setArchiveSince(null);
   }, []);
 
   // Every save of the open day goes through here. Resolves to false when it
@@ -1076,7 +1151,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     if (latestStateRef.current !== local) return 'unchanged';
 
     applyCurrentDay(remote ?? EMPTY_CURRENT_DAY);
-    if (refreshedArchive) setArchivedDays(refreshedArchive);
+    if (refreshedArchive) showFullArchive(refreshedArchive);
     isDayUnsavedRef.current = false;
     setIsDayUnsaved(false);
     setLastSyncTime(new Date());
@@ -1088,7 +1163,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
       });
     }
     return 'adopted-remote';
-  }, [applyCurrentDay]);
+  }, [applyCurrentDay, showFullArchive]);
   reconcileCurrentDayRef.current = reconcileCurrentDay;
 
   // Returning to the app (e.g. reopening the iPhone PWA) while a day is open:
@@ -1860,12 +1935,12 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
         );
       } else {
         const refreshedDays = await dataService.getArchivedDays();
-        setArchivedDays(refreshedDays);
+        showFullArchive(refreshedDays);
       }
 
       throw error; // Re-throw so the UI can handle it
     }
-  }, [dataService, archivedDays, syncPlannedTaskTimeFromTasks]);
+  }, [dataService, archivedDays, syncPlannedTaskTimeFromTasks, showFullArchive]);
 
   const deleteArchivedDay = useCallback(async (dayId: string) => {
     if (!dataService) return;
@@ -2132,18 +2207,19 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
   const getNonBillableHoursForDay = useCallback((day: DayRecord): number =>
     calcNonBillableHoursForDay(day, projects, categories), [projects, categories]);
 
+  // These read the ref, so they include days that loadFullArchive has just added.
   const exportToCSV = useCallback((startDate?: Date, endDate?: Date): string =>
-    utilExportToCSV(archivedDays, projects, categories, user?.id || '', startDate, endDate), [archivedDays, projects, categories, user]);
+    utilExportToCSV(archivedDaysRef.current, projects, categories, user?.id || '', startDate, endDate), [projects, categories, user]);
 
   const exportToJSON = useCallback((startDate?: Date, endDate?: Date): string =>
-    utilExportToJSON(archivedDays, projects, categories, startDate, endDate), [archivedDays, projects, categories]);
+    utilExportToJSON(archivedDaysRef.current, projects, categories, startDate, endDate), [projects, categories]);
 
   const generateInvoiceData = useCallback((
     clientName: string,
     startDate: Date,
     endDate: Date
   ): InvoiceData =>
-    utilGenerateInvoiceData(archivedDays, projects, categories, clientName, startDate, endDate), [archivedDays, projects, categories]);
+    utilGenerateInvoiceData(archivedDaysRef.current, projects, categories, clientName, startDate, endDate), [projects, categories]);
 
   // Persist todos whenever todoItems changes due to a user action.
   // Uses refs so this effect doesn't recreate todo callbacks on every change.
@@ -2462,12 +2538,20 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
       }
 
       // Merge with existing archived days (avoid duplicates)
-      const existingIds = new Set(archivedDays.map(day => day.id));
+      const allDays = await loadFullArchive();
+      if (!allDays) {
+        return {
+          success: false,
+          message: "Your older days couldn't be loaded to check for duplicates. Nothing was added. Try again.",
+          importedCount: 0
+        };
+      }
+      const existingIds = new Set(allDays.map(day => day.id));
       const uniqueNewDays = result.newArchivedDays.filter(
         day => !existingIds.has(day.id)
       );
 
-      const updatedArchivedDays = [...archivedDays, ...uniqueNewDays];
+      const updatedArchivedDays = [...allDays, ...uniqueNewDays];
       setArchivedDays(updatedArchivedDays);
 
       if (dataService) {
@@ -2487,7 +2571,7 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
         importedCount: 0
       };
     }
-  }, [categories, archivedDays, dataService]);
+  }, [categories, loadFullArchive, dataService]);
 
   const contextValue = useMemo<TimeTrackingContextType>(() => ({
     loading,
@@ -2504,6 +2588,8 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     refreshFromDatabase: loadCurrentDay,
     forceSyncToDatabase,
     archivedDays,
+    archiveSince,
+    loadFullArchive,
     todoItems,
     addTodoItem,
     toggleTodoItem,
@@ -2585,6 +2671,8 @@ export const TimeTrackingProvider: React.FC<{ children: React.ReactNode }> = ({
     loadCurrentDay,
     forceSyncToDatabase,
     archivedDays,
+    archiveSince,
+    loadFullArchive,
     todoItems,
     addTodoItem,
     toggleTodoItem,

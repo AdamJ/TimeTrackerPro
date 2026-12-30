@@ -16,7 +16,9 @@ const {
   setCachedCategories,
   getCachedClients,
   setCachedClients,
-  clearDataCaches
+  clearDataCaches,
+  getCachedUser,
+  supabase
 } = await vi.importActual<typeof import("@/lib/supabase")>("@/lib/supabase");
 
 describe("data caches are keyed by user.id", () => {
@@ -50,5 +52,18 @@ describe("data caches are keyed by user.id", () => {
       { id: "cl1", name: "Client X", archived: false, createdAt: "2026-01-01T00:00:00.000Z" }
     ]);
     expect(getCachedClients("user-b")).toBeNull();
+  });
+});
+
+describe("getCachedUser", () => {
+  it("reads the user from the saved session, without a request", async () => {
+    const user = { id: "user-a" };
+    vi.spyOn(supabase.auth, "getSession").mockResolvedValue(
+      { data: { session: { user } }, error: null } as unknown as Awaited<ReturnType<typeof supabase.auth.getSession>>
+    );
+    const getUser = vi.spyOn(supabase.auth, "getUser");
+
+    expect(await getCachedUser()).toBe(user);
+    expect(getUser).not.toHaveBeenCalled();
   });
 });
