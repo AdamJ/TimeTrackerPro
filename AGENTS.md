@@ -31,7 +31,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 - When fixing a bug, add a regression test as part of the same change.
 - Verify version alignment between related dev tools (e.g., vitest + @vitest/coverage) when test errors appear.
 
-### Test File Inventory (~1070 JS/TS tests across 103 files, plus 22 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs`/`text_output.rs` run via `cargo test`)
+### Test File Inventory (~1100 JS/TS tests across 104 files, plus 22 Rust unit tests across `src-tauri/src/backup.rs`/`menu.rs`/`quit_flush.rs`/`text_output.rs` run via `cargo test`)
 
 | File | Coverage |
 |---|---|
@@ -52,6 +52,7 @@ Timetraked is a React 19 + TypeScript time tracking PWA for freelancers and cons
 | `src/contexts/TimeTrackingContext.saveSafety.test.tsx` | A failed load saves nothing and is retried on request or once online, a failed open-day save reported by `forceSyncToDatabase` and shown once, the device copy, a recovered day shown (and marked unsaved if it can't be uploaded), `hasUnsavedChanges` only while something isn't saved, a task from another device shown on return, end time of a day posted after a reload |
 | `src/App.test.tsx` | Running task on the phone bar when the app opens on a page other than the Dashboard |
 | `src/components/LoadFailed.test.tsx`, `DiscardDayButton.test.tsx` | Failed-load page and its Try again; Discard Day says what is lost and asks, unless there are no tasks |
+| `src/contexts/TimeTrackingContext.archiveWindow.test.tsx` | Opening with the last 14 days: reads sent together, older days read once and kept apart from newer edits, retry after a failure, exports and CSV import, backends that load everything |
 | `src/contexts/TimeTrackingContext.rename.test.tsx` | A renamed project or client on its past, open, and board tasks, revenue and invoices unchanged, projects saved before timed tasks, projects that share a name kept apart |
 | `src/services/dataService.test.ts` | `LocalStorageService` save/load round-trips |
 | `src/services/supabaseService.test.ts` | Upsert-only bulk saves and single-row deletes, `saveCurrentDay` refusing tasks already archived (`CurrentDayArchivedError`), migration dropping a stale local day instead of re-uploading it, `recoverLocalCurrentDay` (no calls without a larger crash copy, uploads a larger one, clears an archived one), archived projects saved and read back with a fallback for a missing column, (`saveProjects`, `deleteProject`, `saveCategories`, `deleteCategory`, `saveTodos`), plus `getCurrentDay`/`saveCurrentDay`, `getArchivedDays` task pagination past the 1000-row PostgREST cap, `checkNewSchema` schema detection, sending only changed rows (after a load, a failed save, Undo, `updateArchivedDay`, and for the open day with a task from another device), and `migrateFromLocalStorage` (no-op/no-existing-data/client-name-reconcile/error-swallow paths) |
@@ -269,6 +270,7 @@ export const MyComponent = () => {
 | `supabase/migrations/20261222_planned_task_initiative.sql` | Nullable `planned_tasks.initiative_id` + index |
 | `src/services/localStorageService/clients.ts` | Client persistence module for guest mode (versioned localStorage blob)             |
 | `supabase/migrations/20260530_clients.sql`    | `clients` table + RLS + one-time backfill from distinct project clients            |
+| `src/components/OlderDays.tsx` | "Showing the last 14 days" with a Load older days button; nothing once every day is loaded |
 | `src/components/AppSidebar.tsx`               | Navigation from `md` up, built in the `ui/sidebar` panel (collapse, Cmd/Ctrl+B): search, pages, running task, Settings, Support, `SyncStatus`, `UserMenu`. Returns nothing on phones |
 | `src/components/navigation/`                  | Shared by the sidebar and phone nav: `navItems.ts` (page list, edit it to add or move a page), `NavRow.tsx` (`NavLinkRow`, `NavButton`, and `RailTooltip`, which must stay closed unless the sidebar is collapsed, since an open tooltip takes the first Escape), `RunningTaskLink.tsx` (holds its own clock) |
 | `src/styles/navigation.css`                   | The look of the sidebar, tab bar, More panel, running task, and page title. Tokens at the top, including `--mobile-nav-clearance` |
@@ -362,6 +364,14 @@ export const MyComponent = () => {
 - `updateArchivedDay(id, updates, updatedDay)`: `updatedDay` must be the object the context keeps.
 - The open day is compared with `savedCurrentDay`. Only changed or missing tasks are sent, and a server task this device never had is left alone. Archiving or deleting a day resets it, so everything is sent again.
 - `hasUnsavedChanges` is the open day's flag (set by `saveDay`) or everything else's (`setHasUnsavedChanges`). Save single rows with `saveInBackground`, which sets the latter on failure.
+
+## Loading the Archive
+
+- `loadData` sends its reads together (`Promise.all`). Don't await them one by one again: that made opening the app take 4 to 6 seconds. `getCachedUser` reads the saved session, so it costs no request.
+- Signed in, only the last 14 days load (`getRecentArchivedDays`, `ARCHIVE_WINDOW_DAYS`). `archiveSince` is the start of what is loaded, or null once every day is. `loadFullArchive()` reads the rest once and resolves to null if that failed.
+- Await `loadFullArchive()` before anything that must see or change every day (renames, CSV import, downloads), and stop if it returns null. Show `OlderDays` wherever totals or lists would otherwise look complete.
+- Only backends whose saves accept part of the archive may have `getRecentArchivedDays`. The localStorage and SQL backends replace the whole list, so a partial one would delete the rest.
+- Recent tasks are read by `day_record_id`, never by start time: saving a day deletes the tasks missing from it.
 
 ## Cross-Device Current Day
 

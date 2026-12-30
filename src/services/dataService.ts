@@ -24,6 +24,12 @@ export interface DataService {
 	// Archived days operations
 	saveArchivedDays: (days: DayRecord[]) => Promise<void>;
 	getArchivedDays: () => Promise<DayRecord[]>;
+	/**
+	 * Days that started at or after `since`. Only for backends whose saves accept
+	 * part of the archive: the others replace the whole list, so they leave this out
+	 * and the app loads every day.
+	 */
+	getRecentArchivedDays?: (since: Date) => Promise<DayRecord[]>;
 	/** `updatedDay` is the same object the app keeps afterwards, so later saves know it's stored. */
 	updateArchivedDay: (id: string, updates: Partial<DayRecord>, updatedDay?: DayRecord) => Promise<void>;
 	deleteArchivedDay: (id: string) => Promise<void>;

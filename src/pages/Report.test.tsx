@@ -109,6 +109,20 @@ describe("Weekly report page", () => {
     expect(weekName()).toHaveTextContent("Dec 20 to 26");
   });
 
+  it("lists only whole weeks until older days are loaded, and loads them for older custom dates", async () => {
+    const loadFullArchive = vi.fn().mockResolvedValue([]);
+    // December 8 is loaded, but its week starts before the loaded days do.
+    Object.assign(context.value, { archiveSince: new Date(2026, 11, 7), loadFullArchive });
+    page();
+    expect(screen.getByRole("button", { name: "No previous week" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Load older days" })).toBeInTheDocument();
+    await showDates("2026-12-15", "2026-12-16");
+    expect(loadFullArchive).not.toHaveBeenCalled();
+    await showDates("2026-12-06", "2026-12-08");
+    expect(loadFullArchive).toHaveBeenCalledOnce();
+    await waitFor(() => expect(weekName()).toHaveTextContent("Dec 6 to 8"));
+  });
+
   it("lists the weeks with their hours and written reports", async () => {
     store("2026-12-06_report", "Text");
     page();

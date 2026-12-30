@@ -29,12 +29,13 @@ type Message = { text: string; field?: "client" | "from" | "to" };
 
 /** Archived time as a file: what kind, which dates, and whose for an invoice. */
 export const DownloadTime: React.FC = () => {
-  const { archivedDays, projects, exportToCSV, exportToJSON, generateInvoiceData } = useTimeTracking();
+  const { archivedDays, archiveSince, loadFullArchive, projects, exportToCSV, exportToJSON, generateInvoiceData } = useTimeTracking();
   const [format, setFormat] = useState<DownloadFormat>("csv");
   const [period, setPeriod] = useState<DownloadPeriod>("all");
   const [dates, setDates] = useState({ from: "", to: "" });
   const [client, setClient] = useState("");
   const [message, setMessage] = useState<Message | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
   const error = message?.field;
 
   const fail = (field: NonNullable<Message["field"]>, text: string) => {
@@ -51,7 +52,8 @@ export const DownloadTime: React.FC = () => {
     }
   };
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
+    if (isLoading) return;
     if (format === "invoice" && !client) return fail("client", "Choose a client for the invoice.");
     if (period === "custom") {
       if (!dates.from) return fail("from", "Choose the first day.");
@@ -60,7 +62,20 @@ export const DownloadTime: React.FC = () => {
     }
 
     const span = getDownloadSpan(period, dates);
-    const days = getDaysInSpan(archivedDays, span);
+    // Opening the app loads only the latest days, so a file with older ones reads them now.
+    let allDays = archivedDays;
+    if (archiveSince && (!span || span.start < archiveSince)) {
+      setIsLoading(true);
+      setMessage({ text: "Getting your older days" });
+      const loaded = await loadFullArchive();
+      setIsLoading(false);
+      if (!loaded) {
+        setMessage({ text: "Couldn't get your older days, so nothing was downloaded. Please try again." });
+        return;
+      }
+      allDays = loaded;
+    }
+    const days = getDaysInSpan(allDays, span);
     if (days.length === 0) {
       setMessage({ text: span ? "No archived days in those dates." : "No archived days to download yet." });
       return;
@@ -99,7 +114,11 @@ export const DownloadTime: React.FC = () => {
             type="button"
             data-slot="view-switch-option"
             aria-pressed={format === value}
-            onClick={() => change(setFormat)(value)}
+            onClick={() => {
+              change(setFormat)(value);
+              // The client list includes names only older days still have.
+              if (value === "invoice" && archiveSince) void loadFullArchive();
+            }}
           >
             {label}
           </button>
@@ -142,7 +161,7 @@ export const DownloadTime: React.FC = () => {
           ))}
         </div>
       )}
-      <Button className="h-11" onClick={handleDownload}>
+      <Button className="h-11" aria-disabled={isLoading || undefined} onClick={handleDownload}>
         <Download aria-hidden="true" />
         Download
       </Button>

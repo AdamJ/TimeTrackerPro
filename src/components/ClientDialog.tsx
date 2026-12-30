@@ -62,6 +62,7 @@ export const ClientDialog: React.FC<ClientDialogProps> = ({
     updateClient,
     persistClient,
     renameClientEverywhere,
+    loadFullArchive,
     forceSyncToDatabase,
   } = useTimeTracking();
 
@@ -139,6 +140,15 @@ export const ClientDialog: React.FC<ClientDialogProps> = ({
           description: `"${values.name}"`,
         });
       } else if (mode === "edit" && client) {
+        // Every past task has to follow a new name, so the older days are needed first.
+        if (client.name !== values.name && !(await loadFullArchive())) {
+          toast({
+            title: "Client not saved",
+            description: "Your older days need the new name too, and they couldn’t be loaded. Check your connection and try again.",
+            variant: "destructive",
+          });
+          return;
+        }
         const updated = updateClient(client.id, data);
         if (updated && !(await persistClient(updated))) {
           // Back to what the account still has. The form keeps what was typed.

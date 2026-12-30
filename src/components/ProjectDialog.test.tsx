@@ -15,9 +15,11 @@ const clients = [
   { id: "cl2", name: "Initech", archived: true, createdAt: "2026-01-01T00:00:00.000Z" },
 ];
 
+const loadFullArchive = vi.fn(async (): Promise<unknown[] | null> => []);
+
 vi.mock("@/hooks/useTimeTracking", () => ({
   useTimeTracking: () => ({
-    projects, clients, addClient, persistClient, addProject, updateProject, forceSyncToDatabase,
+    projects, clients, addClient, persistClient, addProject, updateProject, forceSyncToDatabase, loadFullArchive,
   }),
 }));
 vi.mock("@/hooks/use-toast", () => ({ toast: vi.fn() }));
@@ -91,6 +93,20 @@ describe("ProjectDialog", () => {
     await user.click(screen.getByRole("button", { name: "Save project" }));
 
     await waitFor(() => expect(updateProject).toHaveBeenCalledWith("p1", expect.objectContaining({ name: "Website", hourlyRate: 120 })));
+  });
+
+  it("loads the older days before a new name, and changes nothing when it can't", async () => {
+    const user = userEvent.setup();
+    render(<ProjectDialog open onOpenChange={vi.fn()} mode="edit" project={project} />);
+    await user.clear(screen.getByLabelText(/project name/i));
+    await user.type(screen.getByLabelText(/project name/i), "New site");
+    loadFullArchive.mockResolvedValueOnce(null);
+    await user.click(screen.getByRole("button", { name: "Save project" }));
+    await waitFor(() => expect(loadFullArchive).toHaveBeenCalledOnce());
+    expect(updateProject).not.toHaveBeenCalled();
+
+    await user.click(await screen.findByRole("button", { name: "Save project" }));
+    await waitFor(() => expect(updateProject).toHaveBeenCalledWith("p1", expect.objectContaining({ name: "New site" })));
   });
 
   it("won't take a name another project already has, archived ones included", async () => {

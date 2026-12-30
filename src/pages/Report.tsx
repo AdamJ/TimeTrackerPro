@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Home, Plus } from "lucide-react";
 import { BackdatedEntryDialog } from "@/components/BackdatedEntryDialog";
+import { OlderDays } from "@/components/OlderDays";
 import { PageLayout } from "@/components/PageLayout";
 import { WeekCover } from "@/components/report/WeekCover";
 import { WeekReports } from "@/components/report/WeekReports";
@@ -9,7 +10,8 @@ import { Button } from "@/components/ui/button";
 import { adoptOldRangeReports, useReportStorage, type WrittenKind } from "@/hooks/useReportStorage";
 import { useReportSummary } from "@/hooks/useReportSummary";
 import { useTimeTracking } from "@/hooks/useTimeTracking";
-import { toLocalDateString } from "@/utils/initiativeUtils";
+import { toast } from "@/hooks/use-toast";
+import { parseLocalDate, toLocalDateString } from "@/utils/initiativeUtils";
 import {
   dayRecordsToArchivedDays,
   getMostRecentCompleteWeek,
@@ -21,9 +23,13 @@ import { getRangeWeek, getReportKey } from "@/utils/reportWeeks";
 type Choice = { week: string } | { from: string; to: string };
 
 const Report: React.FC = () => {
-  const { archivedDays, loading } = useTimeTracking();
+  const { archivedDays, archiveSince, loadFullArchive, loading } = useTimeTracking();
   const days = useMemo(() => dayRecordsToArchivedDays(archivedDays), [archivedDays]);
-  const weeks = useMemo(() => groupByCalendarWeek(days), [days]);
+  // A week that starts before the loaded days would be missing some of its time.
+  const weeks = useMemo(
+    () => groupByCalendarWeek(days).filter((w) => !archiveSince || w.weekStart >= archiveSince),
+    [days, archiveSince]
+  );
 
   // Nothing chosen yet means the last finished week. A choice is kept as dates,
   // so it stays put when the archive changes.
@@ -44,7 +50,15 @@ const Report: React.FC = () => {
     return weeks.find((w) => getReportKey(w) === choice.week) ?? getMostRecentCompleteWeek(weeks);
   }, [choice, days, weeks]);
 
-  const showDates = (from: string, to: string) => {
+  const showDates = async (from: string, to: string) => {
+    if (archiveSince && parseLocalDate(from) < archiveSince && !(await loadFullArchive())) {
+      toast({
+        title: "Couldn't load those dates",
+        description: "Check your connection and try again.",
+        variant: "destructive",
+      });
+      return;
+    }
     const range = getRangeWeek(days, from, to);
     const key = getReportKey(range);
     if (key !== from) {
@@ -87,6 +101,10 @@ const Report: React.FC = () => {
               barElement={barElement}
             />
           </div>
+        ) : archiveSince && !loading ? (
+          <div data-slot="task-sheet">
+            <OlderDays className="flex-col px-6 py-10 text-center">No tracked weeks in the last 14 days.</OlderDays>
+          </div>
         ) : (
           !loading && (
             <div data-slot="task-sheet">
@@ -118,6 +136,9 @@ const Report: React.FC = () => {
               </div>
             </div>
           )
+        )}
+        {week && days.length > 0 && (
+          <OlderDays className="mt-5">Showing the last 14 days.</OlderDays>
         )}
       </div>
       <BackdatedEntryDialog isOpen={isAdding} onClose={() => setIsAdding(false)} />

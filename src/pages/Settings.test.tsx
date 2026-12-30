@@ -411,6 +411,43 @@ describe("Your data", () => {
     expect(await screen.findByText("Downloaded timetracker_export_2026-01-05_to_2026-01-09.csv")).toBeInTheDocument();
   });
 
+  describe("with only the latest days loaded", () => {
+    const older = { id: "d0", startTime: new Date(2025, 5, 2, 9), tasks: [{ client: "Harbor" }] };
+    const loadFullArchive = vi.fn();
+    beforeEach(() => {
+      track(new Date(2026, 0, 9, 17));
+      loadFullArchive.mockReset().mockImplementation(async () => [...context.archivedDays, older]);
+      Object.assign(context, { archiveSince: new Date(2026, 0, 1), loadFullArchive });
+    });
+    afterEach(() => Object.assign(context, { archiveSince: null, loadFullArchive: undefined }));
+
+    it("gets the older days for a file of all dates", async () => {
+      renderSettings("/settings?tab=data");
+      await userEvent.setup().click(screen.getByRole("button", { name: "Download" }));
+      expect(loadFullArchive).toHaveBeenCalledOnce();
+      expect(downloadFile).toHaveBeenCalledOnce();
+    });
+
+    it("doesn't get them for dates that are already here", async () => {
+      const user = userEvent.setup();
+      renderSettings("/settings?tab=data");
+      await user.selectOptions(screen.getByLabelText("Dates"), "custom");
+      fireEvent.change(screen.getByLabelText("First day"), { target: { value: "2026-01-05" } });
+      fireEvent.change(screen.getByLabelText("Last day"), { target: { value: "2026-01-09" } });
+      await user.click(screen.getByRole("button", { name: "Download" }));
+      expect(downloadFile).toHaveBeenCalledOnce();
+      expect(loadFullArchive).not.toHaveBeenCalled();
+    });
+
+    it("downloads nothing when they can't be loaded", async () => {
+      loadFullArchive.mockResolvedValue(null);
+      renderSettings("/settings?tab=data");
+      await userEvent.setup().click(screen.getByRole("button", { name: "Download" }));
+      expect(await screen.findByText(/Couldn't get your older days/)).toBeInTheDocument();
+      expect(downloadFile).not.toHaveBeenCalled();
+    });
+  });
+
   it("says so instead of downloading an empty file", async () => {
     renderSettings("/settings?tab=data");
     await userEvent.setup().click(screen.getByRole("button", { name: "Download" }));

@@ -31,9 +31,11 @@ export const getCachedUser = async (): Promise<User> => {
     return cachedUser;
   }
 
-  // Fetch fresh user data
-  const { data: { user }, error } = await supabase.auth.getUser();
-  trackAuthCall('getUser', 'getCachedUser');
+  // The saved session already names the user, so this needs no request
+  // (getUser() makes one). The database checks the token on every read and write.
+  const { data: { session }, error } = await supabase.auth.getSession();
+  trackAuthCall('getSession', 'getCachedUser');
+  const user = session?.user;
 
   if (error || !user) {
     cachedUser = null;

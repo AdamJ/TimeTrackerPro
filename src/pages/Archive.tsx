@@ -6,6 +6,7 @@ import { ArchiveControls, type ArchiveFilters } from "@/components/archive/Archi
 import { ArchiveDay } from "@/components/archive/ArchiveDay";
 import { ArchiveEditor } from "@/components/archive/ArchiveEditor";
 import { BackdatedEntryDialog } from "@/components/BackdatedEntryDialog";
+import { OlderDays } from "@/components/OlderDays";
 import { PageLayout } from "@/components/PageLayout";
 import { ReturnFocus } from "@/components/ReturnFocus";
 import {
@@ -48,6 +49,7 @@ const NO_FILTERS: ArchiveFilters = { project: "", category: "" };
 const Archive: React.FC = () => {
   const {
     archivedDays,
+    archiveSince,
     projects,
     categories,
     isDayStarted,
@@ -234,10 +236,16 @@ const Archive: React.FC = () => {
           !loading && (
             <div data-slot="task-sheet">
               <div className="flex flex-col items-center gap-4 px-6 py-10 text-center">
-                <p>No archived days yet. When you end a day and post it, it shows up here.</p>
-                <Button asChild>
-                  <Link to="/">Go to the Dashboard</Link>
-                </Button>
+                {archiveSince ? (
+                  <OlderDays className="flex-col">No archived days in the last 14 days.</OlderDays>
+                ) : (
+                  <>
+                    <p>No archived days yet. When you end a day and post it, it shows up here.</p>
+                    <Button asChild>
+                      <Link to="/">Go to the Dashboard</Link>
+                    </Button>
+                  </>
+                )}
               </div>
             </div>
           )
@@ -256,6 +264,8 @@ const Archive: React.FC = () => {
               shownCount={days.length}
               totalCount={periodDays.length}
             />
+
+            <OlderDays className="mb-5">Showing the last 14 days.</OlderDays>
 
             <dl data-slot="archive-figures" aria-label="Totals">
               <div>
