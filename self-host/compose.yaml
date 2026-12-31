@@ -1,0 +1,148 @@
+# Timetraked with its own Supabase: Postgres, Auth, and the REST API, which is
+# all the app uses. Studio, Realtime, Storage, and the log services are left out.
+# Setup, backups, and updates: ../docs/SELF_HOSTING.md
+name: timetraked
+
+x-db-tools: &db-tools
+  image: &db-image supabase/postgres:17.6.1.136
+  restart: "no"
+  environment: &db-env
+    PGHOST: db
+    PGUSER: postgres
+    PGPASSWORD: ${POSTGRES_PASSWORD:?run ./manage.sh setup first}
+    PGDATABASE: postgres
+
+services:
+  web:
+    build:
+      context: ..
+      dockerfile: self-host/Dockerfile
+      args:
+        VITE_SUPABASE_URL: ${PUBLIC_URL:?run ./manage.sh setup first}
+        VITE_SUPABASE_ANON_KEY: ${ANON_KEY:?run ./manage.sh setup first}
+    image: timetraked-web
+    restart: unless-stopped
+    environment:
+      ANON_KEY: ${ANON_KEY}
+      NGINX_ENVSUBST_FILTER: ANON_KEY
+    ports:
+      # This Mac only. Tailscale is what makes it reachable, over HTTPS.
+      - "127.0.0.1:${WEB_PORT:-8090}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      start_period: 10s
+      start_interval: 1s
+    depends_on:
+      auth:
+        condition: service_healthy
+      rest:
+        condition: service_started
+      schema:
+        condition: service_completed_successfully
+
+  db:
+    image: *db-image
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?run ./manage.sh setup first}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./db/roles.sql:/docker-entrypoint-initdb.d/init-scripts/99-roles.sql:ro
+    healthcheck:
+      # Over TCP, which is off until the first-time setup has finished.
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+      interval: 10s
+      retries: 10
+      start_period: 120s
+      start_interval: 1s
+    stop_grace_period: 1m
+
+  auth:
+    image: supabase/gotrue:v2.196.0
+    restart: unless-stopped
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: ${PUBLIC_URL}/auth/v1
+      GOTRUE_SITE_URL: ${PUBLIC_URL}
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@db:5432/postgres
+      # No sign-up: add accounts with ./manage.sh add-user.
+      GOTRUE_DISABLE_SIGNUP: "true"
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_JWT_SECRET: ${JWT_SECRET}
+      GOTRUE_JWT_EXP: 3600
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9999/health"]
+      interval: 30s
+      start_period: 60s
+      start_interval: 1s
+    depends_on:
+      db:
+        condition: service_healthy
+
+  rest:
+    image: postgrest/postgrest:v14.17
+    restart: unless-stopped
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD}@db:5432/postgres
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_DB_MAX_ROWS: 1000
+      PGRST_JWT_SECRET: ${JWT_SECRET}
+    depends_on:
+      schema:
+        condition: service_completed_successfully
+
+  # Runs on every `up`, applies the SQL files that haven't run yet, and exits.
+  schema:
+    <<: *db-tools
+    command: ["bash", "/self-host/apply-schema.sh"]
+    volumes:
+      - ./db:/self-host:ro
+      - ../supabase:/supabase:ro
+    depends_on:
+      auth:
+        condition: service_healthy
+
+  # Keeps one backup file per day in ./backups, refreshed every hour.
+  backup:
+    <<: *db-tools
+    restart: unless-stopped
+    command: ["bash", "/self-host/backup-daily.sh"]
+    environment:
+      <<: *db-env
+      BACKUP_DAYS: ${BACKUP_DAYS:-30}
+    init: true
+    volumes:
+      - ./db:/self-host:ro
+      - ./backups:/backups
+    healthcheck:
+      disable: true
+    depends_on:
+      schema:
+        condition: service_completed_successfully
+
+  # Writes the Weekly Report through Gemini. Off unless COMPOSE_PROFILES=ai.
+  functions:
+    image: supabase/edge-runtime:v1.76.2
+    profiles: ["ai"]
+    restart: unless-stopped
+    command: ["start", "--main-service", "/home/deno/functions/ai-proxy"]
+    environment:
+      SUPABASE_URL: http://web:8080
+      SUPABASE_ANON_KEY: ${ANON_KEY}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      AI_PROXY_ALLOWED_ORIGINS: ${PUBLIC_URL}
+    volumes:
+      - ../supabase/functions:/home/deno/functions:ro
+      - deno-cache:/root/.cache/deno
+
+volumes:
+  db-data:
+  deno-cache:

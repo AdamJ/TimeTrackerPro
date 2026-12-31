@@ -240,6 +240,7 @@ export const MyComponent = () => {
 | `src/services/localStorageService/`           | localStorage data persistence implementation (split into per-entity modules)       |
 | `src/services/sqlApiService.ts`               | `DataService` implementation that talks to the self-hosted `server/` REST API over `fetch` |
 | `server/`                                     | Optional self-hosted SQL backend (Express + Knex, Postgres/MySQL) — see `docs/SQL_BACKEND.md` |
+| `self-host/`                                  | Docker setup for running the app with its own Supabase (Postgres, Auth, REST) on a Mac behind Tailscale: `compose.yaml`, `manage.sh`, and `db/apply-schema.sh`, which replays `supabase/schema.sql` and new files in `supabase/migrations/`. A migration that repeats something in `schema.sql` must be safe to run twice. See `docs/SELF_HOSTING.md` |
 | `src/contexts/AuthContext.tsx`                | Authentication state management                                                    |
 | `src/lib/supabase.ts`                         | Supabase client configuration and caching; builds an inert placeholder client and exports `isSupabaseConfigured` when env vars are missing (local-storage-only mode) |
 | `src/config/categories.ts`                    | Default category definitions, in colors from `entityColors.ts`                      |
